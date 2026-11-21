@@ -9,10 +9,11 @@ set(TS_FILES
     DMX_USB_fr_FR.ts
     DMX_USB_it_IT.ts
     DMX_USB_nl_NL.ts
-    DMX_USB_cz_CZ.ts
+    DMX_USB_cs_CZ.ts
     DMX_USB_pt_BR.ts
     DMX_USB_ca_ES.ts
     DMX_USB_ja_JP.ts
+    DMX_USB_ru_RU.ts
 )
 
 if(QT_VERSION_MAJOR GREATER 5)
@@ -29,15 +30,7 @@ add_library(${module_name}
 if(WIN32)
     target_link_libraries(${module_name} PRIVATE winmm)
     set(FTD2XXDIR "C:/projects/D2XXSDK")
-    if (DEFINED ENV{MSYSTEM_CARCH})
-        set(SYSTEM_ARCH "$ENV{MSYSTEM_CARCH}")
-        if (SYSTEM_ARCH STREQUAL "x86_64")
-            target_link_libraries(${module_name} PRIVATE ${FTD2XXDIR}/amd64/libftd2xx.a)
-        endif()
-    else()
-        target_link_libraries(${module_name} PRIVATE ${FTD2XXDIR}/i386/libftd2xx.a)
-
-    endif()
+    target_link_libraries(${module_name} PRIVATE ${FTD2XXDIR}/amd64/libftd2xx.a)
     target_include_directories(${module_name} PRIVATE ${FTD2XXDIR})
     message("Building with FTD2xx support.")
     set(WITH_D2XX TRUE)
@@ -171,12 +164,7 @@ if (UNIX AND NOT APPLE)
    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/org.qlcplus.QLCPlus.dmxusb.metainfo.xml"
            DESTINATION ${METAINFODIR})
 elseif (WITH_D2XX)
-    if (DEFINED ENV{MSYSTEM_CARCH})
-        set(SYSTEM_ARCH "$ENV{MSYSTEM_CARCH}")
-        if (SYSTEM_ARCH STREQUAL "x86_64")
-            install(FILES ${FTD2XXDIR}/amd64/ftd2xx64.dll DESTINATION  ${INSTALLROOT}/${LIBSDIR})
-        endif()
-    endif()
+    install(FILES ${FTD2XXDIR}/amd64/ftd2xx64.dll DESTINATION ${INSTALLROOT}/${LIBSDIR})
 endif()
 
 install(TARGETS ${module_name}

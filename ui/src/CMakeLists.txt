@@ -9,7 +9,7 @@ set(TS_FILES
     qlcplus_de_DE.ts
     qlcplus_it_IT.ts
     qlcplus_nl_NL.ts
-    qlcplus_cz_CZ.ts
+    qlcplus_cs_CZ.ts
     qlcplus_pt_BR.ts
     qlcplus_ca_ES.ts
     qlcplus_ja_JP.ts
@@ -156,8 +156,6 @@ target_include_directories(${module_name} PUBLIC
     showmanager
     virtualconsole
 )
-
-target_include_directories(${module_name} PUBLIC ${FFTW3_INCLUDE_DIRS})
 
 target_link_libraries(${module_name} PUBLIC
     Qt${QT_MAJOR_VERSION}::Core

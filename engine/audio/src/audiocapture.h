@@ -27,9 +27,15 @@
 #include <QMutex>
 #include <QMap>
 
-#ifdef HAS_FFTW3
-#include "fftw3.h"
+#if defined(HAS_VDSP)
+/** Opaque Accelerate vDSP FFT setup (see <Accelerate/Accelerate.h>) */
+typedef struct OpaqueFFTSetupD *FFTSetupD;
+#else
+/** Opaque KissFFT real FFT state (see kissfft/kiss_fftr.h) */
+struct kiss_fftr_state;
 #endif
+
+#define HAS_AUDIO_FFT
 
 #define SETTINGS_AUDIO_INPUT_DEVICE   "audio/input"
 #define SETTINGS_AUDIO_INPUT_SRATE    "audio/samplerate"
@@ -42,9 +48,12 @@
 #define FREQ_SUBBANDS_MAX_NUMBER        32
 #define FREQ_SUBBANDS_DEFAULT_NUMBER    16
 #define SPECTRUM_MIN_FREQUENCY          40
-#define SPECTRUM_MAX_FREQUENCY          5000
-/** Band level mapped to 0 (bar empty). 0 dBFS is a full scale sine (bar full) */
-#define SPECTRUM_DB_FLOOR               -60.0
+#define SPECTRUM_MAX_FREQUENCY          10000
+/** Band levels (dB relative to a full scale sine, with the band energy
+ *  normalized to FREQ_SUBBANDS_DEFAULT_NUMBER bands) mapped to an empty
+ *  and a full bar */
+#define SPECTRUM_DB_FLOOR               -68.0
+#define SPECTRUM_DB_CEILING             -38.0
 /** Band level boost per octave, pivoting on 1kHz.
  *  Band energy of pink noise is flat, music rolls off at about 4.5dB/octave */
 #define SPECTRUM_TILT_DB_OCTAVE         1.5
@@ -181,9 +190,16 @@ protected:
 
     /** **************** FFT variables ********************** */
     double *m_fftInputBuffer;
-    void *m_fftOutputBuffer;
-#ifdef HAS_FFTW3
-    fftw_plan m_plan_forward;
+    /** FFT output: m_bufferSize / 2 + 1 bins of interleaved (re, im) doubles,
+     *  unnormalized (KissFFT kiss_fftr layout and scaling) */
+    double *m_fftOutputBuffer;
+#if defined(HAS_VDSP)
+    FFTSetupD m_fftSetup;
+    unsigned int m_fftLog2Size;
+    double *m_fftSplitReal;
+    double *m_fftSplitImag;
+#else
+    kiss_fftr_state *m_fftConfig;
 #endif
 
     /** Map of the registered clients (key is the number of bands) */

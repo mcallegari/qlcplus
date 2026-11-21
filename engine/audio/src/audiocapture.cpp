@@ -26,6 +26,12 @@
 #include "audiocapture.h"
 #include "beattracker.h"
 
+#ifdef HAS_VDSP
+#include <Accelerate/Accelerate.h>
+#else
+#include "kissfft/kiss_fftr.h"
+#endif
+
 #define USE_HANNING
 #define CLEAR_FFT_NOISE
 
@@ -44,6 +50,14 @@ AudioCapture::AudioCapture (QObject* parent)
     , m_smoothedSignalPower(0.0)
     , m_fftInputBuffer(NULL)
     , m_fftOutputBuffer(NULL)
+#if defined(HAS_VDSP)
+    , m_fftSetup(NULL)
+    , m_fftLog2Size(0)
+    , m_fftSplitReal(NULL)
+    , m_fftSplitImag(NULL)
+#else
+    , m_fftConfig(NULL)
+#endif
 {
     m_bufferSize = AUDIO_DEFAULT_BUFFER_SIZE;
     m_sampleRate = AUDIO_DEFAULT_SAMPLE_RATE;
@@ -67,12 +81,27 @@ AudioCapture::AudioCapture (QObject* parent)
     m_audioBuffer = new int16_t[m_captureSize];
     m_audioMixdown = new int16_t[m_bufferSize];
     m_fftInputBuffer = new double[m_bufferSize];
-#ifdef HAS_FFTW3
-    m_fftOutputBuffer = fftw_malloc(sizeof(fftw_complex) * m_bufferSize);
+#if defined(HAS_VDSP)
+    // vDSP real FFT works on power of 2 sizes only
+    Q_ASSERT(m_bufferSize >= 2 && (m_bufferSize & (m_bufferSize - 1)) == 0);
+    while ((1U << m_fftLog2Size) < m_bufferSize)
+        m_fftLog2Size++;
 
-    // Init FFTW
-    m_plan_forward = fftw_plan_dft_r2c_1d(m_bufferSize, m_fftInputBuffer,
-                                          reinterpret_cast<fftw_complex*>(m_fftOutputBuffer), 0);
+    m_fftOutputBuffer = new double[(m_bufferSize / 2 + 1) * 2]();
+    m_fftSplitReal = new double[m_bufferSize / 2];
+    m_fftSplitImag = new double[m_bufferSize / 2];
+
+    // Init vDSP
+    m_fftSetup = vDSP_create_fftsetupD(m_fftLog2Size, kFFTRadix2);
+    if (m_fftSetup == NULL)
+        qWarning() << "[AudioCapture] Failed to create vDSP FFT setup";
+#else
+    m_fftOutputBuffer = new double[(m_bufferSize / 2 + 1) * 2]();
+
+    // Init KissFFT (real input, N / 2 + 1 unnormalized complex bins)
+    m_fftConfig = kiss_fftr_alloc(m_bufferSize, 0, NULL, NULL);
+    if (m_fftConfig == NULL)
+        qWarning() << "[AudioCapture] Failed to create KissFFT setup";
 #endif
     m_beatTracker = new BeatTracker(m_sampleRate, m_channels);
 }
@@ -86,12 +115,16 @@ AudioCapture::~AudioCapture()
     delete[] m_audioBuffer;
     delete[] m_audioMixdown;
     delete[] m_fftInputBuffer;
-#ifdef HAS_FFTW3
-    fftw_destroy_plan(m_plan_forward);
+#if defined(HAS_VDSP)
+    if (m_fftSetup)
+        vDSP_destroy_fftsetupD(m_fftSetup);
 
-    if (m_fftOutputBuffer)
-        fftw_free(m_fftOutputBuffer);
+    delete[] m_fftSplitReal;
+    delete[] m_fftSplitImag;
+#else
+    kiss_fftr_free(m_fftConfig);
 #endif
+    delete[] m_fftOutputBuffer;
 }
 
 int AudioCapture::defaultBarsNumber() const
@@ -106,7 +139,7 @@ void AudioCapture::registerBandsNumber(int number)
     QMutexLocker locker(&m_mutex);
 
     bool firstBand = m_fftMagnitudeMap.isEmpty();
-    if (number > 0 && number <= FREQ_SUBBANDS_MAX_NUMBER)
+    if (number >= 0 && number <= FREQ_SUBBANDS_MAX_NUMBER)
     {
         if (m_fftMagnitudeMap.contains(number) == false)
         {
@@ -163,20 +196,24 @@ double AudioCapture::fillBandsData(int number)
     // Consider the configured spectrum range and split it into logarithmic
     // bands, which better match audio perception.
     // Each band value is the band energy (sum of the bins power) expressed
-    // in dBFS and mapped on a fixed [SPECTRUM_DB_FLOOR..0] dB scale to [0..1].
+    // in dBFS and mapped on a fixed [SPECTRUM_DB_FLOOR..SPECTRUM_DB_CEILING]
+    // dB scale to [0..1]. The band energy is normalized to the default
+    // number of bands, so the bars height doesn't depend on the bars number.
     // Summing power makes pink noise (equal energy per octave) read flat,
     // and an extra tilt compensates the typical roll-off of music.
     // Returns the sum of the average band magnitudes, used for the volume bar.
+    // With 0 bands, the whole range is processed as a single band, just
+    // to compute the volume.
     double magnitudeTotal = 0.;
-#ifdef HAS_FFTW3
-    fftw_complex *fft = reinterpret_cast<fftw_complex*>(m_fftOutputBuffer);
+#ifdef HAS_AUDIO_FFT
+    const double *fft = m_fftOutputBuffer;
     const int maxBin = int(m_bufferSize / 2); // r2c valid bins: 0..N/2
     const double nyquist = double(m_sampleRate) / 2.0;
     const double minFreq = qMax(1.0, double(SPECTRUM_MIN_FREQUENCY));
     const double maxFreq = qMin(double(SPECTRUM_MAX_FREQUENCY), nyquist);
     const double logRange = (maxFreq > minFreq) ? qLn(maxFreq / minFreq) : 0.0;
 
-    if (number <= 0 || maxBin <= 1 || logRange <= 0.0)
+    if (number < 0 || maxBin <= 1 || logRange <= 0.0)
     {
         if (number > 0 && m_fftMagnitudeMap.contains(number))
             m_fftMagnitudeMap[number].m_fftMagnitudeBuffer.fill(0.0);
@@ -187,11 +224,13 @@ double AudioCapture::fillBandsData(int number)
     // peak bin = N/4, times the window equivalent noise bandwidth (1.5 bins)
     const double fullScalePower = 3.0 * double(m_bufferSize) * double(m_bufferSize) / 32.0;
     const int maxFreqBin = qBound(1, int(qCeil((maxFreq * m_bufferSize) / double(m_sampleRate))), maxBin + 1);
+    const int bandsCount = qMax(1, number);
+    const double bandsNormDb = 10.0 * std::log10(double(bandsCount) / FREQ_SUBBANDS_DEFAULT_NUMBER);
 
-    for (int b = 0; b < number; b++)
+    for (int b = 0; b < bandsCount; b++)
     {
-        const double bandStartFreq = minFreq * qExp(logRange * (double(b) / double(number)));
-        const double bandEndFreq = minFreq * qExp(logRange * (double(b + 1) / double(number)));
+        const double bandStartFreq = minFreq * qExp(logRange * (double(b) / double(bandsCount)));
+        const double bandEndFreq = minFreq * qExp(logRange * (double(b + 1) / double(bandsCount)));
 
         int startBin = qBound(1, int(qFloor((bandStartFreq * m_bufferSize) / double(m_sampleRate))), maxBin);
         int endBin = qBound(1, int(qCeil((bandEndFreq * m_bufferSize) / double(m_sampleRate))), maxFreqBin);
@@ -203,7 +242,9 @@ double AudioCapture::fillBandsData(int number)
         double powerSum = 0.0;
         for (int i = startBin; i < endBin; i++)
         {
-            const double power = (fft[i][0] * fft[i][0]) + (fft[i][1] * fft[i][1]);
+            const double re = fft[2 * i];
+            const double im = fft[2 * i + 1];
+            const double power = (re * re) + (im * im);
             powerSum += power;
             magnitudeSum += qSqrt(power);
         }
@@ -211,15 +252,18 @@ double AudioCapture::fillBandsData(int number)
         const int bandWidth = endBin - startBin;
         magnitudeTotal += magnitudeSum / (double(bandWidth) * M_2PI);
 
+        if (number == 0)
+            break;
+
         // spectral tilt, pivoting on 1kHz
         const double centerFreq = qSqrt(bandStartFreq * bandEndFreq);
         const double tiltDb = SPECTRUM_TILT_DB_OCTAVE * qLn(centerFreq / 1000.0) / M_LN2;
         const double bandDb = (powerSum > 0.0)
-                ? 10.0 * std::log10(powerSum / fullScalePower) + tiltDb
+                ? 10.0 * std::log10(powerSum / fullScalePower) + bandsNormDb + tiltDb
                 : SPECTRUM_DB_FLOOR;
 
         m_fftMagnitudeMap[number].m_fftMagnitudeBuffer[b] =
-                qBound(0.0, 1.0 - (bandDb / SPECTRUM_DB_FLOOR), 1.0);
+                qBound(0.0, (bandDb - SPECTRUM_DB_FLOOR) / (SPECTRUM_DB_CEILING - SPECTRUM_DB_FLOOR), 1.0);
     }
 #else
     Q_UNUSED(number)
@@ -308,9 +352,40 @@ void AudioCapture::processData()
     // already filled: keep as-is
 #endif
 
-#ifdef HAS_FFTW3
+#ifdef HAS_AUDIO_FFT
     // 3) FFT
-    fftw_execute(m_plan_forward);
+#if defined(HAS_VDSP)
+    if (m_fftSetup == NULL)
+        return;
+
+    {
+        const vDSP_Length halfSize = m_bufferSize / 2;
+        DSPDoubleSplitComplex split = { m_fftSplitReal, m_fftSplitImag };
+
+        // pack the real input as N/2 complex values (even -> real, odd -> imag)
+        vDSP_ctozD(reinterpret_cast<const DSPDoubleComplex*>(m_fftInputBuffer), 2, &split, 1, halfSize);
+        vDSP_fft_zripD(m_fftSetup, &split, 1, m_fftLog2Size, kFFTDirection_Forward);
+
+        // vDSP real forward FFT output is 2x the DFT, and packs the
+        // Nyquist bin real part into imagp[0]. Unpack it into the same
+        // layout and scaling of KissFFT kiss_fftr: bins 0..N/2 as (re, im)
+        const double scale = 0.5;
+        m_fftOutputBuffer[0] = split.realp[0] * scale;
+        m_fftOutputBuffer[1] = 0.0;
+        for (vDSP_Length k = 1; k < halfSize; k++)
+        {
+            m_fftOutputBuffer[2 * k] = split.realp[k] * scale;
+            m_fftOutputBuffer[2 * k + 1] = split.imagp[k] * scale;
+        }
+        m_fftOutputBuffer[2 * halfSize] = split.imagp[0] * scale;
+        m_fftOutputBuffer[2 * halfSize + 1] = 0.0;
+    }
+#else
+    if (m_fftConfig == NULL)
+        return;
+
+    kiss_fftr(m_fftConfig, m_fftInputBuffer, reinterpret_cast<kiss_fft_cpx*>(m_fftOutputBuffer));
+#endif
 
     // 4) Clear low-bin FFT noise
 #ifdef CLEAR_FFT_NOISE
@@ -321,8 +396,8 @@ void AudioCapture::processData()
     const int noiseBins = qBound(1, int(qRound((noiseFloorHz * m_bufferSize) / double(m_sampleRate))), maxBin);
     for (int n = 0; n < noiseBins; n++)
     {
-        ((fftw_complex*)m_fftOutputBuffer)[n][0] = 0;
-        ((fftw_complex*)m_fftOutputBuffer)[n][1] = 0;
+        m_fftOutputBuffer[2 * n] = 0;
+        m_fftOutputBuffer[2 * n + 1] = 0;
     }
 #endif
 #endif
@@ -333,7 +408,7 @@ void AudioCapture::processData()
     for (int barsNumber : m_fftMagnitudeMap.keys())
     {
         const double pwrSum = fillBandsData(barsNumber);
-        const double rawPower = 32768.0 * pwrSum * qSqrt(M_2PI) / double(barsNumber);
+        const double rawPower = 32768.0 * pwrSum * qSqrt(M_2PI) / double(qMax(1, barsNumber));
         m_signalPower = smoothPower(rawPower);
         emit dataProcessed(m_fftMagnitudeMap[barsNumber].m_fftMagnitudeBuffer.data(),
                            m_fftMagnitudeMap[barsNumber].m_fftMagnitudeBuffer.size(),
