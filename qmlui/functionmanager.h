@@ -210,6 +210,9 @@ public:
 protected:
     quint32 addFunctiontoDoc(Function *func, QString name, bool select);
     void addFunctionTreeItem(Function *func);
+    /** Remove $fid from the Functions using it, recording each removal
+     *  so that it can be undone */
+    void removeFunctionReferences(quint32 fid);
     void clearTree();
     void moveFunction(quint32 fID, QString newPath);
     void storeExpandedPaths();

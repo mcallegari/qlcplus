@@ -23,6 +23,7 @@
 #include "palettemanager.h"
 #include "contextmanager.h"
 #include "listmodel.h"
+#include "tardis.h"
 #include "scene.h"
 #include "doc.h"
 
@@ -125,8 +126,12 @@ quint32 PaletteManager::createPalette(QLCPalette *palette, QString name)
     if (m_doc->addPalette(newPalette) == false)
     {
         qWarning() << "Failed to add palette";
-        delete palette;
+        delete newPalette;
+        return QLCPalette::invalidId();
     }
+
+    Tardis::instance()->enqueueAction(Tardis::PaletteCreate, newPalette->id(), QVariant(),
+                                      Tardis::instance()->actionToByteArray(Tardis::PaletteCreate, newPalette->id()));
 
     updatePaletteList();
 
@@ -146,6 +151,9 @@ quint32 PaletteManager::createPosition3DPalette(QString name, float x, float y, 
         return QLCPalette::invalidId();
     }
 
+    Tardis::instance()->enqueueAction(Tardis::PaletteCreate, newPalette->id(), QVariant(),
+                                      Tardis::instance()->actionToByteArray(Tardis::PaletteCreate, newPalette->id()));
+
     updatePaletteList();
     return newPalette->id();
 }
@@ -164,10 +172,10 @@ void PaletteManager::updatePalette(QLCPalette *palette, QVariant value1)
         return;
 
     qDebug() << "[PaletteManager] Single value" << value1;
-    QVariantList prevValues = palette->values();
+    // temporary palettes are not part of the project, so there's nothing to undo
+    QByteArray previous = paletteData(palette);
     palette->setValue(value1);
-    if (prevValues != palette->values() && palette->isTemporary() == false)
-        m_doc->setModified();
+    enqueuePaletteChange(palette, previous);
 }
 
 void PaletteManager::updatePalette(QLCPalette *palette, QVariant value1, QVariant value2)
@@ -176,10 +184,10 @@ void PaletteManager::updatePalette(QLCPalette *palette, QVariant value1, QVarian
         return;
 
     qDebug() << "[PaletteManager] Double value" << value1 << value2;
-    QVariantList prevValues = palette->values();
+    // temporary palettes are not part of the project, so there's nothing to undo
+    QByteArray previous = paletteData(palette);
     palette->setValue(value1, value2);
-    if (prevValues != palette->values() && palette->isTemporary() == false)
-        m_doc->setModified();
+    enqueuePaletteChange(palette, previous);
 }
 
 void PaletteManager::updatePalette(QLCPalette *palette, QVariant value1, QVariant value2, QVariant value3)
@@ -188,21 +196,66 @@ void PaletteManager::updatePalette(QLCPalette *palette, QVariant value1, QVarian
         return;
 
     qDebug() << "[PaletteManager] Triple value" << value1 << value2 << value3;
-    QVariantList prevValues = palette->values();
+    // temporary palettes are not part of the project, so there's nothing to undo
+    QByteArray previous = paletteData(palette);
     palette->setValue(value1, value2, value3);
-    if (prevValues != palette->values() && palette->isTemporary() == false)
-        m_doc->setModified();
+    enqueuePaletteChange(palette, previous);
+}
+
+void PaletteManager::setPaletteProperty(QLCPalette *palette, QString property, QVariant value)
+{
+    if (palette == nullptr)
+        return;
+
+    QByteArray previous = paletteData(palette);
+    palette->setProperty(property.toLatin1().constData(), value);
+    enqueuePaletteChange(palette, previous);
+}
+
+QByteArray PaletteManager::paletteData(const QLCPalette *palette) const
+{
+    if (palette->isTemporary())
+        return QByteArray();
+
+    return Tardis::instance()->actionToByteArray(Tardis::PaletteSetData, palette->id());
+}
+
+void PaletteManager::enqueuePaletteChange(const QLCPalette *palette, const QByteArray &previous)
+{
+    if (palette->isTemporary())
+        return;
+
+    // this also marks the project as modified, if anything changed
+    Tardis::instance()->enqueueDataChange(Tardis::PaletteSetData, palette->id(), previous);
 }
 
 void PaletteManager::deletePalettes(QVariantList list)
 {
+    TardisGroup undoStep;
+
     for (QVariant pID : list)
     {
-        QLCPalette *p = m_doc->palette(pID.toInt());
+        quint32 id = pID.toUInt();
+        QLCPalette *p = m_doc->palette(id);
         if (p == nullptr)
             continue;
 
-        m_doc->deletePalette(pID.toInt());
+        /* Record the removal from the Scenes using this palette before the
+         * deletion, so that undo recreates the palette first */
+        for (Function *function : m_doc->functionsByType(Function::SceneType))
+        {
+            Scene *scene = qobject_cast<Scene *>(function);
+            if (scene->palettes().contains(id) == false)
+                continue;
+
+            Tardis::instance()->enqueueAction(Tardis::SceneRemovePalette, scene->id(), id, id);
+            scene->removePalette(id);
+        }
+
+        Tardis::instance()->enqueueAction(Tardis::PaletteDelete, id,
+                                          Tardis::instance()->actionToByteArray(Tardis::PaletteDelete, id),
+                                          QVariant());
+        m_doc->deletePalette(id);
     }
 
     updatePaletteList();
@@ -217,7 +270,15 @@ void PaletteManager::addPaletteToNewScene(quint32 id, QString sceneName)
     Scene *scene = new Scene(m_doc);
     scene->setName(sceneName);
     scene->addPalette(id);
-    m_doc->addFunction(scene);
+
+    if (m_doc->addFunction(scene) == false)
+    {
+        delete scene;
+        return;
+    }
+
+    Tardis::instance()->enqueueAction(Tardis::FunctionCreate, scene->id(), QVariant(),
+                                      Tardis::instance()->actionToByteArray(Tardis::FunctionCreate, scene->id()));
 }
 
 int PaletteManager::typeFilter() const
