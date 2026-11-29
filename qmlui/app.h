@@ -310,6 +310,7 @@ private:
 
 signals:
     void docLoadedChanged();
+    void documentCleared();
     void docModifiedChanged();
     void runningFunctionsCountChanged();
 

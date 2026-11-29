@@ -78,6 +78,7 @@ Rectangle
                     faSource: FontAwesome.fa_magnifying_glass
                     checkable: true
                     tooltip: qsTr("Search a palette")
+                    Component.onCompleted: checked = paletteManager.searchFilter.length > 0
                     onToggled:
                     {
                         paletteManager.searchFilter = ""

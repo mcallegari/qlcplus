@@ -59,6 +59,22 @@ Rectangle
             sceneEditor.externalControlEnabled = false
     }
 
+    /** Show again the console of the Scene being edited, as it was
+      * left before a context switch */
+    function restoreSceneConsole()
+    {
+        var savedHeight = UIState.get("sceneConsoleHeight", collapseHeight)
+        if (savedHeight > collapseHeight)
+        {
+            isOpen = true
+            expandButton.checked = true
+            height = savedHeight
+        }
+        editorSource = "qrc:/SceneFixtureConsole.qml"
+        visible = true
+        editorLoader.source = editorSource
+    }
+
     function animatePanel(checked)
     {
         if (checked === isOpen)
@@ -79,6 +95,7 @@ Rectangle
             // must receive input signals again
             releaseExternalControl()
         }
+        UIState.set("sceneConsoleHeight", isOpen ? expandedHeight : collapseHeight)
     }
 
     PropertyAnimation
@@ -135,6 +152,7 @@ Rectangle
                     bottomSidePanel.height = newHeight
                 }
             }
+            onReleased: UIState.set("sceneConsoleHeight", bottomSidePanel.height)
             //onClicked: animatePanel()
         }
 

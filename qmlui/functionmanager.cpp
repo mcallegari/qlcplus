@@ -54,7 +54,6 @@ FunctionManager::FunctionManager(QQuickView *view, Doc *doc, QObject *parent)
     : QObject(parent)
     , m_view(view)
     , m_doc(doc)
-    , m_viewPosition(0)
     , m_previewEnabled(false)
     , m_scenePreviewEnabled(false)
     , m_filter(0)
@@ -1205,20 +1204,6 @@ QStringList FunctionManager::pictureExtensions() const
 QStringList FunctionManager::videoExtensions() const
 {
     return Video::getVideoCapabilities();
-}
-
-void FunctionManager::setViewPosition(int viewPosition)
-{
-    if (m_viewPosition == viewPosition)
-        return;
-
-    m_viewPosition = viewPosition;
-    emit viewPositionChanged(viewPosition);
-}
-
-int FunctionManager::viewPosition() const
-{
-    return m_viewPosition;
 }
 
 /*********************************************************************

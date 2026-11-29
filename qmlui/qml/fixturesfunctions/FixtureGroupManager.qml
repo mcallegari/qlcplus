@@ -297,6 +297,7 @@ Rectangle
                     faSource: FontAwesome.fa_magnifying_glass
                     checkable: true
                     tooltip: qsTr("Set a Group/Fixture/Channel search filter")
+                    Component.onCompleted: checked = (modelProvider ? modelProvider.searchFilter : fixtureManager.searchFilter).length > 0
                     onToggled:
                     {
                         fixtureManager.searchFilter = ""
