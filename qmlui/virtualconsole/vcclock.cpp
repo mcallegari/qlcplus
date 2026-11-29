@@ -57,6 +57,7 @@ VCClock::VCClock(Doc *doc, QObject *parent)
     , m_targetTime(0)
     , m_runtimeTime(0)
     , m_timerRunning(false)
+    , m_startTime(0)
     , m_enableSchedule(false)
 {
     setType(VCWidget::ClockWidget);
@@ -65,6 +66,7 @@ VCClock::VCClock(Doc *doc, QObject *parent)
     registerExternalControl(INPUT_RESET_ID, tr("Reset"), true);
 
     m_timer = new QTimer(this);
+    m_timer->setTimerType(Qt::PreciseTimer);
     connect(m_timer, SIGNAL(timeout()), this, SLOT(slotTimerTimeout()));
     m_timer->start(1000);
 }
@@ -152,6 +154,7 @@ bool VCClock::copyFrom(const VCWidget *widget)
 
     /* Clock type */
     setClockType(clock->clockType());
+    setTargetTime(clock->targetTime());
     setEnableSchedule(clock->enableSchedule());
 
     /* Copy schedules */
@@ -285,11 +288,20 @@ void VCClock::playPauseTimer()
 
     bool previousRunning = m_timerRunning;
 
-    setTimerRunning(!m_timerRunning);
     if (m_timerRunning)
-        m_timer->start(100);
-    else
+    {
+        // update the runtime time to the exact moment of the pause
+        slotTimerTimeout();
         m_timer->stop();
+        setTimerRunning(false);
+    }
+    else
+    {
+        m_startTime = m_runtimeTime;
+        m_elapsedTime.start();
+        setTimerRunning(true);
+        m_timer->start(100);
+    }
 
     emit currentTimeChanged(m_runtimeTime);
 
@@ -350,12 +362,12 @@ void VCClock::slotTimerTimeout()
 
         if (clockType() == Stopwatch)
         {
-            m_runtimeTime += 100;
+            m_runtimeTime = m_startTime + int(m_elapsedTime.elapsed());
             emit currentTimeChanged(m_runtimeTime);
         }
         else
         {
-            m_runtimeTime -= 100;
+            m_runtimeTime = m_startTime - int(m_elapsedTime.elapsed());
             if (m_runtimeTime <= 0)
             {
                 m_runtimeTime = 0;
@@ -615,7 +627,7 @@ bool VCClock::loadXML(QXmlStreamReader &root)
             if (attrs.hasAttribute(KXMLQLCVCClockTime))
             {
                 QTime tTime = QTime::fromString(attrs.value(KXMLQLCVCClockTime).toString(), "HH:mm:ss");
-                msTime = tTime.msecsSinceStartOfDay() / 1000;
+                msTime = tTime.msecsSinceStartOfDay();
             }
             else // LEGACY
             {
@@ -687,14 +699,7 @@ bool VCClock::saveXML(QXmlStreamWriter *doc) const
     doc->writeAttribute(KXMLQLCVCClockType, typeToString(type));
     if (type == Countdown)
     {
-        QTime tTime;
-        int tt = targetTime();
-        int hh = (tt / 3600);
-        tt -= (hh * 3600);
-        int mm = (tt / 60);
-        tt -= (mm * 60);
-        tTime.setHMS(hh, mm, tt);
-
+        QTime tTime = QTime::fromMSecsSinceStartOfDay(targetTime());
         doc->writeAttribute(KXMLQLCVCClockTime, tTime.toString());
     }
 
