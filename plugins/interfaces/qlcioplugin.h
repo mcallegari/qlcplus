@@ -130,7 +130,8 @@ public:
         Feedback    = 1 << 2,
         Infinite    = 1 << 3,
         RDM         = 1 << 4,
-        Beats       = 1 << 5
+        Beats       = 1 << 5,
+        TimeCode    = 1 << 6
     };
 
     /**
@@ -303,6 +304,15 @@ signals:
      * @param key a string to identify a channel by name (ATM used only by OSC)
      */
     void valueChanged(quint32 universe, quint32 input, quint32 channel, uchar value, const QString& key = 0);
+
+    /**
+     * Tells that a timecode position has been received (plugins with the
+     * TimeCode capability, e.g. Art-Net timecode, MIDI timecode).
+     * A running timecode is sent continuously, typically once per frame.
+     *
+     * @param msec The timecode position in milliseconds from 00:00:00:00
+     */
+    void timeCodeReceived(quint32 msec);
 
     /*************************************************************************
      * Configure

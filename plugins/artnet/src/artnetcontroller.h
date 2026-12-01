@@ -217,6 +217,7 @@ private:
     bool handleArtNetDmx(QByteArray const& datagram, QHostAddress const& senderAddress);
     bool handleArtNetTodData(QByteArray const& datagram, QHostAddress const& senderAddress);
     bool handleArtNetRDM(QByteArray const& datagram, QHostAddress const& senderAddress);
+    bool handleArtNetTimeCode(QByteArray const& datagram);
 
 public:
     // Handle a packet received to the ArtNet port.
@@ -234,6 +235,8 @@ signals:
     void rdmFrameReceived(quint32 universe, quint32 line, QByteArray frame);
 
     void rdmTodReceived(quint32 universe, quint32 line, QByteArray uids);
+
+    void timeCodeReceived(quint32 msec);
 };
 
 #endif

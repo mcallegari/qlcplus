@@ -523,6 +523,20 @@ bool ArtNetController::handleArtNetRDM(const QByteArray &datagram, const QHostAd
     return false;
 }
 
+bool ArtNetController::handleArtNetTimeCode(const QByteArray &datagram)
+{
+    quint32 msec;
+
+    if (m_packetizer->processTimeCode(datagram, msec) == false)
+    {
+        qWarning() << "[ArtNet] Bad timecode packet received";
+        return false;
+    }
+
+    emit timeCodeReceived(msec);
+    return true;
+}
+
 bool ArtNetController::handlePacket(QByteArray const& datagram, QHostAddress const& senderAddress)
 {
     //if (senderAddress.toIPv4Address() == m_ipAddr.toIPv4Address())
@@ -547,6 +561,8 @@ bool ArtNetController::handlePacket(QByteArray const& datagram, QHostAddress con
                 return handleArtNetTodData(datagram, senderAddress);
             case ARTNET_RDM:
                 return handleArtNetRDM(datagram, senderAddress);
+            case ARTNET_TIMECODE:
+                return handleArtNetTimeCode(datagram);
             default:
                 qDebug().nospace().noquote() << "[ArtNet] opCode not supported yet (0x" << QString::number(opCode, 16) << ")";
                 break;

@@ -121,6 +121,9 @@ public:
     /** Process a ArtRdm packet and extract the RDM frame, start code restored */
     bool processRDMframe(const QByteArray &data, quint32 &universe, QByteArray &frame);
 
+    /** Read the position of an ArtTimeCode packet, in milliseconds */
+    bool processTimeCode(const QByteArray &data, quint32 &msec);
+
 private:
     QByteArray m_commonHeader;
     QHash<int, uchar> m_sequence;

@@ -79,7 +79,8 @@ QString ArtNetPlugin::name() const
 
 int ArtNetPlugin::capabilities() const
 {
-    return QLCIOPlugin::Output | QLCIOPlugin::Input | QLCIOPlugin::Infinite | QLCIOPlugin::RDM;
+    return QLCIOPlugin::Output | QLCIOPlugin::Input | QLCIOPlugin::Infinite | QLCIOPlugin::RDM |
+           QLCIOPlugin::TimeCode;
 }
 
 QString ArtNetPlugin::pluginInfo() const
@@ -188,6 +189,8 @@ bool ArtNetPlugin::openOutput(quint32 output, quint32 universe)
                                                             output, this);
         connect(controller, SIGNAL(valueChanged(quint32,quint32,quint32,uchar)),
                 this, SIGNAL(valueChanged(quint32,quint32,quint32,uchar)));
+        connect(controller, SIGNAL(timeCodeReceived(quint32)),
+                this, SIGNAL(timeCodeReceived(quint32)));
         connect(controller, SIGNAL(rdmFrameReceived(quint32, quint32, QByteArray)),
                 this , SIGNAL(rdmFrameReceived(quint32, quint32, QByteArray)));
         connect(controller, SIGNAL(rdmTodReceived(quint32, quint32, QByteArray)),
@@ -259,6 +262,8 @@ bool ArtNetPlugin::openInput(quint32 input, quint32 universe)
                                                             input, this);
         connect(controller, SIGNAL(valueChanged(quint32,quint32,quint32,uchar)),
                 this, SIGNAL(valueChanged(quint32,quint32,quint32,uchar)));
+        connect(controller, SIGNAL(timeCodeReceived(quint32)),
+                this, SIGNAL(timeCodeReceived(quint32)));
         m_IOmapping[input].controller = controller;
     }
 

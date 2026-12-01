@@ -78,7 +78,7 @@ void ArtNetPacketizer::setupArtNetPollReply(QByteArray &data, QHostAddress ipAdd
     data.append((char)0x19);     // Port MSB
     data.append((char)0x04);     // Version MSB
     data.append((char)0x20);     // Version LSB
-    data.append((char)((universe >> 8) & 0xFF)); // NetSwitch (universe bits 14-8)Add commentMore actions
+    data.append((char)((universe >> 8) & 0x7F)); // NetSwitch (universe bits 14-8)Add commentMore actions
     data.append((char)((universe >> 4) & 0x0F)); // SubSwitch (universe bits 7-4)
     data.append((char)0xFF);     // OEM Value MSB
     data.append((char)0xFF);     // OEM Value LSB
@@ -113,12 +113,12 @@ void ArtNetPacketizer::setupArtNetPollReply(QByteArray &data, QHostAddress ipAdd
     data.append((char)0x00);     // GoodOutputA[0] - output status port 3
     data.append((char)0x00);     // GoodOutputA[0] - output status port 4
 
-    data.append(isInput ? (char)universe : (char)0x00); // SwIn[0] - port 1
+    data.append(isInput ? (char)(universe & 0x0F) : (char)0x00); // SwIn[0] - port 1 (universe bits 3-0)
     data.append((char)0x00);     // SwIn[1] - port 2
     data.append((char)0x00);     // SwIn[2] - port 3
     data.append((char)0x00);     // SwIn[3] - port 4
 
-    data.append(isInput ? (char)0x00 : (char)universe); // SwOut[0] - port 1
+    data.append(isInput ? (char)0x00 : (char)(universe & 0x0F)); // SwOut[0] - port 1 (universe bits 3-0)
     data.append((char)0x00);     // SwOut[1] - port 2
     data.append((char)0x00);     // SwOut[2] - port 3
     data.append((char)0x00);     // SwOut[3] - port 4
@@ -142,8 +142,8 @@ void ArtNetPacketizer::setupArtNetDmx(QByteArray& data, const int &universe, con
     data[9] = opCodeMSB;
     data.append(m_sequence[universe]); // Sequence
     data.append('\0'); // Physical
-    data.append((char)(universe & 0x00FF));
-    data.append((char)(universe >> 8));
+    data.append((char)(universe & 0x00FF));      // SubUni (universe bits 7-0)
+    data.append((char)((universe >> 8) & 0x7F)); // Net (universe bits 14-8)
     int padLength = values.isEmpty() ? 2 : (values.length() % 2); // length must be even in the range 2-512
     int len = values.length() + padLength;
     data.append((char)(len >> 8));
@@ -172,7 +172,7 @@ void ArtNetPacketizer::setupArtNetTodRequest(QByteArray &data, const int &univer
     data.append(char(0x00)); // Spare6
     data.append(char(0x00)); // Spare7
 
-    data.append((char)(universe >> 8));     // Net
+    data.append((char)((universe >> 8) & 0x7F)); // Net (universe bits 14-8)
     data.append(char(0x00));                // Command: TodFull
     data.append(char(0x01));                // AddCount
     data.append((char)(universe & 0x00FF)); // Address
@@ -193,7 +193,7 @@ void ArtNetPacketizer::setupArtNetRdmFrame(QByteArray &data, const int &universe
     data.append(char(0x00)); // Spare6
     data.append(char(0x00)); // Spare7
 
-    data.append((char)(universe >> 8));     // Net
+    data.append((char)((universe >> 8) & 0x7F)); // Net (universe bits 14-8)
     data.append(char(0x00));                // ArProcess
     data.append((char)(universe & 0x00FF)); // Address
 
@@ -218,7 +218,8 @@ bool ArtNetPacketizer::checkPacketAndCode(QByteArray const& data, quint16 &code)
     if (data.at(7) != 0x00)
         return false;
 
-    code = (quint16(data.at(9)) << 8) + quint16(data.at(8));
+    // QByteArray::at() returns a signed char
+    code = quint16((uchar(data.at(9)) << 8) | uchar(data.at(8)));
 
     return true;
 }
@@ -238,7 +239,7 @@ bool ArtNetPacketizer::fillArtPollReplyInfo(QByteArray const& data, ArtNetNodeIn
     info.portsNumber = (uchar(data.at(172)) << 8) + uchar(data.at(173));
     info.isInput = (inputStatus & 0x04) == 0 ? true : false;
     info.isOutput = (inputStatus & 0x04) ? true : false;
-    info.universe = (ushort(data.at(18)) << 8) + (ushort(data.at(19)) << 4) + ushort(data.at(186));
+    info.universe = ((uchar(data.at(18)) & 0x7F) << 8) | ((uchar(data.at(19)) & 0x0F) << 4) | (uchar(data.at(186)) & 0x0F);
 
 #if 0
     qDebug() << "getArtPollReplyInfo shortName:" << info.shortName;
@@ -258,7 +259,7 @@ bool ArtNetPacketizer::fillDMXdata(QByteArray const& data, QByteArray &dmx, quin
     //char sequence = data.at(12);
     //qDebug() << "Sequence: " << sequence;
     // char physical = data.at(13) // skipped
-    universe = (data.at(15) << 8) + data.at(14);
+    universe = ((uchar(data.at(15)) & 0x7F) << 8) | uchar(data.at(14));
 
     unsigned int msb = (data.at(16)&0xff);
     unsigned int lsb = (data.at(17)&0xff);
@@ -275,7 +276,7 @@ bool ArtNetPacketizer::processTODuids(const QByteArray &data, quint32 &universe,
         return false;
 
     // see processTODdata for the packet layout
-    universe = (data.at(21) << 8) + data.at(23);
+    universe = ((uchar(data.at(21)) & 0x7F) << 8) | uchar(data.at(23));
     quint8 uidCount = quint8(data.at(27));
 
     uids = data.mid(28, uidCount * 6);
@@ -289,10 +290,35 @@ bool ArtNetPacketizer::processRDMframe(const QByteArray &data, quint32 &universe
         return false;
 
     // see processRDMdata for the packet layout
-    universe = (data.at(21) << 8) + data.at(23);
+    universe = ((uchar(data.at(21)) & 0x7F) << 8) | uchar(data.at(23));
 
     frame = data.mid(24);
     frame.prepend(char(0xCC)); // restore the RDM start code
+
+    return true;
+}
+
+bool ArtNetPacketizer::processTimeCode(const QByteArray &data, quint32 &msec)
+{
+    // ArtTimeCode: header (12 bytes), Filler1, StreamId,
+    // Frames, Seconds, Minutes, Hours, Type
+    if (data.length() < 19)
+        return false;
+
+    uint frames = uchar(data.at(14));
+    uint seconds = uchar(data.at(15));
+    uint minutes = uchar(data.at(16));
+    uint hours = uchar(data.at(17));
+    uint type = uchar(data.at(18));
+
+    if (frames > 29 || seconds > 59 || minutes > 59 || hours > 23 || type > 3)
+        return false;
+
+    // Film (24fps), EBU (25fps), DF (29.97fps) and SMPTE (30fps).
+    // Drop frame labels follow the wall clock, with 30 frames per second
+    static const uint fps[] = { 24, 25, 30, 30 };
+
+    msec = ((hours * 60 + minutes) * 60 + seconds) * 1000 + (frames * 1000) / fps[type];
 
     return true;
 }
