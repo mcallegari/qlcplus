@@ -401,6 +401,11 @@ protected slots:
     /** The transport of the beat timeline started/stopped */
     void slotTransportChanged(bool playing);
 
+    /** A transport position (the timecode): the cursor follows it
+     *  while stopped, and the Show is restarted there while playing,
+     *  when they differ too much */
+    void slotTransportPositionChanged(quint32 msec);
+
 private:
     // Timeline mapping helpers
     int minimumTimelineDuration(Show::TimeDivision division) const;

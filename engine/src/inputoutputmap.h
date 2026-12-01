@@ -33,6 +33,7 @@
 class QXmlStreamReader;
 class QXmlStreamWriter;
 class QElapsedTimer;
+class QTimer;
 class QLCInputSource;
 class QLCLinkService;
 class AudioCapture;
@@ -51,6 +52,8 @@ class Doc;
 #define KXMLIOBeatsPerMinute    QStringLiteral("BPM")
 #define KXMLIOBeatsPerBar       QStringLiteral("BeatsPerBar")
 #define KXMLIOLaunchQuantize    QStringLiteral("LaunchQuantize")
+#define KXMLIOTimeCode          QStringLiteral("TimeCode")
+#define KXMLIOTimeCodeSource    QStringLiteral("Source")
 #define KXMLIONetworkServer     QStringLiteral("NetworkServer")
 #define KXMLIONetworkType       QStringLiteral("Type")
 #define KXMLIONetworkAutoStart  QStringLiteral("AutoStart")
@@ -648,9 +651,51 @@ public:
     void setTransportPlaying(bool playing);
 
 signals:
-    /** The transport of the beat timeline started/stopped. Emitted by the
-     *  MasterTimer thread, so connections are queued */
+    /** The transport started/stopped: the beat timeline (emitted by the
+     *  MasterTimer thread, so connections are queued) or the timecode */
     void transportChanged(bool playing);
+
+    /** The transport position, in ms, for transports carrying one (the
+     *  timecode). Emitted for every new position, also while stopped */
+    void transportPositionChanged(quint32 msec);
+
+    /*********************************************************************
+     * Timecode
+     *********************************************************************/
+public:
+    /** Set the name of the plugin to receive the timecode from (a plugin
+     *  with the TimeCode capability), or an empty string to disable it */
+    void setTimeCodeSource(const QString &pluginName);
+    QString timeCodeSource() const;
+
+    /** Return the names of the plugins able to receive a timecode */
+    QStringList timeCodeSources() const;
+
+    /** Return true if the timecode is running */
+    bool timeCodeRunning() const;
+
+    /** Return the last timecode position received, in ms */
+    quint32 timeCodePosition() const;
+
+signals:
+    void timeCodeSourceChanged();
+
+protected slots:
+    /** A timecode position has been received from the source plugin.
+     *  The timecode runs while the position moves */
+    void slotTimeCodeReceived(quint32 msec);
+
+    /** No new position for a while: the timecode stopped */
+    void slotTimeCodeTimeout();
+
+private:
+    QString m_timeCodeSource;
+    QLCIOPlugin *m_timeCodePlugin;
+    QTimer *m_timeCodeTimer;
+    quint32 m_timeCodePosition;
+    /** False until a first position is received */
+    bool m_timeCodeValid;
+    bool m_timeCodeRunning;
 
     /*********************************************************************
      * Ableton Link

@@ -609,6 +609,10 @@ void Show::write(MasterTimer* timer, QList<Universe *> universes)
         return;
 
     m_runner->write(timer);
+
+    // the elapsed time is the Show position in ms: it starts from
+    // the start offset (see Function::start())
+    incrementElapsed();
 }
 
 void Show::postRun(MasterTimer* timer, QList<Universe *> universes)

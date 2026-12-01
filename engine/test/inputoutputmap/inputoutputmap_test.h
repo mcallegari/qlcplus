@@ -55,6 +55,7 @@ private slots:
     void blackout();
     void grandMaster();
     void beatsPerBarXML();
+    void timeCode();
 
 private:
     Doc* m_doc;

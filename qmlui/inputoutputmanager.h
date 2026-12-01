@@ -61,6 +61,7 @@ class InputOutputManager final : public PreviewContext
     Q_PROPERTY(int beatsPerBar READ beatsPerBar WRITE setBeatsPerBar NOTIFY beatsPerBarChanged)
     Q_PROPERTY(int latencyOffset READ latencyOffset WRITE setLatencyOffset NOTIFY latencyOffsetChanged)
     Q_PROPERTY(int launchQuantize READ launchQuantize WRITE setLaunchQuantize NOTIFY launchQuantizeChanged)
+    Q_PROPERTY(QString timeCodeSource READ timeCodeSource WRITE setTimeCodeSource NOTIFY timeCodeSourceChanged)
 
     Q_PROPERTY(QString profileUserFolder READ profileUserFolder CONSTANT)
 
@@ -239,6 +240,14 @@ public:
     /** Get the index of the current beat in the bar, from 0 to beatsPerBar - 1 */
     Q_INVOKABLE int beatInBar() const;
 
+    /** Get/Set the name of the plugin providing the timecode,
+     *  empty if disabled (saved in the project) */
+    QString timeCodeSource() const;
+    void setTimeCodeSource(QString source);
+
+    /** Return the names of the plugins able to receive a timecode */
+    Q_INVOKABLE QStringList timeCodeSources() const;
+
 signals:
     void beatTypeChanged(QString beatType);
     void beat();
@@ -247,6 +256,7 @@ signals:
     void beatsPerBarChanged();
     void latencyOffsetChanged();
     void launchQuantizeChanged();
+    void timeCodeSourceChanged();
 
 protected slots:
     void slotBeatTypeChanged();

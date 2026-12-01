@@ -333,6 +333,28 @@ Rectangle
                 Layout.fillWidth: true
             }
 
+            // the Show follows the timecode of the selected plugin
+            RobotoText
+            {
+                label: qsTr("Timecode")
+            }
+            CustomComboBox
+            {
+                id: timeCodeCombo
+
+                property var sources: ioManager.timeCodeSources()
+
+                model:
+                {
+                    var list = [ { mLabel: qsTr("Off"), mValue: 0 } ]
+                    for (var i = 0; i < sources.length; i++)
+                        list.push({ mLabel: sources[i], mValue: i + 1 })
+                    return list
+                }
+                currValue: sources.indexOf(ioManager.timeCodeSource) + 1
+                onValueChanged: (value) => ioManager.timeCodeSource = value > 0 ? sources[value - 1] : ""
+            }
+
             RobotoText
             {
                 id: timeBox

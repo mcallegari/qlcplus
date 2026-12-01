@@ -69,6 +69,7 @@ InputOutputManager::InputOutputManager(QQuickView *view, Doc *doc, QObject *pare
     connect(m_ioMap, SIGNAL(beatGeneratorTypeChanged()), this, SLOT(slotBeatTypeChanged()));
     connect(m_ioMap, SIGNAL(bpmNumberChanged(int)), this, SIGNAL(bpmNumberChanged(int)));
     connect(m_ioMap, SIGNAL(linkPeersChanged(int)), this, SIGNAL(linkPeersChanged(int)));
+    connect(m_ioMap, SIGNAL(timeCodeSourceChanged()), this, SIGNAL(timeCodeSourceChanged()));
 }
 
 void InputOutputManager::slotDocLoaded()
@@ -1111,6 +1112,25 @@ void InputOutputManager::setLaunchQuantize(int quantize)
     m_doc->masterTimer()->setLaunchQuantize(MasterTimer::LaunchQuantize(quantize));
     m_doc->setModified();
     emit launchQuantizeChanged();
+}
+
+QString InputOutputManager::timeCodeSource() const
+{
+    return m_ioMap->timeCodeSource();
+}
+
+void InputOutputManager::setTimeCodeSource(QString source)
+{
+    if (source == timeCodeSource())
+        return;
+
+    m_ioMap->setTimeCodeSource(source);
+    m_doc->setModified();
+}
+
+QStringList InputOutputManager::timeCodeSources() const
+{
+    return m_ioMap->timeCodeSources();
 }
 
 int InputOutputManager::beatInBar() const

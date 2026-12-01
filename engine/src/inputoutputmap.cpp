@@ -26,6 +26,7 @@
 #include <QXmlStreamReader>
 #include <QXmlStreamWriter>
 #include <QElapsedTimer>
+#include <QTimer>
 #include <QSettings>
 #include <QDebug>
 #include <qmath.h>
@@ -43,6 +44,9 @@
 #include "qlcfile.h"
 #include "doc.h"
 
+/** Without a new position for this time, the timecode is stopped */
+#define TIMECODE_TIMEOUT_MS 250
+
 InputOutputMap::InputOutputMap(const Doc *doc, quint32 universes)
     : QObject(NULL)
     , m_doc(doc)
@@ -53,6 +57,11 @@ InputOutputMap::InputOutputMap(const Doc *doc, quint32 universes)
     , m_currentBPM(0)
     , m_beatTime(new QElapsedTimer())
     , m_inputCapture(NULL)
+    , m_timeCodePlugin(NULL)
+    , m_timeCodeTimer(new QTimer(this))
+    , m_timeCodePosition(0)
+    , m_timeCodeValid(false)
+    , m_timeCodeRunning(false)
     , m_link(NULL)
     , m_linkPlaying(false)
     , m_linkPlayingValid(false)
@@ -67,6 +76,11 @@ InputOutputMap::InputOutputMap(const Doc *doc, quint32 universes)
             this, SLOT(slotPluginConfigurationChanged(QLCIOPlugin*)));
     connect(doc->masterTimer(), SIGNAL(beat()), this, SLOT(slotMasterTimerBeat()));
     connect(doc->masterTimer(), SIGNAL(bpmNumberChanged(int)), this, SLOT(slotMasterTimerBpmChanged(int)));
+
+    // a running timecode is sent at least once per frame
+    m_timeCodeTimer->setSingleShot(true);
+    m_timeCodeTimer->setInterval(TIMECODE_TIMEOUT_MS);
+    connect(m_timeCodeTimer, SIGNAL(timeout()), this, SLOT(slotTimeCodeTimeout()));
 }
 
 InputOutputMap::~InputOutputMap()
@@ -1255,6 +1269,109 @@ void InputOutputMap::setTransportPlaying(bool playing)
 }
 
 /*********************************************************************
+ * Timecode
+ *********************************************************************/
+
+void InputOutputMap::setTimeCodeSource(const QString &pluginName)
+{
+    if (pluginName == m_timeCodeSource)
+        return;
+
+    if (m_timeCodePlugin != NULL)
+        disconnect(m_timeCodePlugin, SIGNAL(timeCodeReceived(quint32)),
+                   this, SLOT(slotTimeCodeReceived(quint32)));
+
+    // the previous source stops
+    m_timeCodeTimer->stop();
+    m_timeCodeValid = false;
+    if (m_timeCodeRunning)
+        slotTimeCodeTimeout();
+
+    m_timeCodeSource = pluginName;
+    m_timeCodePlugin = NULL;
+
+    if (pluginName.isEmpty() == false)
+    {
+        QLCIOPlugin *plugin = m_doc->ioPluginCache()->plugin(pluginName);
+        if (plugin != NULL && (plugin->capabilities() & QLCIOPlugin::TimeCode))
+        {
+            m_timeCodePlugin = plugin;
+            connect(m_timeCodePlugin, SIGNAL(timeCodeReceived(quint32)),
+                    this, SLOT(slotTimeCodeReceived(quint32)));
+        }
+        else
+        {
+            qWarning() << "[InputOutputMap] Plugin" << pluginName << "cannot receive a timecode";
+        }
+    }
+
+    emit timeCodeSourceChanged();
+}
+
+QString InputOutputMap::timeCodeSource() const
+{
+    return m_timeCodeSource;
+}
+
+QStringList InputOutputMap::timeCodeSources() const
+{
+    QStringList list;
+
+    foreach (QLCIOPlugin *plugin, m_doc->ioPluginCache()->plugins())
+    {
+        if (plugin->capabilities() & QLCIOPlugin::TimeCode)
+            list.append(plugin->name());
+    }
+
+    return list;
+}
+
+bool InputOutputMap::timeCodeRunning() const
+{
+    return m_timeCodeRunning;
+}
+
+quint32 InputOutputMap::timeCodePosition() const
+{
+    return m_timeCodePosition;
+}
+
+void InputOutputMap::slotTimeCodeReceived(quint32 msec)
+{
+    // nothing moved: a stopped or paused sender repeating its position,
+    // or the same packet received twice. The timeout stops the timecode
+    if (m_timeCodeValid && msec == m_timeCodePosition)
+        return;
+
+    bool first = m_timeCodeValid == false;
+    m_timeCodeValid = true;
+    m_timeCodePosition = msec;
+
+    emit transportPositionChanged(msec);
+
+    // a single position is not a running timecode yet
+    if (first)
+        return;
+
+    m_timeCodeTimer->start();
+
+    if (m_timeCodeRunning == false)
+    {
+        m_timeCodeRunning = true;
+        emit transportChanged(true);
+    }
+}
+
+void InputOutputMap::slotTimeCodeTimeout()
+{
+    if (m_timeCodeRunning == false)
+        return;
+
+    m_timeCodeRunning = false;
+    emit transportChanged(false);
+}
+
+/*********************************************************************
  * Ableton Link
  *********************************************************************/
 
@@ -1543,6 +1660,9 @@ bool InputOutputMap::loadXML(QXmlStreamReader &root)
     /** Reset the current universe list and read the new one */
     removeAllUniverses();
 
+    // projects saved without it don't follow a timecode
+    setTimeCodeSource(QString());
+
     while (root.readNextStartElement())
     {
         if (root.name() == KXMLQLCUniverse)
@@ -1580,6 +1700,11 @@ bool InputOutputMap::loadXML(QXmlStreamReader &root)
             else
                 m_doc->masterTimer()->setLaunchQuantize(MasterTimer::QuantizeOff);
 
+            root.skipCurrentElement();
+        }
+        else if (root.name() == KXMLIOTimeCode)
+        {
+            setTimeCodeSource(root.attributes().value(KXMLIOTimeCodeSource).toString());
             root.skipCurrentElement();
         }
         else if (root.name() == KXMLIONetworkServer)
@@ -1635,6 +1760,13 @@ bool InputOutputMap::saveXML(QXmlStreamWriter *doc) const
         default: break;
     }
     doc->writeEndElement();
+
+    if (m_timeCodeSource.isEmpty() == false)
+    {
+        doc->writeStartElement(KXMLIOTimeCode);
+        doc->writeAttribute(KXMLIOTimeCodeSource, m_timeCodeSource);
+        doc->writeEndElement();
+    }
 
     doc->writeStartElement(KXMLIONetworkServer);
     doc->writeAttribute(KXMLIONetworkType, networkServerTypeToString(m_networkServerType));

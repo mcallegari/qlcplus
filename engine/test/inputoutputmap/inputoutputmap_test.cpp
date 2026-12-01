@@ -22,6 +22,7 @@
 #include <QXmlStreamWriter>
 
 #define private public
+#define protected public
 #include "iopluginstub.h"
 #include "inputoutputmap_test.h"
 #include "inputoutputmap.h"
@@ -34,6 +35,7 @@
 #include "universe.h"
 #include "qlcfile.h"
 #include "doc.h"
+#undef protected
 #undef private
 
 #define TESTPLUGINDIR "../iopluginstub"
@@ -890,6 +892,75 @@ void InputOutputMap_Test::beatsPerBarXML()
     QVERIFY(iom.loadXML(reader2) == true);
     QCOMPARE(mt->beatsPerBar(), MASTERTIMER_DEFAULT_BEATS_PER_BAR);
     QCOMPARE(mt->launchQuantize(), MasterTimer::QuantizeOff);
+}
+
+void InputOutputMap_Test::timeCode()
+{
+    InputOutputMap iom(m_doc, 1);
+    QSignalSpy playSpy(&iom, SIGNAL(transportChanged(bool)));
+    QSignalSpy posSpy(&iom, SIGNAL(transportPositionChanged(quint32)));
+
+    // a first position moves the cursor, but it doesn't start
+    iom.slotTimeCodeReceived(10000);
+    QCOMPARE(posSpy.count(), 1);
+    QCOMPARE(playSpy.count(), 0);
+    QVERIFY(iom.timeCodeRunning() == false);
+
+    // the same position again: nothing new
+    iom.slotTimeCodeReceived(10000);
+    QCOMPARE(posSpy.count(), 1);
+
+    // the position moves: the timecode runs
+    iom.slotTimeCodeReceived(10040);
+    QCOMPARE(posSpy.count(), 2);
+    QCOMPARE(posSpy.last().at(0).toUInt(), 10040u);
+    QCOMPARE(playSpy.count(), 1);
+    QCOMPARE(playSpy.last().at(0).toBool(), true);
+    QVERIFY(iom.timeCodeRunning() == true);
+    QCOMPARE(iom.timeCodePosition(), 10040u);
+
+    iom.slotTimeCodeReceived(10080);
+    QCOMPARE(playSpy.count(), 1);
+
+    // no new position for a while: stopped
+    iom.slotTimeCodeTimeout();
+    QCOMPARE(playSpy.count(), 2);
+    QCOMPARE(playSpy.last().at(0).toBool(), false);
+    QVERIFY(iom.timeCodeRunning() == false);
+
+    // a paused sender repeating its position doesn't start it again
+    iom.slotTimeCodeReceived(10080);
+    QCOMPARE(playSpy.count(), 2);
+
+    // a jump while running is just a new position
+    iom.slotTimeCodeReceived(20000);
+    QCOMPARE(playSpy.count(), 3);
+    QCOMPARE(posSpy.last().at(0).toUInt(), 20000u);
+
+    // changing the source stops the timecode
+    iom.setTimeCodeSource("Foo");
+    QCOMPARE(playSpy.count(), 4);
+    QCOMPARE(playSpy.last().at(0).toBool(), false);
+    QCOMPARE(iom.timeCodeSource(), QString("Foo"));
+
+    // the source is saved...
+    QString saved;
+    QXmlStreamWriter writer(&saved);
+    QVERIFY(iom.saveXML(&writer) == true);
+    QVERIFY(saved.contains("<TimeCode Source=\"Foo\"/>"));
+
+    // ...and a project saved without it has none
+    QString xml = QString("<InputOutputMap><BeatGenerator BeatType=\"Disabled\" BPM=\"0\"/></InputOutputMap>");
+    QXmlStreamReader reader(xml);
+    reader.readNextStartElement();
+    QVERIFY(iom.loadXML(reader) == true);
+    QCOMPARE(iom.timeCodeSource(), QString());
+
+    xml = QString("<InputOutputMap><TimeCode Source=\"Foo\"/></InputOutputMap>");
+    QXmlStreamReader reader2(xml);
+    reader2.readNextStartElement();
+    QVERIFY(iom.loadXML(reader2) == true);
+    QCOMPARE(iom.timeCodeSource(), QString("Foo"));
 }
 
 QTEST_APPLESS_MAIN(InputOutputMap_Test)
