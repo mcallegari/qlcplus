@@ -82,6 +82,7 @@ Function::Function(QObject *parent)
     , m_tempoType(Time)
     , m_overrideTempoType(Original)
     , m_beatResyncNeeded(false)
+    , m_beatLock(false)
     , m_fadeInSpeed(0)
     , m_fadeOutSpeed(0)
     , m_duration(0)
@@ -111,6 +112,7 @@ Function::Function(Doc* doc, Type t)
     , m_tempoType(Time)
     , m_overrideTempoType(Original)
     , m_beatResyncNeeded(false)
+    , m_beatLock(false)
     , m_fadeInSpeed(0)
     , m_fadeOutSpeed(0)
     , m_duration(0)
@@ -171,6 +173,7 @@ bool Function::copyFrom(const Function* function)
     m_runOrder = function->runOrder();
     m_direction = function->direction();
     m_tempoType = function->tempoType();
+    m_beatLock = function->beatLock();
     m_fadeInSpeed = function->fadeInSpeed();
     m_fadeOutSpeed = function->fadeOutSpeed();
     m_duration = function->duration();
@@ -582,6 +585,22 @@ void Function::setOverrideTempoType(Function::TempoType type)
     m_overrideTempoType = type;
 }
 
+bool Function::beatLock() const
+{
+    return m_beatLock;
+}
+
+void Function::setBeatLock(bool lock)
+{
+    if (lock == m_beatLock)
+        return;
+
+    m_beatLock = lock;
+
+    emit changed(m_id);
+    emit beatLockChanged();
+}
+
 void Function::slotBPMChanged(int bpmNumber)
 {
     Q_UNUSED(bpmNumber)
@@ -592,9 +611,16 @@ bool Function::saveXMLTempoType(QXmlStreamWriter *doc) const
 {
     Q_ASSERT(doc != NULL);
 
-    /* Make this optional to keep projects lighter */
+    /* Make this optional to keep projects lighter.
+     * The beat lock applies only to the Beats tempo type */
     if (tempoType() == Beats)
-        doc->writeTextElement(KXMLQLCFunctionTempoType, tempoTypeToString(tempoType()));
+    {
+        doc->writeStartElement(KXMLQLCFunctionTempoType);
+        if (beatLock())
+            doc->writeAttribute(KXMLQLCFunctionBeatLock, KXMLQLCTrue);
+        doc->writeCharacters(tempoTypeToString(tempoType()));
+        doc->writeEndElement();
+    }
 
     return true;
 }
@@ -606,6 +632,9 @@ bool Function::loadXMLTempoType(QXmlStreamReader &root)
         qWarning() << Q_FUNC_INFO << "Tempo type node not found";
         return false;
     }
+
+    // read before the text, which moves the reader past the element
+    setBeatLock(root.attributes().value(KXMLQLCFunctionBeatLock).toString() == KXMLQLCTrue);
 
     QString str = root.readElementText();
     if (str.isEmpty())

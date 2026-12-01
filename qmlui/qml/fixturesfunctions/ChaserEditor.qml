@@ -374,6 +374,22 @@ Rectangle
                         label: qsTr("Duration")
                         Layout.fillWidth: true
                     }
+
+                    // Row 3: steps on the shared beat grid (Beats tempo only)
+                    CustomCheckBox
+                    {
+                        visible: chaserEditor.tempoType === QLCFunction.Beats
+                        implicitWidth: UISettings.iconSizeMedium
+                        implicitHeight: implicitWidth
+                        checked: chaserEditor.beatLock
+                        onClicked: chaserEditor.beatLock = checked
+                    }
+                    RobotoText
+                    {
+                        visible: chaserEditor.tempoType === QLCFunction.Beats
+                        label: qsTr("Beat lock")
+                        Layout.fillWidth: true
+                    }
                 } // end of GridLayout
             } // end of SectionBox
         } // end of Column

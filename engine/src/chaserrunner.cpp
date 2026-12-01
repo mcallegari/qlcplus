@@ -49,6 +49,7 @@ ChaserRunner::ChaserRunner(const Doc *doc, const Chaser *chaser, quint32 startTi
     , m_lastBeatPosition(0)
     , m_beatPosition(0)
     , m_msSinceBeat(0)
+    , m_beatLocked(false)
 {
     Q_ASSERT(chaser != NULL);
 
@@ -507,6 +508,17 @@ void ChaserRunner::clearRunningList()
 
 void ChaserRunner::updateBeatPosition(MasterTimer *timer)
 {
+    m_beatLocked = m_chaser->tempoType() == Function::Beats && m_chaser->beatLock() &&
+                   timer->beatSourceType() != MasterTimer::None;
+
+    if (m_beatLocked)
+    {
+        // the absolute beat grid: the shared beat position
+        m_beatPosition = qint64(qMax(0.0, timer->beatPosition()) * 1000.0);
+        m_lastBeatPosition = (m_beatPosition / 1000) * 1000;
+        return;
+    }
+
     int beatDuration = qMax(1, timer->beatTimeDuration());
 
     if (m_beatClockStarted == false)
@@ -535,6 +547,11 @@ void ChaserRunner::updateBeatPosition(MasterTimer *timer)
 
 qint64 ChaserRunner::alignedBeatStart(uint duration) const
 {
+    // beat lock: the step starts on the grid of its own length, so it
+    // ends on the next multiple of it (the first step may be shorter)
+    if (m_beatLocked && duration > 0 && duration != Function::infiniteSpeed())
+        return (m_beatPosition / qint64(duration)) * qint64(duration);
+
     qint64 phase = m_beatPosition - m_lastBeatPosition;
 
     // anchor the step to the last beat if it still has a reasonable time to run.
@@ -627,7 +644,10 @@ void ChaserRunner::startNewStep(int index, MasterTimer *timer, qreal mIntensity,
      * Otherwise (or if that would end the step right away) align it to the beat */
     if (m_chaser->tempoType() == Function::Beats)
     {
-        if (beatStart >= 0 && beatStart + qint64(newStep->m_duration) > m_beatPosition)
+        // with the beat lock the timeline can jump back (e.g. a new beat
+        // source): a chained start in the future is then realigned
+        if (beatStart >= 0 && beatStart + qint64(newStep->m_duration) > m_beatPosition &&
+            (m_beatLocked == false || beatStart <= m_beatPosition))
             newStep->m_beatStart = beatStart;
         else
             newStep->m_beatStart = alignedBeatStart(newStep->m_duration);
@@ -891,7 +911,8 @@ bool ChaserRunner::write(MasterTimer *timer, QList<Universe *> universes)
             if (m_chaser->tempoType() == Function::Time)
                 stepDone = step->m_elapsed >= step->m_duration;
             else
-                stepDone = m_beatPosition - step->m_beatStart >= qint64(step->m_duration);
+                stepDone = m_beatPosition - step->m_beatStart >= qint64(step->m_duration) ||
+                           (m_beatLocked && m_beatPosition < step->m_beatStart);
         }
 
         if (stepDone)

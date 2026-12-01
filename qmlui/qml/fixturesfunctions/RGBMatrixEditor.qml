@@ -696,6 +696,23 @@ Rectangle
                             currValue: rgbMatrixEditor.tempoType
                             onValueChanged: rgbMatrixEditor.tempoType = value
                         }
+
+                        // Row 5: steps on the shared beat grid (Beats tempo only)
+                        RobotoText
+                        {
+                            visible: rgbMatrixEditor.tempoType === QLCFunction.Beats
+                            height: UISettings.listItemHeight
+                            label: qsTr("Beat lock")
+                        }
+                        CustomCheckBox
+                        {
+                            Layout.columnSpan: 2
+                            visible: rgbMatrixEditor.tempoType === QLCFunction.Beats
+                            implicitWidth: UISettings.listItemHeight
+                            implicitHeight: implicitWidth
+                            checked: rgbMatrixEditor.beatLock
+                            onClicked: rgbMatrixEditor.beatLock = checked
+                        }
                         Item
                         {
                             width: UISettings.listItemHeight

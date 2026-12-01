@@ -107,6 +107,7 @@ public:
         FunctionSetFadeOut,
         FunctionSetDuration,
         FunctionSetAutostart,
+        FunctionSetBeatLock,
 
         /* Scene editing actions */
         SceneSetChannelValue = 0x1100,

@@ -64,6 +64,7 @@ class FunctionUiState;
 #define KXMLQLCFunctionDirection QStringLiteral("Direction")
 #define KXMLQLCFunctionRunOrder  QStringLiteral("RunOrder")
 #define KXMLQLCFunctionTempoType QStringLiteral("Tempo")
+#define KXMLQLCFunctionBeatLock  QStringLiteral("BeatLock")
 
 #define KXMLQLCFunctionEnabled   QStringLiteral("Enabled")
 
@@ -101,6 +102,7 @@ class Function : public QObject
     Q_PROPERTY(quint32 totalDuration READ totalDuration WRITE setTotalDuration NOTIFY totalDurationChanged)
     Q_PROPERTY(RunOrder runOrder READ runOrder WRITE setRunOrder NOTIFY runOrderChanged)
     Q_PROPERTY(TempoType tempoType READ tempoType WRITE setTempoType NOTIFY tempoTypeChanged FINAL)
+    Q_PROPERTY(bool beatLock READ beatLock WRITE setBeatLock NOTIFY beatLockChanged FINAL)
 
 public:
     /**
@@ -458,6 +460,16 @@ public:
     /** Set the override speed type (done by a Chaser) */
     void setOverrideTempoType(TempoType type);
 
+    /**
+     * Get/Set the beat lock. With the Beats tempo type, a locked Function
+     * follows the absolute beat grid of MasterTimer::beatPosition(): its
+     * steps/loops fall on multiples of their length counted from the shared
+     * beat position, instead of being counted from the Function start.
+     * Implemented by Chaser, RGBMatrix and EFX.
+     */
+    bool beatLock() const;
+    void setBeatLock(bool lock);
+
 protected:
     /** Save function's tempo type in $doc */
     bool saveXMLTempoType(QXmlStreamWriter *doc) const;
@@ -467,6 +479,7 @@ protected:
 
 signals:
     void tempoTypeChanged();
+    void beatLockChanged();
 
 protected slots:
     /**
@@ -480,6 +493,7 @@ private:
     TempoType m_tempoType;
     TempoType m_overrideTempoType;
     bool m_beatResyncNeeded;
+    bool m_beatLock;
 
     /*********************************************************************
      * Speed

@@ -184,6 +184,10 @@ private:
     /** 0..M_PI*2, current position, recomputed on each timer tick; depends on elapsed() and parent->duration() */
     float m_currentAngle;
 
+    /** With the beat lock, the index of the current loop on the absolute
+     *  beat grid, -1 before the first one. A change means the loop wrapped */
+    qint64 m_lockedLoop;
+
 
     /*************************************************************************
      * Running

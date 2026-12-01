@@ -75,6 +75,7 @@ RGBMatrix::RGBMatrix(Doc *doc)
     , m_stepHandler(new RGBMatrixStep())
     , m_stepsCount(0)
     , m_stepBeatDuration(0)
+    , m_beatLockSlot(-1)
     , m_continuousPhase(0.0)
     , m_applyingStyleAttributes(false)
     , m_controlMode(RGBMatrix::ControlModeRgb)
@@ -720,6 +721,7 @@ void RGBMatrix::preRun(MasterTimer *timer)
     }
 
     m_roundTime.restart();
+    m_beatLockSlot = -1;
 
     Function::preRun(timer);
 }
@@ -783,6 +785,18 @@ void RGBMatrix::write(MasterTimer *timer, QList<Universe *> universes)
         if (tempoType() == Time && elapsed() >= duration())
         {
             roundCheck();
+        }
+        else if (tempoType() == Beats && beatLock() && timer->beatSourceType() != MasterTimer::None)
+        {
+            // beat lock: a new step on every multiple of the step length on
+            // the absolute beat grid (the first step may be shorter)
+            qint64 slot = qint64(qMax(0.0, timer->beatPosition()) * 1000.0) / qint64(duration());
+            if (m_beatLockSlot >= 0 && slot != m_beatLockSlot)
+            {
+                roundCheck();
+                resetElapsed();
+            }
+            m_beatLockSlot = slot;
         }
         else if (tempoType() == Beats)
         {

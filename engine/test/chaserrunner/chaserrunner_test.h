@@ -74,6 +74,7 @@ private slots:
     void writeBeatsOneAndHalf();
     void writeBeatsStartEarlyInBeat();
     void writeBeatsStartLateInBeat();
+    void writeBeatsBeatLock();
 
     void adjustIntensity();
     void adjustMasterIntensityAcrossRunningCrossfadeSteps();

@@ -199,6 +199,7 @@ private:
      * advances in milliseconds, scaled to the current beat duration, and it never
      * goes past the next whole beat until the beat actually happens. When a beat
      * happens, the position snaps to that whole beat, which removes any drift.
+     * With the beat lock, the timeline is the shared MasterTimer beat position.
      */
     void updateBeatPosition(MasterTimer *timer);
 
@@ -223,6 +224,7 @@ private:
     qint64 m_lastBeatPosition;  //! Timeline position of the last beat (multiple of 1000)
     qint64 m_beatPosition;      //! Current timeline position (1000 = 1 beat)
     int m_msSinceBeat;          //! Milliseconds elapsed since the last beat
+    bool m_beatLocked;          //! True if the timeline is the absolute beat grid (Function::beatLock())
 
 public:
     /**

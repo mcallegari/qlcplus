@@ -119,7 +119,13 @@ public:
     /** Set the duration in milliseconds */
     virtual void setDuration(uint ms) override;
 
+    /** The duration of a loop (the duration minus the fade in) in milliseconds.
+     *  With the Beats tempo type, it is converted at the current BPM */
     uint loopDuration() const;
+
+    /** The duration of a loop in the Function unit: milliseconds, or
+     *  "beats as ms" (1000 per beat) with the Beats tempo type */
+    uint loopLength() const;
 
 signals:
     void durationChanged(uint ms);
@@ -542,6 +548,10 @@ private:
 #else
     mutable QRecursiveMutex m_fixturesMutex;
 #endif
+
+    /** The loop duration in ms at the previous write(). With the Beats
+     *  tempo type it changes with the BPM, and the fixtures are rescaled */
+    uint m_lastLoopDuration;
 
     /*********************************************************************
      * Fixture propagation mode

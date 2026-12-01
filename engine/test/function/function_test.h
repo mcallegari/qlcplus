@@ -50,6 +50,7 @@ private slots:
     void stringToSpeed();
     void speedOperations();
     void tempo();
+    void beatLock();
     void attributes();
     void unregisterAttributeOverrides();
     void blendMode();

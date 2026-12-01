@@ -323,6 +323,10 @@ private:
     /** The duration of a step based on the current BPM (Beats tempo only) */
     uint m_stepBeatDuration;
 
+    /** With the beat lock, the index of the current step slot on the
+     *  absolute beat grid, -1 before the first one */
+    qint64 m_beatLockSlot;
+
     /** Continuous phase (0.0 - 1.0) for accurate phase scaling during runtime speed changes.
      *  This prevents cumulative rounding errors when properties are changed multiple times.
      *  Analogous to EFX's m_currentAngle, but for RGBMatrix step-based animations. */

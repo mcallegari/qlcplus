@@ -495,6 +495,48 @@ void Function_Test::tempo()
     QVERIFY(stub->overrideTempoType() == Function::Beats);
 }
 
+void Function_Test::beatLock()
+{
+    Doc doc(this);
+    Function_Stub* stub = new Function_Stub(&doc);
+    QVERIFY(stub->beatLock() == false);
+
+    QSignalSpy spy(stub, SIGNAL(beatLockChanged()));
+    stub->setBeatLock(true);
+    QVERIFY(stub->beatLock() == true);
+    QCOMPARE(spy.count(), 1);
+
+    // same value, no signal
+    stub->setBeatLock(true);
+    QCOMPARE(spy.count(), 1);
+
+    // copied
+    Function_Stub copy(&doc);
+    copy.copyFrom(stub);
+    QVERIFY(copy.beatLock() == true);
+
+    // saved only with the Beats tempo type
+    stub->setTempoType(Function::Beats);
+
+    QBuffer buffer;
+    buffer.open(QIODevice::WriteOnly | QIODevice::Text);
+    QXmlStreamWriter xmlWriter(&buffer);
+    QVERIFY(stub->saveXMLTempoType(&xmlWriter) == true);
+    xmlWriter.setDevice(NULL);
+    buffer.close();
+
+    buffer.open(QIODevice::ReadOnly | QIODevice::Text);
+    QXmlStreamReader xmlReader(&buffer);
+    xmlReader.readNextStartElement();
+    QCOMPARE(xmlReader.name().toString(), QString("Tempo"));
+    QCOMPARE(xmlReader.attributes().value("BeatLock").toString(), QString("True"));
+
+    Function_Stub loaded(&doc);
+    QVERIFY(loaded.loadXMLTempoType(xmlReader) == true);
+    QVERIFY(loaded.tempoType() == Function::Beats);
+    QVERIFY(loaded.beatLock() == true);
+}
+
 void Function_Test::attributes()
 {
     Doc doc(this);

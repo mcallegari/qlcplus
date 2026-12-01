@@ -1748,4 +1748,44 @@ void ChaserRunner_Test::randomOrderFollowsSteps()
     m_chaser->setRunOrder(Function::Loop);
 }
 
+void ChaserRunner_Test::writeBeatsBeatLock()
+{
+    // steps of 2 beats, on the absolute beat grid
+    setupBeatsChaser(m_chaser, 2000);
+    m_chaser->setBeatLock(true);
+    MasterTimer timer(m_doc);
+    setupBeatsTimer(timer);
+    timer.m_beatSourceType = MasterTimer::Internal;
+
+    ChaserRunner cr(m_doc, m_chaser);
+
+    // started on beat 3: the first step ends on beat 4
+    timer.m_beatPosition = 3.0;
+    cr.write(&timer, QList<Universe*>());
+    QCOMPARE(cr.m_lastRunStepIdx, 0);
+    QCOMPARE(cr.m_runnerSteps.first()->m_beatStart, qint64(2000));
+
+    timer.m_beatPosition = 3.9;
+    cr.write(&timer, QList<Universe*>());
+    QCOMPARE(cr.m_lastRunStepIdx, 0);
+
+    timer.m_beatPosition = 4.0;
+    cr.write(&timer, QList<Universe*>());
+    QCOMPARE(cr.m_lastRunStepIdx, 1);
+    QCOMPARE(cr.m_runnerSteps.first()->m_beatStart, qint64(4000));
+
+    timer.m_beatPosition = 6.0;
+    cr.write(&timer, QList<Universe*>());
+    QCOMPARE(cr.m_lastRunStepIdx, 2);
+
+    // the beat position jumps back (e.g. a new beat source):
+    // the next step is realigned to the grid
+    timer.m_beatPosition = 1.0;
+    cr.write(&timer, QList<Universe*>());
+    QCOMPARE(cr.m_lastRunStepIdx, 0);
+    QCOMPARE(cr.m_runnerSteps.first()->m_beatStart, qint64(0));
+
+    cr.postRun(&timer, QList<Universe*>());
+}
+
 QTEST_APPLESS_MAIN(ChaserRunner_Test)

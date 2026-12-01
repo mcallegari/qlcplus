@@ -49,6 +49,7 @@ EFX::EFX(Doc* doc)
 #if QT_VERSION < QT_VERSION_CHECK(5, 14, 0)
     , m_fixturesMutex(QMutex::Recursive)
 #endif
+    , m_lastLoopDuration(0)
     , m_propagationMode(Parallel)
     , m_legacyFadeBus(Bus::invalid())
     , m_legacyHoldBus(Bus::invalid())
@@ -147,6 +148,14 @@ void EFX::setDuration(uint ms)
 }
 
 uint EFX::loopDuration() const
+{
+    if (tempoType() == Beats)
+        return beatsToTime(loopLength(), doc()->masterTimer()->beatTimeDuration());
+
+    return loopLength();
+}
+
+uint EFX::loopLength() const
 {
     uint fadeIn = overrideFadeInSpeed() == defaultSpeed() ? fadeInSpeed() : overrideFadeInSpeed();
 
@@ -323,6 +332,9 @@ void EFX::rotateAndScale(float *x, float *y) const
     if (isRunning())
     {
         uint fadeIn = overrideFadeInSpeed() == defaultSpeed() ? fadeInSpeed() : overrideFadeInSpeed();
+        // elapsed() is in ms
+        if (tempoType() == Beats)
+            fadeIn = beatsToTime(fadeIn, doc()->masterTimer()->beatTimeDuration());
         if (fadeIn > 0 && elapsed() <= fadeIn)
         {
             fadeScale = SCALE(float(elapsed()),
@@ -1206,6 +1218,8 @@ void EFX::preRun(MasterTimer* timer)
 
     locker.unlock();
 
+    m_lastLoopDuration = 0;
+
     Function::preRun(timer);
 }
 
@@ -1219,6 +1233,12 @@ void EFX::write(MasterTimer *timer, QList<Universe*> universes)
     int done = 0;
     int count = 0;
 
+    // with the Beats tempo type, the loop duration in ms follows the BPM:
+    // rescale the fixtures position to avoid jumps (see setDuration())
+    uint loop = loopDuration();
+    bool loopChanged = tempoType() == Beats && m_lastLoopDuration != 0 && loop != m_lastLoopDuration;
+    m_lastLoopDuration = loop;
+
     {
         QMutexLocker locker(&m_fixturesMutex);
         count = m_fixtures.count();
@@ -1227,6 +1247,9 @@ void EFX::write(MasterTimer *timer, QList<Universe*> universes)
         while (it.hasNext() == true)
         {
             EFXFixture *ef = it.next();
+            if (loopChanged)
+                ef->durationChanged();
+
             if (ef->isDone() == false)
             {
                 // an entry whose fixture doesn't exist (e.g. it couldn't be

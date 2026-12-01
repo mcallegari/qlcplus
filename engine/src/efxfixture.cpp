@@ -53,6 +53,7 @@ EFXFixture::EFXFixture(const EFX* parent)
     , m_started(false)
     , m_elapsed(0)
     , m_currentAngle(0)
+    , m_lockedLoop(-1)
 
     , m_firstMsbChannel(QLCChannel::invalid())
     , m_firstLsbChannel(QLCChannel::invalid())
@@ -370,6 +371,7 @@ void EFXFixture::reset()
     m_started = false;
     m_elapsed = 0;
     m_currentAngle = 0;
+    m_lockedLoop = -1;
 }
 
 bool EFXFixture::isDone() const
@@ -470,27 +472,51 @@ void EFXFixture::nextStep(QList<Universe *> universes, QSharedPointer<GenericFad
     if (m_done == true || isValid() == false)
         return;
 
-    m_elapsed += MasterTimer::tick();
+    MasterTimer *timer = doc()->masterTimer();
+    bool wrapped = false;
 
-    // Check time wrapping
-    if (m_elapsed > m_parent->loopDuration())
+    if (m_parent->tempoType() == Function::Beats && m_parent->beatLock() &&
+        timer->beatSourceType() != MasterTimer::None && m_parent->loopLength() > 0)
     {
+        // Beat lock: the loops fall on the absolute beat grid, so the
+        // position comes from the shared beat position, not from the start
+        quint64 position = quint64(qMax(0.0, timer->beatPosition()) * 1000.0);
+        quint64 loopLength = m_parent->loopLength();
+        qint64 loop = qint64(position / loopLength);
+
+        m_elapsed = uint((double(position % loopLength) / loopLength) * m_parent->loopDuration());
+        wrapped = m_lockedLoop >= 0 && loop != m_lockedLoop;
+        m_lockedLoop = loop;
+
+        // ping-pong: the direction follows the loop parity, so it is
+        // the same on every restart (and on every Link peer)
         if (m_parent->runOrder() == Function::PingPong)
         {
-            /* Reverse direction for ping-pong EFX. */
-            if (m_runTimeDirection == Function::Forward)
-                m_runTimeDirection = Function::Backward;
-            else
-                m_runTimeDirection = Function::Forward;
+            Function::Direction reverse = m_direction == Function::Forward ? Function::Backward : Function::Forward;
+            m_runTimeDirection = loop % 2 ? reverse : m_direction;
         }
-        else if (m_parent->runOrder() == Function::SingleShot)
-        {
-            /* De-initialize the fixture and mark as ready. */
-            m_done = true;
-            stop();
-        }
+    }
+    else
+    {
+        m_elapsed += MasterTimer::tick();
 
-        m_elapsed = 0;
+        // Check time wrapping
+        if (m_elapsed > m_parent->loopDuration())
+        {
+            wrapped = true;
+            m_elapsed = 0;
+
+            /* Reverse direction for ping-pong EFX. */
+            if (m_parent->runOrder() == Function::PingPong)
+                m_runTimeDirection = m_runTimeDirection == Function::Forward ? Function::Backward : Function::Forward;
+        }
+    }
+
+    if (wrapped && m_parent->runOrder() == Function::SingleShot)
+    {
+        /* De-initialize the fixture and mark as ready. */
+        m_done = true;
+        stop();
     }
 
     // Bail out without doing anything if this fixture is waiting for its turn.

@@ -649,4 +649,74 @@ void EFXFixture_Test::nextStepSingleShot()
     e.postRun(&mts, ua);
 }
 
+void EFXFixture_Test::nextStepBeatLock()
+{
+    QList<Universe*> ua = m_doc->inputOutputMap()->universes();
+    Universe *universe = ua[0];
+    QSharedPointer<GenericFader> fader = universe->requestFader();
+    MasterTimerStub mts(m_doc, ua);
+
+    // the position comes from the Doc MasterTimer: 120 BPM
+    MasterTimer *timer = m_doc->masterTimer();
+    timer->m_beatSourceType = MasterTimer::Internal;
+    timer->m_beatTimeDuration = 500;
+
+    // a loop of 4 beats, i.e. 2000ms at 120 BPM
+    EFX e(m_doc);
+    e.setTempoType(Function::Beats);
+    e.setDuration(4000);
+    e.setBeatLock(true);
+    QCOMPARE(e.loopLength(), uint(4000));
+    QCOMPARE(e.loopDuration(), uint(2000));
+
+    EFXFixture* ef = new EFXFixture(&e);
+    ef->setHead(GroupHead(0,0));
+    e.addFixture(ef);
+    ef->setSerialNumber(0);
+    e.preRun(&mts);
+
+    // started on beat 5: a quarter of the second loop
+    timer->m_beatPosition = 5.0;
+    ef->nextStep(ua, fader);
+    QCOMPARE(ef->m_elapsed, uint(500));
+    QCOMPARE(ef->m_lockedLoop, qint64(1));
+
+    timer->m_beatPosition = 7.5;
+    ef->nextStep(ua, fader);
+    QCOMPARE(ef->m_elapsed, uint(1750));
+    QVERIFY(ef->isDone() == false);
+
+    // the next loop, on the grid
+    timer->m_beatPosition = 8.25;
+    ef->nextStep(ua, fader);
+    QCOMPARE(ef->m_elapsed, uint(125));
+    QCOMPARE(ef->m_lockedLoop, qint64(2));
+    e.postRun(&mts, ua);
+
+    // ping-pong: the direction follows the loop parity
+    e.setRunOrder(Function::PingPong);
+    e.preRun(&mts);
+    timer->m_beatPosition = 5.0;
+    ef->nextStep(ua, fader);
+    QVERIFY(ef->m_runTimeDirection == Function::Backward);
+    timer->m_beatPosition = 8.0;
+    ef->nextStep(ua, fader);
+    QVERIFY(ef->m_runTimeDirection == Function::Forward);
+    e.postRun(&mts, ua);
+
+    // single shot: done when the (shorter) first loop ends
+    e.setRunOrder(Function::SingleShot);
+    e.preRun(&mts);
+    timer->m_beatPosition = 7.0;
+    ef->nextStep(ua, fader);
+    QVERIFY(ef->isDone() == false);
+    timer->m_beatPosition = 8.0;
+    ef->nextStep(ua, fader);
+    QVERIFY(ef->isDone() == true);
+    e.postRun(&mts, ua);
+
+    timer->m_beatSourceType = MasterTimer::None;
+    timer->m_beatPosition = 0;
+}
+
 QTEST_APPLESS_MAIN(EFXFixture_Test)

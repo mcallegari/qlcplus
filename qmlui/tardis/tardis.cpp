@@ -887,6 +887,12 @@ int Tardis::processAction(TardisAction &action, bool undo)
                 m_functionManager->setStartupFunctionID(value->toUInt());
         }
         break;
+        case FunctionSetBeatLock:
+        {
+            auto member = std::mem_fn(&Function::setBeatLock);
+            member(qobject_cast<Function *>(m_doc->function(action.m_objID)), value->toBool());
+        }
+        break;
 
         /* *********************** Scene editing actions *********************** */
 

@@ -261,7 +261,11 @@ Rectangle
                         // Infinity/NaN, which coerces to a 0ms Timer interval and
                         // makes the heads animation repaint the Canvas on every
                         // event loop pass, hanging the GUI thread (see EFXPreview)
-                        animationInterval: efxData.length > 0 ? efxEditor.duration / (efxData.length / 2) : 0
+                        // with the Beats tempo, the duration is in beats (1000 per beat)
+                        property real durationMs: efxEditor.tempoType === QLCFunction.Beats ?
+                                                      efxEditor.duration * 60 / (ioManager.bpmNumber > 0 ? ioManager.bpmNumber : 120) :
+                                                      efxEditor.duration
+                        animationInterval: efxData.length > 0 ? durationMs / (efxData.length / 2) : 0
                         isRelative: efxEditor.isRelative
                     }
 
@@ -1061,6 +1065,38 @@ Rectangle
                                 RobotoText
                                 {
                                     label: qsTr("Fixture Order")
+                                    Layout.fillWidth: true
+                                }
+
+                                IconPopupButton
+                                {
+                                    model: [
+                                        { mLabel: qsTr("Time"), mTextIcon: "T", mValue: QLCFunction.Time },
+                                        { mLabel: qsTr("Beats"), mTextIcon: "B", mValue: QLCFunction.Beats }
+                                    ]
+
+                                    currValue: efxEditor.tempoType
+                                    onValueChanged: (value) => efxEditor.tempoType = value
+                                }
+                                RobotoText
+                                {
+                                    label: qsTr("Tempo")
+                                    Layout.fillWidth: true
+                                }
+
+                                // Row 4: loops on the shared beat grid (Beats tempo only)
+                                CustomCheckBox
+                                {
+                                    visible: efxEditor.tempoType === QLCFunction.Beats
+                                    implicitWidth: UISettings.iconSizeMedium
+                                    implicitHeight: implicitWidth
+                                    checked: efxEditor.beatLock
+                                    onClicked: efxEditor.beatLock = checked
+                                }
+                                RobotoText
+                                {
+                                    visible: efxEditor.tempoType === QLCFunction.Beats
+                                    label: qsTr("Beat lock")
                                     Layout.fillWidth: true
                                 }
                             }

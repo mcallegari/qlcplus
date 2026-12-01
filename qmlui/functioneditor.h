@@ -37,6 +37,7 @@ class FunctionEditor : public QObject
     Q_PROPERTY(int previousID READ previousID WRITE setPreviousID NOTIFY previousIDChanged)
     Q_PROPERTY(bool previewEnabled READ previewEnabled WRITE setPreviewEnabled NOTIFY previewEnabledChanged)
     Q_PROPERTY(int tempoType READ tempoType WRITE setTempoType NOTIFY tempoTypeChanged)
+    Q_PROPERTY(bool beatLock READ beatLock WRITE setBeatLock NOTIFY beatLockChanged)
 
     Q_PROPERTY(int fadeInSpeed READ fadeInSpeed WRITE setFadeInSpeed NOTIFY fadeInSpeedChanged)
     Q_PROPERTY(int holdSpeed READ holdSpeed WRITE setHoldSpeed NOTIFY holdSpeedChanged)
@@ -116,6 +117,10 @@ public:
     virtual int tempoType() const;
     virtual void setTempoType(int tempoType);
 
+    /** Get/Set the beat lock of the Function being edited (Beats tempo only) */
+    bool beatLock() const;
+    void setBeatLock(bool lock);
+
     /** Get/Set the Function fade in speed */
     virtual int fadeInSpeed() const;
     virtual void setFadeInSpeed(int fadeInSpeed);
@@ -133,6 +138,7 @@ public:
 
 signals:
     void tempoTypeChanged(int tempoType);
+    void beatLockChanged(bool lock);
     void fadeInSpeedChanged(int fadeInSpeed);
     void holdSpeedChanged(int holdSpeed);
     void fadeOutSpeedChanged(int fadeOutSpeed);
