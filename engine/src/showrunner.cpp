@@ -25,6 +25,7 @@
 #include "track.h"
 #include "show.h"
 #include "doc.h"
+#include "mastertimer.h"
 #include "inputoutputmap.h"
 
 #define TIMER_INTERVAL 50
@@ -48,6 +49,8 @@ ShowRunner::ShowRunner(const Doc* doc, quint32 showID, quint32 startTime)
     , m_syncBeatsTime(0)
     , m_totalRunTime(0)
     , m_totalRunBeats(0)
+    , m_currentTempoMarkerIndex(0)
+    , m_startBpm(0)
 {
     Q_ASSERT(m_doc != NULL);
     Q_ASSERT(showID != Show::invalidId());
@@ -64,13 +67,14 @@ ShowRunner::ShowRunner(const Doc* doc, quint32 showID, quint32 startTime)
        already be running (or long finished) at startTime behave as if
        playback had just begun. This is only a starting estimate: once the
        first real beat lands (see beatSynced in write()), m_elapsedBeats
-       keeps advancing in lockstep with the actual beat clock from there */
-    if (startTime > 0)
-    {
-        int bpm = m_doc->inputOutputMap()->bpmNumber();
-        if (bpm > 0)
-            m_elapsedBeats = Function::timeToBeats(startTime, 60000 / bpm);
-    }
+       keeps advancing in lockstep with the actual beat clock from there.
+       The conversion follows the Show tempo markers, starting from the
+       current global BPM */
+    m_startBpm = m_doc->inputOutputMap()->bpmNumber();
+    m_tempoMarkers = m_show->tempoMarkers();
+
+    if (startTime > 0 && m_startBpm > 0)
+        m_elapsedBeats = m_show->timeToBeatPosition(startTime, m_startBpm);
 
     foreach (Track *track, m_show->tracks())
     {
@@ -136,6 +140,19 @@ ShowRunner::~ShowRunner()
 
 void ShowRunner::start()
 {
+    // the tempo of the last marker at or before the start position
+    // applies right away, so a marker at 0 forces the initial tempo
+    int bpm = 0;
+    while (m_currentTempoMarkerIndex < m_tempoMarkers.count() &&
+           m_tempoMarkers.at(m_currentTempoMarkerIndex).position <= m_elapsedBeats)
+    {
+        bpm = m_tempoMarkers.at(m_currentTempoMarkerIndex).bpm;
+        m_currentTempoMarkerIndex++;
+    }
+
+    if (bpm > 0)
+        setTempo(bpm);
+
     qDebug() << "ShowRunner started";
 }
 
@@ -154,6 +171,7 @@ void ShowRunner::stop()
     m_elapsedBeats = 0;
     m_currentTimeFunctionIndex = 0;
     m_currentBeatFunctionIndex = 0;
+    m_currentTempoMarkerIndex = 0;
 
     for (int i = 0; i < m_runningQueue.count(); i++)
     {
@@ -206,6 +224,19 @@ void ShowRunner::startShowFunction(ShowFunction *sf, Function *f, quint32 startT
     m_runningQueue.append(QPair<Function *, quint32>(f, sf->startTime() + sf->duration(m_doc)));
 }
 
+void ShowRunner::setTempo(int bpm)
+{
+    MasterTimer::BeatsSourceType source = m_doc->masterTimer()->beatSourceType();
+    if (source != MasterTimer::Internal && source != MasterTimer::Timeline)
+        return;
+
+    // this runs in the MasterTimer thread, but setting the tempo of a
+    // timeline source is not realtime safe: InputOutputMap sets it
+    // from its own thread
+    InputOutputMap *ioMap = m_doc->inputOutputMap();
+    QMetaObject::invokeMethod(ioMap, [ioMap, bpm]() { ioMap->setBpmNumber(bpm); }, Qt::QueuedConnection);
+}
+
 void ShowRunner::write(MasterTimer *timer)
 {
     //qDebug() << Q_FUNC_INFO << "elapsed:" << m_elapsedTime << ", total:" << m_totalRunTime;
@@ -217,20 +248,29 @@ void ShowRunner::write(MasterTimer *timer)
     // division: it only needs to run when this Show actually has beat-based
     // Functions to drive, and it must never block m_timeFunctions/m_elapsedTime
     // from progressing while waiting for the first beat to land.
-    if (m_beatFunctions.isEmpty() == false && timer->isBeat())
+    // Tempo markers are placed on beats too, so they need the same tracking.
+    if ((m_beatFunctions.isEmpty() == false || m_tempoMarkers.isEmpty() == false) && timer->isBeat())
     {
         if (beatSynced == false)
         {
             beatSynced = true;
             m_syncElapsedTime = m_elapsedTime;
-            int syncBpm = timer->bpmNumber();
-            m_syncBeatsTime = syncBpm > 0 ? Function::beatsToTime(m_elapsedBeats, 60000 / syncBpm) : 0;
+            m_syncBeatsTime = m_startBpm > 0 ? m_show->beatPositionToTime(m_elapsedBeats, m_startBpm) : 0;
             qDebug() << "Beat synced";
         }
         else
         {
             m_elapsedBeats += 1000;
         }
+    }
+
+    // Phase 0. Apply the tempo markers reached by the beat position.
+    // The ones at or before the start position were applied by start()
+    while (beatSynced && m_currentTempoMarkerIndex < m_tempoMarkers.count() &&
+           m_tempoMarkers.at(m_currentTempoMarkerIndex).position <= m_elapsedBeats)
+    {
+        setTempo(m_tempoMarkers.at(m_currentTempoMarkerIndex).bpm);
+        m_currentTempoMarkerIndex++;
     }
 
     // Phase 1. Check if we need to stop some running Functions.

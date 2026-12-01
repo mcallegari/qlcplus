@@ -25,6 +25,7 @@
 #include <QMap>
 
 #include <function.h>
+#include "show.h"
 
 class ShowFunction;
 class Function;
@@ -99,6 +100,16 @@ private:
     /** List of the currently running Functions and their stop time */
     QList < QPair<Function *, quint32> > m_runningQueue;
 
+    /** A copy of the Show tempo markers, taken when the runner is created */
+    QList <Show::TempoMarker> m_tempoMarkers;
+
+    /** Index of the next marker in m_tempoMarkers to be applied */
+    int m_currentTempoMarkerIndex;
+
+    /** The global BPM when the runner is created, i.e. the tempo before
+     *  the first marker. Used to convert between ms and beats */
+    int m_startBpm;
+
 private:
     FunctionParent functionParent() const;
 
@@ -108,6 +119,11 @@ private:
     /** Start the Function of $sf with the given $startTime offset and add it
      *  to the running queue. Does not restart an already running Function */
     void startShowFunction(ShowFunction *sf, Function *f, quint32 startTime);
+
+    /** Set the global tempo of a tempo marker. Only an internal or a
+     *  timeline beat source follows the markers: an external one
+     *  (MIDI clock, audio) is never overridden */
+    void setTempo(int bpm);
 
 signals:
     void timeChanged(quint32 time);

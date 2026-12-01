@@ -42,6 +42,8 @@ private slots:
     void sameFunctionOverlappingItems();
     void differentFunctionsConsecutiveItems();
     void beatItemsWhenStartingMidway();
+    void tempoMarkers();
+    void tempoMarkersExternalSource();
 
 private:
     Scene *createScene();

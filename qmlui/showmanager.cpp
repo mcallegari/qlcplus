@@ -44,6 +44,7 @@ ShowManager::ShowManager(QQuickView *view, Doc *doc, QObject *parent)
     , m_snapGuideX(-1.0)
     , m_timeScale(5.0)
     , m_currentTime(0)
+    , m_tempoStartBpm(0)
     , m_selectedTrackId(-1)
     , m_itemsColor(Qt::gray)
     , m_multipleSelection(false)
@@ -135,6 +136,7 @@ void ShowManager::setCurrentShowID(int currentShowID)
     /* Emit time/beat change in case the new Show differs */
     emit timeDivisionChanged(timeDivision());
     emit beatsDivisionChanged(beatsDivision());
+    emit tempoMarkersChanged();
     m_timeScale = 0.0; // force setTimeScale() to recompute and notify
     setTimeScale(timeDivision() == Show::Time ? 5.0 : 1.0);
 
@@ -403,6 +405,78 @@ void ShowManager::setCurrentTime(int currentTime)
 }
 
 /*********************************************************************
+ * Tempo markers
+ ********************************************************************/
+
+QVariantList ShowManager::tempoMarkers() const
+{
+    QVariantList list;
+
+    if (m_currentShow == nullptr)
+        return list;
+
+    for (const Show::TempoMarker &marker : m_currentShow->tempoMarkers())
+    {
+        QVariantMap map;
+        map.insert("position", marker.position);
+        map.insert("bpm", marker.bpm);
+        map.insert("name", marker.name);
+        map.insert("color", marker.color);
+        list.append(map);
+    }
+
+    return list;
+}
+
+void ShowManager::setTempoMarkers(QVariantList markers)
+{
+    if (m_currentShow == nullptr)
+        return;
+
+    QList<Show::TempoMarker> markerList;
+
+    for (const QVariant &value : markers)
+    {
+        QVariantMap map = value.toMap();
+        Show::TempoMarker marker;
+        marker.position = map.value("position").toUInt();
+        marker.bpm = map.value("bpm").toInt();
+        marker.name = map.value("name").toString();
+        marker.color = map.value("color").value<QColor>();
+        markerList.append(marker);
+    }
+
+    QVariantList oldMarkers = tempoMarkers();
+    m_currentShow->setTempoMarkers(markerList);
+    QVariantList newMarkers = tempoMarkers();
+
+    if (newMarkers == oldMarkers)
+        return;
+
+    Tardis::instance()->enqueueAction(Tardis::ShowManagerSetTempoMarkers, m_currentShow->id(),
+                                      oldMarkers, newMarkers);
+    emit tempoMarkersChanged();
+}
+
+int ShowManager::timeToBeats(int time) const
+{
+    if (m_currentShow == nullptr)
+        return 0;
+
+    int startBpm = m_isPlaying ? m_tempoStartBpm : m_doc->inputOutputMap()->bpmNumber();
+    return int(m_currentShow->timeToBeatPosition(quint32(qMax(0, time)), startBpm));
+}
+
+int ShowManager::beatsToTime(int beats) const
+{
+    if (m_currentShow == nullptr)
+        return 0;
+
+    int startBpm = m_isPlaying ? m_tempoStartBpm : m_doc->inputOutputMap()->bpmNumber();
+    return int(m_currentShow->beatPositionToTime(quint32(qMax(0, beats)), startBpm));
+}
+
+/*********************************************************************
  * Tracks
  ********************************************************************/
 
@@ -612,8 +686,9 @@ void ShowManager::addItems(QQuickItem *parent, int trackIdx, int startTime, QVar
             int bpm = m_doc->inputOutputMap()->bpmNumber();
             int beatDuration = bpm > 0 ? (60000 / bpm) : 500;
 
+            // a BPM ruler follows the tempo markers
             itemStartTime = showIsBeats
-                    ? Function::beatsToTime(itemStartTime, beatDuration)  // Show is BPM, Function is Time
+                    ? quint32(beatsToTime(int(itemStartTime)))  // Show is BPM, Function is Time
                     : Function::timeToBeats(itemStartTime, beatDuration); // Show is Time, Function is Beats
         }
 
@@ -1511,6 +1586,7 @@ void ShowManager::playShow()
     if (m_currentShow->isRunning() == false)
     {
         m_cursorMovedDuringPause = false;
+        m_tempoStartBpm = m_doc->inputOutputMap()->bpmNumber();
         m_currentShow->start(m_doc->masterTimer(), FunctionParent::master(), m_currentTime);
         m_doc->inputOutputMap()->setTransportPlaying(true);
         setPlaybackState(true, false);
@@ -1524,6 +1600,7 @@ void ShowManager::playShow()
             m_currentShow->stop(FunctionParent::master());
             m_currentShow->stopAndWait();
             m_cursorMovedDuringPause = false;
+            m_tempoStartBpm = m_doc->inputOutputMap()->bpmNumber();
             m_currentShow->start(m_doc->masterTimer(), FunctionParent::master(), m_currentTime);
         }
         else
@@ -1772,6 +1849,9 @@ void ShowManager::setPlaybackState(bool playing, bool paused)
     {
         m_isPlaying = playing;
         emit isPlayingChanged(m_isPlaying);
+        // the tempo before the first marker switches between the
+        // one at playback start and the global BPM (see timeToBeats())
+        emit tempoMarkersChanged();
     }
 
     if (m_isPaused != paused)

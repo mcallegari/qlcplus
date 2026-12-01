@@ -204,6 +204,7 @@ public:
         ShowManagerTrackSetMute,
         ShowManagerMoveTrack,
         ShowManagerItemSetLock,
+        ShowManagerSetTempoMarkers,
 
         /* Simple Desk actions */
         SimpleDeskSetChannel = 0xC000,

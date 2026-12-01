@@ -23,6 +23,7 @@
 #include <QDebug>
 #include <QFile>
 #include <QList>
+#include <algorithm>
 
 #include "showrunner.h"
 #include "function.h"
@@ -32,6 +33,15 @@
 #define KXMLQLCShowTimeDivision QStringLiteral("TimeDivision")
 #define KXMLQLCShowTimeType     QStringLiteral("Type")
 #define KXMLQLCShowTimeBPM      QStringLiteral("BPM")
+
+#define KXMLQLCShowTempoMarker          QStringLiteral("TempoMarker")
+#define KXMLQLCShowTempoMarkerPosition  QStringLiteral("Position")
+#define KXMLQLCShowTempoMarkerBPM       QStringLiteral("BPM")
+#define KXMLQLCShowTempoMarkerName      QStringLiteral("Name")
+#define KXMLQLCShowTempoMarkerColor     QStringLiteral("Color")
+
+// tempo used by the tempo map when no valid BPM is given
+#define SHOW_DEFAULT_MAP_BPM 120
 
 /*****************************************************************************
  * Initialization
@@ -108,6 +118,7 @@ bool Show::copyFrom(const Function* function)
 
     m_timeDivisionType = show->m_timeDivisionType;
     m_timeDivisionBPM = show->m_timeDivisionBPM;
+    m_tempoMarkers = show->m_tempoMarkers;
     m_latestTrackId = show->m_latestTrackId;
     m_latestShowFunctionID = show->m_latestShowFunctionID;
 
@@ -212,6 +223,78 @@ Show::TimeDivision Show::stringToTempo(const QString& tempo)
         return BPM_2_4;
     else
         return Invalid;
+}
+
+/*********************************************************************
+ * Tempo markers
+ *********************************************************************/
+
+void Show::setTempoMarkers(QList<TempoMarker> markers)
+{
+    // a stable sort keeps the insertion order of markers at the same
+    // position, so the last one of them is the one kept below
+    std::stable_sort(markers.begin(), markers.end(),
+                     [](const TempoMarker &m1, const TempoMarker &m2) { return m1.position < m2.position; });
+
+    m_tempoMarkers.clear();
+
+    foreach (TempoMarker marker, markers)
+    {
+        if (marker.bpm <= 0)
+            continue;
+
+        if (m_tempoMarkers.isEmpty() == false && m_tempoMarkers.last().position == marker.position)
+            m_tempoMarkers.last() = marker;
+        else
+            m_tempoMarkers.append(marker);
+    }
+}
+
+QList<Show::TempoMarker> Show::tempoMarkers() const
+{
+    return m_tempoMarkers;
+}
+
+quint32 Show::beatPositionToTime(quint32 beats, int startBpm) const
+{
+    // 1000 "beats as ms" last 60000 / bpm ms, so one unit lasts 60 / bpm ms
+    int bpm = startBpm > 0 ? startBpm : SHOW_DEFAULT_MAP_BPM;
+    quint32 position = 0;
+    double time = 0;
+
+    foreach (TempoMarker marker, m_tempoMarkers)
+    {
+        if (marker.position >= beats)
+            break;
+
+        time += double(marker.position - position) * 60.0 / bpm;
+        position = marker.position;
+        bpm = marker.bpm;
+    }
+
+    time += double(beats - position) * 60.0 / bpm;
+
+    return quint32(qRound64(time));
+}
+
+quint32 Show::timeToBeatPosition(quint32 time, int startBpm) const
+{
+    int bpm = startBpm > 0 ? startBpm : SHOW_DEFAULT_MAP_BPM;
+    quint32 position = 0;
+    double markerTime = 0;
+
+    foreach (TempoMarker marker, m_tempoMarkers)
+    {
+        double segmentTime = double(marker.position - position) * 60.0 / bpm;
+        if (markerTime + segmentTime > time)
+            break;
+
+        markerTime += segmentTime;
+        position = marker.position;
+        bpm = marker.bpm;
+    }
+
+    return position + quint32(qRound64((double(time) - markerTime) * bpm / 60.0));
 }
 
 /*****************************************************************************
@@ -375,6 +458,18 @@ bool Show::saveXML(QXmlStreamWriter *doc) const
     doc->writeAttribute(KXMLQLCShowTimeBPM, QString::number(m_timeDivisionBPM));
     doc->writeEndElement();
 
+    foreach (TempoMarker marker, m_tempoMarkers)
+    {
+        doc->writeStartElement(KXMLQLCShowTempoMarker);
+        doc->writeAttribute(KXMLQLCShowTempoMarkerPosition, QString::number(marker.position));
+        doc->writeAttribute(KXMLQLCShowTempoMarkerBPM, QString::number(marker.bpm));
+        if (marker.name.isEmpty() == false)
+            doc->writeAttribute(KXMLQLCShowTempoMarkerName, marker.name);
+        if (marker.color.isValid())
+            doc->writeAttribute(KXMLQLCShowTempoMarkerColor, marker.color.name());
+        doc->writeEndElement();
+    }
+
     foreach (Track *track, m_tracks)
         track->saveXML(doc);
 
@@ -399,6 +494,8 @@ bool Show::loadXML(QXmlStreamReader &root)
         return false;
     }
 
+    QList<TempoMarker> markers;
+
     while (root.readNextStartElement())
     {
         if (root.name() == KXMLQLCShowTimeDivision)
@@ -406,6 +503,17 @@ bool Show::loadXML(QXmlStreamReader &root)
             QString type = root.attributes().value(KXMLQLCShowTimeType).toString();
             int bpm = root.attributes().value(KXMLQLCShowTimeBPM).toString().toInt();
             setTimeDivision(stringToTempo(type), bpm);
+            root.skipCurrentElement();
+        }
+        else if (root.name() == KXMLQLCShowTempoMarker)
+        {
+            TempoMarker marker;
+            marker.position = root.attributes().value(KXMLQLCShowTempoMarkerPosition).toString().toUInt();
+            marker.bpm = root.attributes().value(KXMLQLCShowTempoMarkerBPM).toString().toInt();
+            marker.name = root.attributes().value(KXMLQLCShowTempoMarkerName).toString();
+            if (root.attributes().hasAttribute(KXMLQLCShowTempoMarkerColor))
+                marker.color = QColor(root.attributes().value(KXMLQLCShowTempoMarkerColor).toString());
+            markers.append(marker);
             root.skipCurrentElement();
         }
         else if (root.name() == KXMLQLCTrack)
@@ -420,6 +528,8 @@ bool Show::loadXML(QXmlStreamReader &root)
             root.skipCurrentElement();
         }
     }
+
+    setTempoMarkers(markers);
 
     return true;
 }

@@ -39,13 +39,17 @@ Rectangle
 
     property real timeScale: showManager.timeScale
     property real tickSize: showManager.tickSize
-    property int headerHeight: UISettings.iconSizeMedium
+    // the tempo markers lane is shown below the ruler of a BPM based Show
+    property int tempoLaneHeight: showManager.timeDivision !== Show.Time ? UISettings.iconSizeMedium * 0.6 : 0
+    property int headerHeight: UISettings.iconSizeMedium + tempoLaneHeight
     property real xViewOffset: 0
     property real vScrollBarWidth: showContents.ScrollBar.vertical && showContents.ScrollBar.vertical.visible ?
                                    showContents.ScrollBar.vertical.width : 0
 
     property int showID: showManager.currentShowID
     property int selectedTrackIndex: -1
+    // position ("beats as ms") of the selected tempo marker, -1 = none
+    property int selectedTempoMarker: -1
 
     onShowIDChanged: renderAndCenter()
     Component.onCompleted: renderAndCenter()
@@ -74,7 +78,36 @@ Rectangle
         if (showManager.timeDivision === Show.Time)
             return TimeUtils.timeToSize(showManager.currentTime, timeScale, tickSize)
         else
-            return TimeUtils.timeToBeatPosition(showManager.currentTime, tickSize, ioManager.bpmNumber, showManager.beatsDivision)
+            return TimeUtils.beatsToSize(showManager.timeToBeats(showManager.currentTime), tickSize, showManager.beatsDivision)
+    }
+
+    // ms of the given position on a BPM ruler, following the tempo markers
+    function beatPosToMs(x)
+    {
+        return showManager.beatsToTime(Math.round(TimeUtils.sizeToBeats(x, tickSize, showManager.beatsDivision)))
+    }
+
+    // index of the tempo marker at the given beat position, -1 if none
+    function tempoMarkerIndex(position)
+    {
+        var markers = showManager.tempoMarkers
+        for (var i = 0; i < markers.length; i++)
+        {
+            if (markers[i].position === position)
+                return i
+        }
+        return -1
+    }
+
+    function deleteTempoMarker(position)
+    {
+        var index = tempoMarkerIndex(position)
+        if (index < 0)
+            return
+
+        var markers = showManager.tempoMarkers
+        markers.splice(index, 1)
+        showManager.tempoMarkers = markers
     }
 
     // jumps xViewOffset forward by a page when the cursor gets within a
@@ -507,6 +540,50 @@ Rectangle
                 color: "transparent"
             }
 
+            // tempo markers: create at the cursor, edit or delete the selected one
+            IconButton
+            {
+                visible: showManager.timeDivision !== Show.Time
+                enabled: showManager.isEditing
+                width: UISettings.iconSizeMedium
+                height: width
+                faSource: FontAwesome.fa_plus
+                faColor: hdrItem.tempoMarkerColor
+                tooltip: qsTr("Add a tempo marker at the cursor position")
+                onClicked: tempoMarkerPopup.openNew(Math.round(showManager.timeToBeats(showManager.currentTime) / 1000) * 1000)
+            }
+
+            IconButton
+            {
+                property bool hasSelection: showManager.tempoMarkers.length > 0 && tempoMarkerIndex(selectedTempoMarker) >= 0
+
+                visible: showManager.timeDivision !== Show.Time
+                enabled: hasSelection
+                width: UISettings.iconSizeMedium
+                height: width
+                bgColor: hasSelection ? UISettings.highlight : UISettings.bgLight
+                faSource: FontAwesome.fa_pen
+                faColor: UISettings.fgMain
+                tooltip: qsTr("Edit the selected tempo marker")
+                onClicked: tempoMarkerPopup.openMarker(tempoMarkerIndex(selectedTempoMarker))
+            }
+
+            IconButton
+            {
+                visible: showManager.timeDivision !== Show.Time
+                enabled: showManager.tempoMarkers.length > 0 && tempoMarkerIndex(selectedTempoMarker) >= 0
+                width: UISettings.iconSizeMedium
+                height: width
+                faSource: FontAwesome.fa_trash_can
+                faColor: "crimson"
+                tooltip: qsTr("Delete the selected tempo marker")
+                onClicked:
+                {
+                    deleteTempoMarker(selectedTempoMarker)
+                    selectedTempoMarker = -1
+                }
+            }
+
             Rectangle
             {
                 width: verticalDivider.width
@@ -514,6 +591,166 @@ Rectangle
                 color: UISettings.bgLight
             }
         }
+    }
+
+    CustomPopupDialog
+    {
+        id: tempoMarkerPopup
+        title: markerIndex < 0 ? qsTr("New tempo marker") : qsTr("Tempo marker")
+
+        // the marker being edited, or -1 to create one at newPosition
+        property int markerIndex: -1
+        property int newPosition: 0
+        property color markerColor: markerColors[0]
+
+        readonly property var markerColors: [
+            "#FF8C00", "#E53935", "#D81B60", "#8E24AA", "#3949AB",
+            "#1E88E5", "#00ACC1", "#43A047", "#C0CA33", "#FFFFFF"
+        ]
+
+        // create a marker at the given beat position, or edit the one already there
+        function openNew(position)
+        {
+            var index = tempoMarkerIndex(position)
+            if (index >= 0)
+            {
+                openMarker(index)
+                return
+            }
+
+            markerIndex = -1
+            newPosition = position
+            markerNameEdit.text = ""
+            markerBpmSpin.value = ioManager.bpmNumber > 0 ? ioManager.bpmNumber : 120
+            markerColor = markerColors[0]
+            open()
+        }
+
+        function openMarker(index)
+        {
+            var marker = showManager.tempoMarkers[index]
+            markerIndex = index
+            markerNameEdit.text = marker.name
+            markerBpmSpin.value = marker.bpm
+            markerColor = marker.color && marker.color.valid ? marker.color : markerColors[0]
+            open()
+        }
+
+        function apply()
+        {
+            var markers = showManager.tempoMarkers
+
+            if (markerIndex < 0)
+            {
+                markers.push({ "position": newPosition, "bpm": markerBpmSpin.value,
+                               "name": markerNameEdit.text, "color": markerColor.toString() })
+            }
+            else
+            {
+                if (markerIndex >= markers.length)
+                    return
+                markers[markerIndex].bpm = markerBpmSpin.value
+                markers[markerIndex].name = markerNameEdit.text
+                markers[markerIndex].color = markerColor.toString()
+            }
+
+            showManager.tempoMarkers = markers
+        }
+
+        // see beatAlignWarningPopup about clicked() and accepted()
+        onClicked: (role) =>
+        {
+            if (role === Dialog.Ok)
+                apply()
+            close()
+        }
+        onAccepted: apply()
+
+        contentItem:
+            GridLayout
+            {
+                columns: 2
+                columnSpacing: 5
+                rowSpacing: 4
+
+                RobotoText
+                {
+                    height: UISettings.listItemHeight
+                    label: qsTr("Name")
+                }
+                CustomTextEdit
+                {
+                    id: markerNameEdit
+                    Layout.fillWidth: true
+                    onAccepted: tempoMarkerPopup.accept()
+                }
+
+                RobotoText
+                {
+                    height: UISettings.listItemHeight
+                    label: qsTr("BPM")
+                }
+                CustomSpinBox
+                {
+                    id: markerBpmSpin
+                    Layout.fillWidth: true
+                    from: 1
+                    to: 1000
+                }
+
+                RobotoText
+                {
+                    height: UISettings.listItemHeight
+                    label: qsTr("Color")
+                }
+                Row
+                {
+                    spacing: 3
+
+                    Repeater
+                    {
+                        model: tempoMarkerPopup.markerColors
+
+                        delegate:
+                            Rectangle
+                            {
+                                width: UISettings.listItemHeight
+                                height: width
+                                radius: 3
+                                color: modelData
+                                border.width: Qt.colorEqual(tempoMarkerPopup.markerColor, modelData) ? 3 : 1
+                                // the selection border must be visible on the white swatch too
+                                border.color: Qt.colorEqual(tempoMarkerPopup.markerColor, modelData) ?
+                                                  (Qt.colorEqual(modelData, "white") ? UISettings.highlight : "white") : UISettings.bgStrong
+
+                                MouseArea
+                                {
+                                    anchors.fill: parent
+                                    onClicked: tempoMarkerPopup.markerColor = modelData
+                                }
+                            }
+                    }
+                }
+
+                // delete, when editing an existing marker
+                IconButton
+                {
+                    Layout.columnSpan: 2
+                    Layout.alignment: Qt.AlignRight
+                    visible: tempoMarkerPopup.markerIndex >= 0
+                    width: UISettings.iconSizeMedium
+                    height: width
+                    faSource: FontAwesome.fa_trash_can
+                    faColor: "crimson"
+                    tooltip: qsTr("Delete this tempo marker")
+                    onClicked:
+                    {
+                        deleteTempoMarker(showManager.tempoMarkers[tempoMarkerPopup.markerIndex].position)
+                        selectedTempoMarker = -1
+                        tempoMarkerPopup.close()
+                    }
+                }
+            }
     }
 
     // the timeline header can be flicked horizontally but not vertically
@@ -549,6 +786,8 @@ Rectangle
             visibleWidth: timelineHeader.width
             visibleX: xViewOffset
             headerHeight: showMgrContainer.headerHeight
+            tempoLaneHeight: showMgrContainer.tempoLaneHeight
+            selectedTempoMarker: showMgrContainer.selectedTempoMarker
             cursorHeight: showMgrContainer.height - topBar.height - (bottomPanel.visible ? bottomPanel.height : 0)
             duration: showManager.showDuration
 
@@ -557,9 +796,20 @@ Rectangle
                 if (timeDivision === Show.Time)
                     showManager.currentTime = TimeUtils.posToMs(mouseX, timeScale, tickSize)
                 else
-                    showManager.currentTime = TimeUtils.posToBeatMs(mouseX, tickSize, ioManager.bpmNumber, showManager.beatsDivision)
+                    showManager.currentTime = beatPosToMs(mouseX)
                 showManager.resetItemsSelection()
             }
+
+            // a marker: select it and move the cursor on it
+            onTempoMarkerClicked: (index) =>
+            {
+                // qualified: HeaderAndCursor has a property with the same name
+                var position = showManager.tempoMarkers[index].position
+                showMgrContainer.selectedTempoMarker = position
+                showManager.currentTime = showManager.beatsToTime(position)
+            }
+            // an empty spot: deselect
+            onTempoLaneClicked: showMgrContainer.selectedTempoMarker = -1
         }
     }
 
@@ -657,7 +907,7 @@ Rectangle
                     var mouseX = point.position.x
                     var viewX = mouseX - xViewOffset
                     var mouseTime = isTime ? TimeUtils.posToMs(mouseX, timeScale, tickSize)
-                                           : TimeUtils.posToBeatMs(mouseX, tickSize, ioManager.bpmNumber, showManager.beatsDivision)
+                                           : beatPosToMs(mouseX)
 
                     if (event.angleDelta.y > 0)
                         zoomItem.zoomInClicked()
@@ -665,7 +915,7 @@ Rectangle
                         zoomItem.zoomOutClicked()
 
                     var newX = isTime ? TimeUtils.timeToSize(mouseTime, timeScale, tickSize)
-                                      : TimeUtils.timeToBeatPosition(mouseTime, tickSize, ioManager.bpmNumber, showManager.beatsDivision)
+                                      : TimeUtils.beatsToSize(showManager.timeToBeats(mouseTime), tickSize, showManager.beatsDivision)
                     xViewOffset = Math.max(0, newX - viewX)
                 }
             }
@@ -675,7 +925,10 @@ Rectangle
                 anchors.fill: parent
                 onClicked: (mouse) =>
                 {
-                    showManager.currentTime = TimeUtils.posToMs(mouse.x, timeScale, tickSize)
+                    if (showManager.timeDivision === Show.Time)
+                        showManager.currentTime = TimeUtils.posToMs(mouse.x, timeScale, tickSize)
+                    else
+                        showManager.currentTime = beatPosToMs(mouse.x)
                     showManager.resetItemsSelection()
                 }
             }

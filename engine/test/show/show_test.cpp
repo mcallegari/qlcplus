@@ -403,5 +403,139 @@ void Show_Test::save()
     QVERIFY(xmlReader.attributes().value("isMute").toString() == "1");
 }
 
+static Show::TempoMarker tempoMarker(quint32 position, int bpm)
+{
+    Show::TempoMarker marker;
+    marker.position = position;
+    marker.bpm = bpm;
+    return marker;
+}
+
+void Show_Test::tempoMarkers()
+{
+    Show s(m_doc);
+    QCOMPARE(s.tempoMarkers().count(), 0);
+
+    // sorted, invalid BPM dropped, the last of the same position kept
+    s.setTempoMarkers(QList<Show::TempoMarker>()
+                      << tempoMarker(8000, 140) << tempoMarker(4000, 100)
+                      << tempoMarker(4000, 110) << tempoMarker(2000, 0));
+
+    QList<Show::TempoMarker> markers = s.tempoMarkers();
+    QCOMPARE(markers.count(), 2);
+    QCOMPARE(markers.at(0).position, quint32(4000));
+    QCOMPARE(markers.at(0).bpm, 110);
+    QCOMPARE(markers.at(1).position, quint32(8000));
+    QCOMPARE(markers.at(1).bpm, 140);
+
+    // copied with the Show
+    Show copy(m_doc);
+    QVERIFY(copy.copyFrom(&s) == true);
+    QCOMPARE(copy.tempoMarkers().count(), 2);
+    QCOMPARE(copy.tempoMarkers().at(1).bpm, 140);
+
+    s.setTempoMarkers(QList<Show::TempoMarker>());
+    QCOMPARE(s.tempoMarkers().count(), 0);
+}
+
+void Show_Test::tempoMap()
+{
+    Show s(m_doc);
+
+    // no markers: a single tempo. At 120 BPM a beat lasts 500ms
+    QCOMPARE(s.beatPositionToTime(4000, 120), quint32(2000));
+    QCOMPARE(s.timeToBeatPosition(2000, 120), quint32(4000));
+
+    // 120 BPM up to beat 4, 60 BPM up to beat 8, then 240 BPM
+    s.setTempoMarkers(QList<Show::TempoMarker>()
+                      << tempoMarker(4000, 60) << tempoMarker(8000, 240));
+
+    QCOMPARE(s.beatPositionToTime(0, 120), quint32(0));
+    QCOMPARE(s.beatPositionToTime(2000, 120), quint32(1000));
+    QCOMPARE(s.beatPositionToTime(4000, 120), quint32(2000));
+    QCOMPARE(s.beatPositionToTime(5000, 120), quint32(3000));
+    QCOMPARE(s.beatPositionToTime(8000, 120), quint32(6000));
+    QCOMPARE(s.beatPositionToTime(12000, 120), quint32(7000));
+
+    QCOMPARE(s.timeToBeatPosition(0, 120), quint32(0));
+    QCOMPARE(s.timeToBeatPosition(1000, 120), quint32(2000));
+    QCOMPARE(s.timeToBeatPosition(2000, 120), quint32(4000));
+    QCOMPARE(s.timeToBeatPosition(3000, 120), quint32(5000));
+    QCOMPARE(s.timeToBeatPosition(6000, 120), quint32(8000));
+    QCOMPARE(s.timeToBeatPosition(7000, 120), quint32(12000));
+
+    // the start tempo only applies before the first marker
+    QCOMPARE(s.beatPositionToTime(12000, 60), quint32(9000));
+    QCOMPARE(s.timeToBeatPosition(9000, 60), quint32(12000));
+
+    // a marker at 0 makes the start tempo irrelevant
+    s.setTempoMarkers(QList<Show::TempoMarker>() << tempoMarker(0, 60));
+    QCOMPARE(s.beatPositionToTime(3000, 120), quint32(3000));
+    QCOMPARE(s.timeToBeatPosition(3000, 240), quint32(3000));
+
+    // an invalid start tempo falls back to 120 BPM
+    s.setTempoMarkers(QList<Show::TempoMarker>());
+    QCOMPARE(s.beatPositionToTime(4000, 0), quint32(2000));
+}
+
+void Show_Test::tempoMarkersXML()
+{
+    Show s(m_doc);
+    Show::TempoMarker chorus = tempoMarker(16000, 140);
+    chorus.name = "Chorus";
+    chorus.color = QColor("#1e88e5");
+    s.setTempoMarkers(QList<Show::TempoMarker>()
+                      << tempoMarker(0, 128) << chorus);
+
+    QBuffer buffer;
+    buffer.open(QIODevice::WriteOnly | QIODevice::Text);
+    QXmlStreamWriter xmlWriter(&buffer);
+    QVERIFY(s.saveXML(&xmlWriter) == true);
+    xmlWriter.setDevice(NULL);
+    buffer.close();
+
+    // saved after the time division
+    buffer.open(QIODevice::ReadOnly | QIODevice::Text);
+    QXmlStreamReader xmlReader(&buffer);
+    xmlReader.readNextStartElement();
+    xmlReader.readNextStartElement();
+    QCOMPARE(xmlReader.name().toString(), QString("TimeDivision"));
+    xmlReader.skipCurrentElement();
+
+    xmlReader.readNextStartElement();
+    QCOMPARE(xmlReader.name().toString(), QString("TempoMarker"));
+    QCOMPARE(xmlReader.attributes().value("Position").toString(), QString("0"));
+    QCOMPARE(xmlReader.attributes().value("BPM").toString(), QString("128"));
+    // no name or color, no attribute
+    QVERIFY(xmlReader.attributes().hasAttribute("Name") == false);
+    QVERIFY(xmlReader.attributes().hasAttribute("Color") == false);
+    xmlReader.skipCurrentElement();
+
+    xmlReader.readNextStartElement();
+    QCOMPARE(xmlReader.name().toString(), QString("TempoMarker"));
+    QCOMPARE(xmlReader.attributes().value("Position").toString(), QString("16000"));
+    QCOMPARE(xmlReader.attributes().value("BPM").toString(), QString("140"));
+    QCOMPARE(xmlReader.attributes().value("Name").toString(), QString("Chorus"));
+    QCOMPARE(xmlReader.attributes().value("Color").toString(), QString("#1e88e5"));
+    buffer.close();
+
+    // and loaded back
+    buffer.open(QIODevice::ReadOnly | QIODevice::Text);
+    QXmlStreamReader loadReader(&buffer);
+    loadReader.readNextStartElement();
+
+    Show loaded(m_doc);
+    QVERIFY(loaded.loadXML(loadReader) == true);
+    QCOMPARE(loaded.tempoMarkers().count(), 2);
+    QCOMPARE(loaded.tempoMarkers().at(0).position, quint32(0));
+    QCOMPARE(loaded.tempoMarkers().at(0).bpm, 128);
+    QCOMPARE(loaded.tempoMarkers().at(1).position, quint32(16000));
+    QCOMPARE(loaded.tempoMarkers().at(1).bpm, 140);
+    QCOMPARE(loaded.tempoMarkers().at(0).name, QString());
+    QCOMPARE(loaded.tempoMarkers().at(1).name, QString("Chorus"));
+    QVERIFY(loaded.tempoMarkers().at(0).color.isValid() == false);
+    QCOMPARE(loaded.tempoMarkers().at(1).color, QColor("#1e88e5"));
+}
+
 
 QTEST_APPLESS_MAIN(Show_Test)

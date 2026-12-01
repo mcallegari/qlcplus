@@ -103,6 +103,13 @@ Item
         function onBpmNumberChanged() { updateGeometry() }
     }
 
+    Connections
+    {
+        // on a BPM ruler, Time tempo items follow the tempo markers
+        target: showManager
+        function onTempoMarkersChanged() { updateGeometry() }
+    }
+
     function updateGeometry()
     {
         if (isDragging || funcRef == null)
@@ -141,8 +148,10 @@ Item
             }
             else
             {
-                x = TimeUtils.timeToBeatSize(startTime, ioManager.bpmNumber, beatsDivision, tickSize)
-                width = TimeUtils.timeToBeatSize(duration, ioManager.bpmNumber, beatsDivision, tickSize)
+                // a BPM ruler follows the tempo markers
+                var beatStart = showManager.timeToBeats(startTime)
+                x = TimeUtils.beatsToSize(beatStart, tickSize, beatsDivision)
+                width = TimeUtils.beatsToSize(showManager.timeToBeats(startTime + duration) - beatStart, tickSize, beatsDivision)
             }
         }
     }
@@ -169,7 +178,8 @@ Item
         {
             return itemIsBeats
                     ? TimeUtils.beatsToSize(value, tickSize, beatsDivision)
-                    : TimeUtils.timeToBeatSize(value, ioManager.bpmNumber, beatsDivision, tickSize)
+                    : TimeUtils.beatsToSize(showManager.timeToBeats(startTime + value) - showManager.timeToBeats(startTime),
+                                            tickSize, beatsDivision)
         }
     }
 
@@ -547,7 +557,7 @@ Item
                 else
                     newTime = itemIsBeats
                             ? TimeUtils.posToBeat(dropX, tickSize, beatsDivision)
-                            : TimeUtils.posToBeatMs(dropX, tickSize, ioManager.bpmNumber, beatsDivision)
+                            : showManager.beatsToTime(Math.round(TimeUtils.sizeToBeats(dropX, tickSize, beatsDivision)))
 
                 var newTrackIdx = Math.round((itemRoot.y + showItemBody.y) / itemRoot.height)
                 if (newTime < 0)
@@ -768,8 +778,8 @@ Item
                         }
                         else
                         {
-                            newStartTime = TimeUtils.posToBeatMs(itemRoot.x, tickSize, ioManager.bpmNumber, beatsDivision)
-                            newDuration = TimeUtils.posToBeatMs(itemRoot.width, tickSize, ioManager.bpmNumber, beatsDivision)
+                            newStartTime = showManager.beatsToTime(Math.round(TimeUtils.sizeToBeats(itemRoot.x, tickSize, beatsDivision)))
+                            newDuration = showManager.beatsToTime(Math.round(TimeUtils.sizeToBeats(itemRoot.x + itemRoot.width, tickSize, beatsDivision))) - newStartTime
                         }
                     }
 
@@ -889,7 +899,7 @@ Item
                     {
                         newDuration = itemIsBeats
                                 ? (Math.round(itemRoot.width / (tickSize / beatsDivision)) * 1000)
-                                : TimeUtils.posToBeatMs(itemRoot.width, tickSize, ioManager.bpmNumber, beatsDivision)
+                                : showManager.beatsToTime(Math.round(TimeUtils.sizeToBeats(itemRoot.x + itemRoot.width, tickSize, beatsDivision))) - startTime
                     }
 
                     if (showManager.setShowItemDuration(sfRef, newDuration) === false)

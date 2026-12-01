@@ -35,6 +35,8 @@ Rectangle
     property real visibleX
     property int duration: -1
     property int headerHeight: UISettings.iconSizeMedium
+    // height of the tempo markers lane at the bottom of the header (0 = hidden)
+    property int tempoLaneHeight: 0
     property int cursorHeight: 0
     property real timeScale: showManager.timeScale
     property real tickSize: showManager.tickSize
@@ -43,8 +45,33 @@ Rectangle
     property int bpmNumber: ioManager.bpmNumber
     property int beatsDivision: showManager.beatsDivision
     property bool showTimeMarkers: true
+    // position ("beats as ms") of the selected tempo marker, -1 = none
+    property int selectedTempoMarker: -1
+    // color of the markers without a color of their own
+    property color tempoMarkerColor: "#FF8C00"
 
     signal clicked(int mouseX, int mouseY)
+    // a tempo marker has been clicked
+    signal tempoMarkerClicked(int index)
+    // an empty spot of the tempo lane has been clicked
+    signal tempoLaneClicked()
+
+    function updateCursor()
+    {
+        if (cursorHeight)
+        {
+            if (timeDivision === Show.Time)
+                cursor.x = TimeUtils.timeToSize(currentTime, timeScale, tickSize)
+            else
+                cursor.x = TimeUtils.beatsToSize(showManager.timeToBeats(currentTime), tickSize, beatsDivision)
+        }
+    }
+
+    Connections
+    {
+        target: showManager
+        function onTempoMarkersChanged() { tlHeaderCursorLayer.updateCursor() }
+    }
 
     onVisibleWidthChanged:
     {
@@ -94,16 +121,8 @@ Rectangle
 
     onTimeDivisionChanged: timeHeader.requestPaint()
 
-    onCurrentTimeChanged:
-    {
-        if (cursorHeight)
-        {
-            if (timeDivision === Show.Time)
-                cursor.x = TimeUtils.timeToSize(currentTime, timeScale, tickSize)
-            else
-                cursor.x = TimeUtils.timeToBeatPosition(currentTime, tickSize, bpmNumber, beatsDivision)
-        }
-    }
+    onCurrentTimeChanged: updateCursor()
+    onBpmNumberChanged: updateCursor()
 
     onDurationChanged:
     {
@@ -113,8 +132,7 @@ Rectangle
 
     onTimeScaleChanged:
     {
-        if (cursorHeight)
-            cursor.x = TimeUtils.timeToSize(currentTime, timeScale, tickSize)
+        updateCursor()
         width = parseInt(TimeUtils.timeToSize(duration + 300000, timeScale, tickSize))
         timeHeader.requestPaint()
         //console.log("New header width: " + width)
@@ -126,7 +144,7 @@ Rectangle
         height: cursorHeight
         width: 1
         color: "transparent"
-        z: 1
+        z: 3
         visible: cursorHeight ? (x >= visibleX && x <= visibleX + visibleWidth) : false
 
         Rectangle
@@ -134,31 +152,126 @@ Rectangle
             height: 10
             width: 10
             x: -5
-            y: headerHeight - 10
+            y: headerHeight - tempoLaneHeight - 10
             color: UISettings.selection
         }
 
         Rectangle
         {
             width: 1
-            height: cursorHeight - headerHeight
-            y: headerHeight
+            height: cursorHeight - headerHeight + tempoLaneHeight
+            y: headerHeight - tempoLaneHeight
             color: UISettings.selection
         }
     }
+
+    // tempo markers lane, below the ruler
+    Rectangle
+    {
+        id: tempoLane
+        y: headerHeight - tempoLaneHeight
+        z: 2
+        width: parent.width
+        height: tempoLaneHeight
+        visible: tempoLaneHeight > 0
+        color: UISettings.bgStrong
+
+        MouseArea
+        {
+            anchors.fill: parent
+            onClicked: tlHeaderCursorLayer.tempoLaneClicked()
+        }
+
+        Repeater
+        {
+            model: tempoLane.visible ? showManager.tempoMarkers : []
+
+            delegate:
+                Rectangle
+                {
+                    id: markerFlag
+
+                    property bool isSelected: modelData.position === selectedTempoMarker
+                    property color markerColor: modelData.color && modelData.color.valid ? modelData.color : tempoMarkerColor
+
+                    x: TimeUtils.beatsToSize(modelData.position, tickSize, beatsDivision)
+                    width: markerText.width + 8
+                    height: tempoLane.height - 2
+                    y: 1
+                    radius: 2
+                    color: markerMouseArea.drag.active || isSelected ? Qt.lighter(markerColor, 1.3) : markerColor
+                    border.width: isSelected ? 2 : 1
+                    border.color: isSelected ? (markerColor.hslLightness > 0.9 ? UISettings.highlight : "white")
+                                             : Qt.darker(markerColor, 1.5)
+
+                    // the marker line over the Show items, below the cursor
+                    Rectangle
+                    {
+                        y: markerFlag.height + 1
+                        width: 2
+                        height: Math.max(0, cursorHeight - headerHeight)
+                        color: markerFlag.markerColor
+                    }
+
+                    RobotoText
+                    {
+                        id: markerText
+                        x: 4
+                        height: parent.height
+                        fontSize: parent.height * 0.6
+                        textVAlign: Text.AlignVCenter
+                        // dark text on light colors, light text on dark ones
+                        labelColor: markerFlag.markerColor.hslLightness > 0.55 ? "black" : "white"
+                        label: modelData.name ? modelData.name + " " + modelData.bpm : modelData.bpm + " BPM"
+                    }
+
+                    MouseArea
+                    {
+                        id: markerMouseArea
+                        anchors.fill: parent
+                        preventStealing: true
+                        drag.target: markerFlag
+                        drag.axis: Drag.XAxis
+                        drag.minimumX: 0
+
+                        onReleased:
+                        {
+                            if (drag.active === false)
+                                return
+
+                            // snap the new position to a whole beat
+                            var beats = TimeUtils.sizeToBeats(markerFlag.x, tickSize, beatsDivision)
+                            var markers = showManager.tempoMarkers
+                            markers[index].position = Math.round(beats / 1000) * 1000
+
+                            // restore the binding first, in case the position doesn't change.
+                            // Setting the markers recreates the flags
+                            markerFlag.x = Qt.binding(function() {
+                                return TimeUtils.beatsToSize(modelData.position, tickSize, beatsDivision) })
+                            showManager.tempoMarkers = markers
+                        }
+                        onClicked: tlHeaderCursorLayer.tempoMarkerClicked(index)
+                    }
+                }
+        }
+    }
+
+    onHeightChanged: timeHeader.requestPaint()
 
     Canvas
     {
         id: timeHeader
         x: -Math.max(0, visibleWidth)
         width: Math.max(0, visibleWidth * 3)
-        height: headerHeight
+        height: headerHeight - tempoLaneHeight
         antialiasing: true
         contextType: "2d"
 
+        onHeightChanged: requestPaint()
+
         onPaint:
         {
-            var fontSize = headerHeight * 0.55
+            var fontSize = height * 0.55
             // for a Time based show, divide the space between two big markers
             // into up to 5 spaces (one per second), or fewer if the big
             // markers are closer together than 5 seconds
@@ -173,12 +286,12 @@ Rectangle
                 context.strokeStyle = "white"
                 context.fillStyle = "black"
                 context.font = fontSize + "px \"" + UISettings.robotoFontName + "\""
-                context.fillRect(0, 0, width, headerHeight)
+                context.fillRect(0, 0, width, height)
             }
             else
             {
                 context.strokeStyle = UISettings.bgLight
-                context.clearRect(0, 0, width, headerHeight)
+                context.clearRect(0, 0, width, height)
             }
 
             var divNum = width / tickSize

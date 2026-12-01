@@ -293,16 +293,6 @@ function posToBeat(x, tickSize, beatsDivision)
     return Math.round(x / (tickSize / beatsDivision)) * 1000
 }
 
-/** Return a value in milliseconds for the given position
-  * translated into a beat-based timeline, considering
-  * ticksize and BPM number and division
-  */
-function posToBeatMs(x, tickSize, bpmNumber, beatsDivision)
-{
-    // (bpmNumber / beatsDivision) * tickSize : 60000 = x : currentTime
-    return (x * 60000) / ((bpmNumber / beatsDivision) * tickSize);
-}
-
 /**
   * Return a value in pixels, for the given
   * time in milliseconds and the given timescale,
@@ -313,12 +303,16 @@ function timeToSize(time, timescale, tickSize)
     return ((time * tickSize) / 1000) / timescale;
 }
 
-/** Return a value in pixel, for a time
-    based on BPM and the tick size */
-function timeToBeatPosition(currentTime, tickSize, bpmNumber, beatsDivision)
+/**
+  * Inverse of beatsToSize: return a "beats as ms" value (1000 units
+  * per beat, not rounded) for the given position in pixels on a
+  * beat-based timeline, where tickSize corresponds to a bar
+  */
+function sizeToBeats(x, tickSize, beatsDivision)
 {
-    // (bpmNumber / beatsDivision) * tickSize : 60000 = x : currentTime
-    return (bpmNumber / beatsDivision) * tickSize * (currentTime / 60000);
+    if (!beatsDivision || !tickSize)
+        return 0;
+    return (x * 1000 * beatsDivision) / tickSize;
 }
 
 function beatsToSize(time, tickSize, beatsDivision)
@@ -326,18 +320,6 @@ function beatsToSize(time, tickSize, beatsDivision)
     if (!beatsDivision)
         return 0;
     return (tickSize / beatsDivision) * (time / 1000);
-}
-
-/**
-  * Return a value in pixels representing
-  * a time in milliseconds over a beat-based timeline
-  * where tickSize corresponds to a bar (e.g. 2, 3 or 4 beats)
-  */
-function timeToBeatSize(time, bpmNumber, beatsDivision, tickSize)
-{
-    var barDuration = (60000 / bpmNumber) * beatsDivision;
-    // tickSize : barDuration = x : time
-    return (tickSize * time) / barDuration;
 }
 
 /**

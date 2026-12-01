@@ -39,6 +39,9 @@ private slots:
     void load();
     void loadSelfReference();
     void save();
+    void tempoMarkers();
+    void tempoMap();
+    void tempoMarkersXML();
 
 private:
     Doc *m_doc;

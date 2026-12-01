@@ -64,11 +64,8 @@ Rectangle
         if (showManager.timeDivision === Show.Time)
             return showManager.currentTime
 
-        var bpm = ioManager ? ioManager.bpmNumber : 0
-        if (bpm <= 0)
-            return 0
-        var beatDuration = 60000 / bpm
-        return Math.round((showManager.currentTime / beatDuration) * 1000)
+        // the cursor in beats follows the tempo markers
+        return showManager.timeToBeats(showManager.currentTime)
     }
 
     function minDurationValue()

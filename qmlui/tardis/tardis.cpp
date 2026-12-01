@@ -1500,6 +1500,33 @@ int Tardis::processAction(TardisAction &action, bool undo)
         }
         break;
 
+        case ShowManagerSetTempoMarkers:
+        {
+            Show *show = qobject_cast<Show *>(m_doc->function(action.m_objID));
+            if (show == nullptr)
+                break;
+
+            if (show == m_showManager->currentShow())
+            {
+                m_showManager->setTempoMarkers(value->toList());
+            }
+            else
+            {
+                QList<Show::TempoMarker> markers;
+                for (const QVariant &val : value->toList())
+                {
+                    Show::TempoMarker marker;
+                    marker.position = val.toMap().value("position").toUInt();
+                    marker.bpm = val.toMap().value("bpm").toInt();
+                    marker.name = val.toMap().value("name").toString();
+                    marker.color = val.toMap().value("color").value<QColor>();
+                    markers.append(marker);
+                }
+                show->setTempoMarkers(markers);
+            }
+        }
+        break;
+
         case ShowManagerTrackSetMute:
         {
             Show *show = qobject_cast<Show *>(m_doc->function(action.m_objID));

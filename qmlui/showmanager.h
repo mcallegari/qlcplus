@@ -65,6 +65,7 @@ class ShowManager final : public PreviewContext
     Q_PROPERTY(float timeScale READ timeScale WRITE setTimeScale NOTIFY timeScaleChanged)
     Q_PROPERTY(float tickSize READ tickSize NOTIFY tickSizeChanged)
     Q_PROPERTY(int currentTime READ currentTime WRITE setCurrentTime NOTIFY currentTimeChanged)
+    Q_PROPERTY(QVariantList tempoMarkers READ tempoMarkers WRITE setTempoMarkers NOTIFY tempoMarkersChanged)
 
     Q_PROPERTY(QVariant tracks READ tracks NOTIFY tracksChanged)
     Q_PROPERTY(int selectedTrackId READ selectedTrackId WRITE setSelectedTrackId NOTIFY selectedTrackIdChanged)
@@ -212,6 +213,30 @@ private:
 
     /** The current time position of the Show in ms */
     int m_currentTime;
+
+    /*********************************************************************
+      * Tempo markers
+      ********************************************************************/
+public:
+    /** Get/Set the tempo markers of the current Show, as a list of
+     *  { position, bpm, name, color } maps, with position in "beats as ms" (1000 per beat) */
+    QVariantList tempoMarkers() const;
+    void setTempoMarkers(QVariantList markers);
+
+    /** Convert ms from the Show start to a beat position ("beats as ms")
+     *  and back, following the tempo markers. The tempo before the first
+     *  marker is the global BPM, or the one at playback start while the
+     *  Show is playing, since crossing a marker changes the global BPM */
+    Q_INVOKABLE int timeToBeats(int time) const;
+    Q_INVOKABLE int beatsToTime(int beats) const;
+
+signals:
+    /** The markers, or the ms <-> beats conversion, changed */
+    void tempoMarkersChanged();
+
+private:
+    /** The global BPM when the Show playback started */
+    int m_tempoStartBpm;
 
     /*********************************************************************
       * Tracks

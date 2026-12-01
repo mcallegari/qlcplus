@@ -207,4 +207,106 @@ void ShowRunner_Test::beatItemsWhenStartingMidway()
     m_doc->inputOutputMap()->setBeatGeneratorType(InputOutputMap::Disabled);
 }
 
+static Show::TempoMarker tempoMarker(quint32 position, int bpm)
+{
+    Show::TempoMarker marker;
+    marker.position = position;
+    marker.bpm = bpm;
+    return marker;
+}
+
+void ShowRunner_Test::tempoMarkers()
+{
+    InputOutputMap *iom = m_doc->inputOutputMap();
+    MasterTimer *timer = m_doc->masterTimer();
+    iom->setBeatGeneratorType(InputOutputMap::Internal);
+    iom->setBpmNumber(120);
+
+    // 120 BPM up to beat 4, 60 BPM up to beat 8, then 240 BPM.
+    // A beat item keeps the Show running
+    Scene *scene = createScene();
+    scene->setTempoType(Function::Beats);
+    Show *show = new Show(m_doc);
+    m_doc->addFunction(show);
+    Track *track = new Track(Function::invalidId(), show);
+    show->addTrack(track);
+    ShowFunction *sf = track->createShowFunction(scene->id());
+    sf->setStartTime(0);
+    sf->setDuration(16000);
+    show->setTempoMarkers(QList<Show::TempoMarker>()
+                          << tempoMarker(4000, 60) << tempoMarker(8000, 240));
+
+    // 3000ms: 2000ms at 120 BPM up to beat 4, then one beat at 60 BPM
+    ShowRunner runner(m_doc, show->id(), 3000);
+    QCOMPARE(runner.m_elapsedBeats, quint32(5000));
+    QCOMPARE(runner.m_tempoMarkers.count(), 2);
+
+    // the marker before the start position applies at once
+    runner.start();
+    QCOMPARE(runner.m_currentTempoMarkerIndex, 1);
+    QCoreApplication::processEvents();
+    QCOMPARE(iom->bpmNumber(), 60);
+    QCOMPARE(timer->bpmNumber(), 60);
+
+    // the first beat syncs the runner, the cursor follows the map
+    timer->m_beatRequested = true;
+    runner.write(timer);
+    QVERIFY(runner.beatSynced == true);
+    QCOMPARE(runner.m_syncBeatsTime, quint32(3000));
+
+    // beats 6 and 7: no marker
+    runner.write(timer);
+    runner.write(timer);
+    QCOMPARE(runner.m_elapsedBeats, quint32(7000));
+    QCoreApplication::processEvents();
+    QCOMPARE(iom->bpmNumber(), 60);
+
+    // beat 8 reaches the second marker
+    runner.write(timer);
+    QCOMPARE(runner.m_currentTempoMarkerIndex, 2);
+    QCoreApplication::processEvents();
+    QCOMPARE(iom->bpmNumber(), 240);
+    QCOMPARE(timer->bpmNumber(), 240);
+
+    timer->m_beatRequested = false;
+    runner.stop();
+    QCOMPARE(runner.m_currentTempoMarkerIndex, 0);
+    timer->timerTick();
+    timer->timerTick();
+
+    // the last tempo stays after stop
+    QCOMPARE(iom->bpmNumber(), 240);
+
+    iom->setBeatGeneratorType(InputOutputMap::Disabled);
+}
+
+void ShowRunner_Test::tempoMarkersExternalSource()
+{
+    InputOutputMap *iom = m_doc->inputOutputMap();
+    MasterTimer *timer = m_doc->masterTimer();
+    iom->setBeatGeneratorType(InputOutputMap::Internal);
+    iom->setBpmNumber(120);
+
+    Show *show = new Show(m_doc);
+    m_doc->addFunction(show);
+    show->setTempoMarkers(QList<Show::TempoMarker>() << tempoMarker(0, 90));
+
+    // an external beat source (MIDI clock, audio) is never overridden
+    timer->setBeatSourceType(MasterTimer::External);
+    ShowRunner runner(m_doc, show->id());
+    runner.start();
+    QCOMPARE(runner.m_currentTempoMarkerIndex, 1);
+    QCoreApplication::processEvents();
+    QCOMPARE(iom->bpmNumber(), 120);
+
+    // with the internal source, the same marker applies
+    timer->setBeatSourceType(MasterTimer::Internal);
+    ShowRunner runner2(m_doc, show->id());
+    runner2.start();
+    QCoreApplication::processEvents();
+    QCOMPARE(iom->bpmNumber(), 90);
+
+    iom->setBeatGeneratorType(InputOutputMap::Disabled);
+}
+
 QTEST_GUILESS_MAIN(ShowRunner_Test)

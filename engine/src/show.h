@@ -21,6 +21,7 @@
 #define SHOW_H
 
 #include <QMutex>
+#include <QColor>
 #include <QList>
 #include <QSet>
 
@@ -92,6 +93,37 @@ public:
 private:
     TimeDivision m_timeDivisionType;
     int m_timeDivisionBPM;
+
+    /*********************************************************************
+     * Tempo markers
+     *********************************************************************/
+public:
+    /** A global tempo change at a point of the Show. The position is in
+     *  "beats as ms" (1000 per beat), like the Beats tempo items */
+    struct TempoMarker
+    {
+        quint32 position;
+        int bpm;
+        QString name;
+        QColor color;
+    };
+
+    /** Set all the markers at once. They are sorted by position, markers
+     *  with an invalid BPM are dropped and, of the markers at the same
+     *  position, only the last one is kept */
+    void setTempoMarkers(QList<TempoMarker> markers);
+    QList<TempoMarker> tempoMarkers() const;
+
+    /** Convert a beat position ("beats as ms") from the Show start to ms,
+     *  following the markers. $startBpm is the tempo before the first marker */
+    quint32 beatPositionToTime(quint32 beats, int startBpm) const;
+
+    /** Convert a time in ms from the Show start to a beat position
+     *  ("beats as ms"), following the markers. Inverse of beatPositionToTime() */
+    quint32 timeToBeatPosition(quint32 time, int startBpm) const;
+
+private:
+    QList<TempoMarker> m_tempoMarkers;
 
     /*********************************************************************
      * Tracks
