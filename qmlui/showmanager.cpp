@@ -683,13 +683,10 @@ void ShowManager::addItems(QQuickItem *parent, int trackIdx, int startTime, QVar
 
         if (showIsBeats != funcIsBeats)
         {
-            int bpm = m_doc->inputOutputMap()->bpmNumber();
-            int beatDuration = bpm > 0 ? (60000 / bpm) : 500;
-
-            // a BPM ruler follows the tempo markers
+            // the conversion follows the tempo markers
             itemStartTime = showIsBeats
                     ? quint32(beatsToTime(int(itemStartTime)))  // Show is BPM, Function is Time
-                    : Function::timeToBeats(itemStartTime, beatDuration); // Show is Time, Function is Beats
+                    : quint32(timeToBeats(int(itemStartTime))); // Show is Time, Function is Beats
         }
 
         showFunc->setStartTime(itemStartTime);
@@ -1138,6 +1135,37 @@ bool ShowManager::moveAllItemsAfterCursor(int cursorTime, int delta)
         if (setShowItemStartTime(sf, newStart) == false)
             return false;
     }
+
+    /* The tempo markers after the cursor move too. They are placed in
+       beats, while the cursor and the delta are in the Show ruler unit */
+    QVariantList markers = tempoMarkers();
+    if (markers.isEmpty())
+        return true;
+
+    int beatCursor = cursorTime;
+    int beatDelta = delta;
+    if (timeDivision() == Show::Time)
+    {
+        beatCursor = timeToBeats(cursorTime);
+        beatDelta = timeToBeats(cursorTime + qAbs(delta)) - beatCursor;
+        if (delta < 0)
+            beatDelta = -beatDelta;
+    }
+
+    for (int i = 0; i < markers.count(); i++)
+    {
+        QVariantMap marker = markers.at(i).toMap();
+        int position = marker.value("position").toInt();
+        if (position <= beatCursor)
+            continue;
+
+        // markers in a cut segment end on the cursor. The last of them
+        // wins (see Show::setTempoMarkers), as it sets the tempo after the cut
+        marker.insert("position", qMax(beatCursor, position + beatDelta));
+        markers.replace(i, marker);
+    }
+
+    setTempoMarkers(markers);
 
     return true;
 }

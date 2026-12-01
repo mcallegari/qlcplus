@@ -130,8 +130,10 @@ Item
         {
             if (itemIsBeats)
             {
-                x = TimeUtils.beatsToTimeSize(startTime, ioManager.bpmNumber, timeScale, tickSize)
-                width = TimeUtils.beatsToTimeSize(duration, ioManager.bpmNumber, timeScale, tickSize)
+                // the beats follow the tempo markers
+                var msStart = showManager.beatsToTime(startTime)
+                x = TimeUtils.timeToSize(msStart, timeScale, tickSize)
+                width = TimeUtils.timeToSize(showManager.beatsToTime(startTime + duration) - msStart, timeScale, tickSize)
             }
             else
             {
@@ -171,7 +173,8 @@ Item
         if (timeDivision === Show.Time)
         {
             return itemIsBeats
-                    ? TimeUtils.beatsToTimeSize(value, ioManager.bpmNumber, timeScale, tickSize)
+                    ? TimeUtils.timeToSize(showManager.beatsToTime(startTime + value) - showManager.beatsToTime(startTime),
+                                           timeScale, tickSize)
                     : TimeUtils.timeToSize(value, timeScale, tickSize)
         }
         else
@@ -552,7 +555,7 @@ Item
                 var newTime
                 if (timeDivision === Show.Time)
                     newTime = itemIsBeats
-                            ? TimeUtils.posToBeatsMsOnTimeline(dropX, timeScale, tickSize, ioManager.bpmNumber)
+                            ? showManager.timeToBeats(TimeUtils.posToMs(dropX, timeScale, tickSize))
                             : TimeUtils.posToMs(dropX, timeScale, tickSize)
                 else
                     newTime = itemIsBeats
@@ -760,8 +763,8 @@ Item
                     {
                         if (itemIsBeats)
                         {
-                            newStartTime = TimeUtils.posToBeatsMsOnTimeline(itemRoot.x, timeScale, tickSize, ioManager.bpmNumber)
-                            newDuration = TimeUtils.posToBeatsMsOnTimeline(itemRoot.width, timeScale, tickSize, ioManager.bpmNumber)
+                            newStartTime = showManager.timeToBeats(TimeUtils.posToMs(itemRoot.x, timeScale, tickSize))
+                            newDuration = showManager.timeToBeats(TimeUtils.posToMs(itemRoot.x + itemRoot.width, timeScale, tickSize)) - newStartTime
                         }
                         else
                         {
@@ -892,7 +895,7 @@ Item
                     if (timeDivision === Show.Time)
                     {
                         newDuration = itemIsBeats
-                                ? TimeUtils.posToBeatsMsOnTimeline(itemRoot.width, timeScale, tickSize, ioManager.bpmNumber)
+                                ? showManager.timeToBeats(TimeUtils.posToMs(itemRoot.x + itemRoot.width, timeScale, tickSize)) - startTime
                                 : TimeUtils.posToMs(itemRoot.width, timeScale, tickSize)
                     }
                     else
