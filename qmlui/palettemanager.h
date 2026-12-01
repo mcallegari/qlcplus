@@ -81,6 +81,10 @@ public:
     /** Update the give palette with three values (e.g. X, Y, Z) */
     Q_INVOKABLE void updatePalette(QLCPalette *palette, QVariant value1, QVariant value2, QVariant value3);
 
+    /** Set the value of the $property (e.g. name or fanning type) of the
+     *  given palette, keeping track of the change for undo/redo */
+    Q_INVOKABLE void setPaletteProperty(QLCPalette *palette, QString property, QVariant value);
+
     /** Delete the selected palettes from the current project */
     Q_INVOKABLE void deletePalettes(QVariantList list);
 
@@ -116,6 +120,12 @@ signals:
 
 public slots:
     void slotDocLoaded();
+
+private:
+    /** Get the XML of a project palette before changing it, and record
+     *  the change for undo/redo afterwards */
+    QByteArray paletteData(const QLCPalette *palette) const;
+    void enqueuePaletteChange(const QLCPalette *palette, const QByteArray &previous);
 
 private:
     /** Reference to the QML view root */

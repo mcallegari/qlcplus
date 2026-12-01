@@ -20,6 +20,8 @@
 #ifndef VCCLOCK_H
 #define VCCLOCK_H
 
+#include <QElapsedTimer>
+
 #include "vcwidget.h"
 
 #define KXMLQLCVCClock QStringLiteral("Clock")
@@ -37,7 +39,7 @@ class VCClockSchedule : public QObject
     Q_PROPERTY(int weekFlags READ weekFlags WRITE setWeekFlags NOTIFY weekFlagsChanged)
 
 public:
-    VCClockSchedule(QObject* parent = 0);
+    explicit VCClockSchedule(QObject* parent = 0);
 
     virtual ~VCClockSchedule() { }
 
@@ -122,7 +124,7 @@ class VCClock : public VCWidget
      * Initialization
      *********************************************************************/
 public:
-    VCClock(Doc* doc = nullptr, QObject *parent = nullptr);
+    explicit VCClock(Doc* doc = nullptr, QObject *parent = nullptr);
     virtual ~VCClock();
 
     /** @reimp */
@@ -201,7 +203,12 @@ private:
     /** Runtime time in ms used by Stopwatch and Countdown */
     int m_runtimeTime;
     bool m_timerRunning;
-    /** The 1 second timer active when m_clocktype is Clock */
+    /** Value of m_runtimeTime when Stopwatch/Countdown were last started */
+    int m_startTime;
+    /** Monotonic time elapsed since Stopwatch/Countdown were last started */
+    QElapsedTimer m_elapsedTime;
+    /** Timer ticking every second in Clock mode. In Stopwatch/Countdown
+     *  modes it only refreshes the runtime time while running */
     QTimer *m_timer;
 
     /*********************************************************************
@@ -225,6 +232,17 @@ signals:
 private:
     bool m_enableSchedule;
     QList<VCClockSchedule*>m_scheduleList;
+
+    /*********************************************************************
+     * External input
+     *********************************************************************/
+public:
+    /** @reimp */
+    void updateFeedback() override;
+
+public slots:
+    /** @reimp */
+    void slotInputValueChanged(quint8 id, uchar value) override;
 
     /*********************************************************************
      * Load & Save

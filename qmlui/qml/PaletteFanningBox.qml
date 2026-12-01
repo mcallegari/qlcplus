@@ -124,13 +124,13 @@ Item
     function setName(paletteName)
     {
         if (editingPalette)
-            editingPalette.name = paletteName
+            paletteManager.setPaletteProperty(editingPalette, "name", paletteName)
     }
 
     function setColor(color)
     {
         colorPreview.color = color
-        editingPalette.fanningValue = color
+        paletteManager.setPaletteProperty(editingPalette, "fanningValue", color)
     }
 
     PopupCreatePalette
@@ -214,7 +214,7 @@ Item
                     {
                         if (boxRoot.editingPalette)
                         {
-                            boxRoot.editingPalette.fanningType = value
+                            paletteManager.setPaletteProperty(boxRoot.editingPalette, "fanningType", value)
                             boxRoot.updatePreview()
                         }
                     }
@@ -260,7 +260,7 @@ Item
                     {
                         if (boxRoot.editingPalette)
                         {
-                            boxRoot.editingPalette.fanningLayout = value
+                            paletteManager.setPaletteProperty(boxRoot.editingPalette, "fanningLayout", value)
                             boxRoot.updatePreview()
                         }
                     }
@@ -289,7 +289,7 @@ Item
                 {
                     if (boxRoot.editingPalette)
                     {
-                        boxRoot.editingPalette.fanningAmount = value
+                        paletteManager.setPaletteProperty(boxRoot.editingPalette, "fanningAmount", value)
                         boxRoot.updatePreview()
                     }
                 }
@@ -413,7 +413,7 @@ Item
                 {
                     if (boxRoot.editingPalette)
                     {
-                        boxRoot.editingPalette.fanningValue = value
+                        paletteManager.setPaletteProperty(boxRoot.editingPalette, "fanningValue", value)
                         boxRoot.updatePreview()
                     }
                 }

@@ -26,13 +26,13 @@
 #include "qlclinkservice.h"
 
 /** A Link service with a timeline set by the test */
-class LinkService_Stub : public QObject, public QLCLinkService
+class LinkService_Stub final : public QObject, public QLCLinkService
 {
     Q_OBJECT
     Q_INTERFACES(QLCLinkService)
 
 public:
-    LinkService_Stub(QObject *parent = NULL)
+    explicit LinkService_Stub(QObject *parent = NULL)
         : QObject(parent)
         , m_enabled(false)
         , m_proposedTempo(0)

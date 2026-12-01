@@ -37,6 +37,10 @@
 #include "qlcfile.h"
 #include "qlcmodifierscache.h"
 #include "inputoutputmap.h"
+#include "fixturegroup.h"
+#include "sequence.h"
+#include "scene.h"
+#include "efx.h"
 #include "universe.h"
 #include "fixture.h"
 #include "tardis.h"
@@ -326,6 +330,7 @@ bool FixtureManager::addFixture(QString manuf, QString model, QString mode, QStr
             else
             {
                 qWarning() << "FIXME: Something really bad happened";
+                connect(m_doc, SIGNAL(fixtureAdded(quint32)), this, SLOT(slotFixtureAdded(quint32)));
                 return false;
             }
         }
@@ -342,6 +347,7 @@ bool FixtureManager::addFixture(QString manuf, QString model, QString mode, QStr
         }
         else
         {
+            connect(m_doc, SIGNAL(fixtureAdded(quint32)), this, SLOT(slotFixtureAdded(quint32)));
             return false;
         }
 
@@ -373,8 +379,105 @@ bool FixtureManager::moveFixture(quint32 fixtureID, quint32 newAddress)
     return true;
 }
 
+void FixtureManager::removeFixtureReferences(const QList<quint32> &fxIDs)
+{
+    Tardis *tardis = Tardis::instance();
+
+    for (Function *function : m_doc->functions())
+    {
+        if (function->type() == Function::SceneType)
+        {
+            Scene *scene = qobject_cast<Scene *>(function);
+
+            for (const SceneValue &scv : scene->values())
+            {
+                if (fxIDs.contains(scv.fxi) == false)
+                    continue;
+
+                tardis->enqueueAction(Tardis::SceneUnsetChannelValue, scene->id(),
+                                      QVariant::fromValue(scv), QVariant());
+                scene->unsetValue(scv.fxi, scv.channel);
+            }
+
+            for (quint32 fxID : scene->fixtures())
+            {
+                if (fxIDs.contains(fxID) == false)
+                    continue;
+
+                tardis->enqueueAction(Tardis::SceneRemoveFixture, scene->id(), fxID, fxID);
+                scene->removeFixture(fxID);
+            }
+        }
+        else if (function->type() == Function::SequenceType)
+        {
+            Chaser *sequence = qobject_cast<Chaser *>(function);
+
+            for (int i = 0; i < sequence->stepsCount(); i++)
+            {
+                ChaserStep step = sequence->steps().at(i);
+                bool changed = false;
+
+                for (const SceneValue &scv : QList<SceneValue>(step.values))
+                {
+                    if (fxIDs.contains(scv.fxi) == false)
+                        continue;
+
+                    tardis->enqueueAction(Tardis::ChaserUnsetStepValue, sequence->id(),
+                                          QVariantList({ i, QVariant::fromValue(scv) }), QVariant());
+                    step.unSetValue(scv);
+                    changed = true;
+                }
+
+                if (changed)
+                    sequence->replaceStep(step, i);
+            }
+        }
+        else if (function->type() == Function::EFXType)
+        {
+            EFX *efx = qobject_cast<EFX *>(function);
+            QList<EFXFixture *> efxList = efx->fixtures();
+
+            // remove from the last one, so that undo appends them back in order
+            for (int i = efxList.count() - 1; i >= 0; i--)
+            {
+                EFXFixture *ef = efxList.at(i);
+                if (fxIDs.contains(ef->head().fxi) == false)
+                    continue;
+
+                tardis->enqueueAction(Tardis::EFXRemoveFixture, efx->id(),
+                                      tardis->actionToByteArray(Tardis::EFXAddFixture, efx->id(),
+                                                                QVariant::fromValue((void *)ef)),
+                                      QVariant());
+                efx->removeFixture(ef);
+                delete ef;
+            }
+        }
+    }
+
+    for (FixtureGroup *group : m_doc->fixtureGroups())
+    {
+        QByteArray previous = tardis->actionToByteArray(Tardis::FixtureGroupSetData, group->id());
+
+        for (quint32 fxID : fxIDs)
+            if (group->fixtureList().contains(fxID))
+                group->resignFixture(fxID);
+
+        tardis->enqueueDataChange(Tardis::FixtureGroupSetData, group->id(), previous);
+    }
+}
+
 bool FixtureManager::deleteFixtures(QVariantList IDList)
 {
+    TardisGroup undoStep;
+
+    /* Record the removal of every reference before deleting the fixtures, so
+     * that undo recreates the fixtures first and restores the references then */
+    QList<quint32> fxIDs;
+    for (const QVariant &id : IDList)
+        fxIDs.append(FixtureUtils::itemFixtureID(id.toUInt()));
+
+    removeFixtureReferences(fxIDs);
+
     for (QVariant id : IDList)
     {
         quint32 itemID = id.toUInt();
@@ -384,6 +487,8 @@ bool FixtureManager::deleteFixtures(QVariantList IDList)
 
         Tardis::instance()->enqueueAction(Tardis::FixtureSetPosition, itemID,
                                           QVariant(m_monProps->fixturePosition(fxID, headIndex, linkedIndex)), QVariant());
+        Tardis::instance()->enqueueAction(Tardis::FixtureSetRotation, itemID,
+                                          QVariant(m_monProps->fixtureRotation(fxID, headIndex, linkedIndex)), QVariant());
         m_monProps->removeFixture(fxID, headIndex, linkedIndex);
         Tardis::instance()->enqueueAction(Tardis::FixtureDelete, itemID,
                                           Tardis::instance()->actionToByteArray(Tardis::FixtureDelete, fxID),
@@ -426,7 +531,10 @@ bool FixtureManager::deleteFixtureInGroup(quint32 groupID, quint32 itemID, QStri
     //                                  Tardis::instance()->actionToByteArray(Tardis::FixtureCreate, fxID), QVariant());
 
     qDebug() << "Removing fixture" << fxID << "from group" << group->name();
+    TardisGroup undoStep;
+    QByteArray previous = Tardis::instance()->actionToByteArray(Tardis::FixtureGroupSetData, groupID);
     group->resignFixture(fxID);
+    Tardis::instance()->enqueueDataChange(Tardis::FixtureGroupSetData, groupID, previous);
 
     m_fixtureTree->removeItem(path);
     emit groupsTreeModelChanged();
@@ -669,7 +777,7 @@ void FixtureManager::addFixtureNode(Doc *doc, TreeModel *treeModel, Fixture *fix
     MonitorProperties *monProps = doc->monitorProperties();
     bool expandAll = searchFilter.length() >= SEARCH_MIN_CHARS;
 
-    if (searchFilter.length() < SEARCH_MIN_CHARS || fixture->name().toLower().contains(searchFilter))
+    if (searchFilter.length() < SEARCH_MIN_CHARS || fixture->name().contains(searchFilter, Qt::CaseInsensitive))
         matchMask |= FixtureMatch;
 
     for (quint32 &subID : monProps->fixtureIDList(fixture->id()))
@@ -732,7 +840,7 @@ void FixtureManager::addFixtureNode(Doc *doc, TreeModel *treeModel, Fixture *fix
             for (QLCChannel *channel : mode->channels()) // C++11
             {
                 if (matchMask || searchFilter.length() < SEARCH_MIN_CHARS ||
-                    channel->name().toLower().contains(searchFilter))
+                    channel->name().contains(searchFilter, Qt::CaseInsensitive))
                 {
                     int flags = expandAll ? TreeModel::Expanded : 0;
                     if (checkedChannels.contains(SceneValue(fixture->id(), chIdx)))
@@ -812,7 +920,7 @@ void FixtureManager::addFixtureGroupTreeNode(Doc *doc, TreeModel *treeModel, Fix
     if (doc == nullptr || treeModel == nullptr || group == nullptr)
         return;
 
-    if (searchFilter.length() < SEARCH_MIN_CHARS || group->name().toLower().contains(searchFilter))
+    if (searchFilter.length() < SEARCH_MIN_CHARS || group->name().contains(searchFilter, Qt::CaseInsensitive))
         matchMask |= GroupMatch;
 
     if (showFlags & ShowChannels)
@@ -839,7 +947,7 @@ void FixtureManager::addFixtureGroupTreeNode(Doc *doc, TreeModel *treeModel, Fix
             if (fixture == nullptr)
                 continue;
 
-            if (searchFilter.length() >= SEARCH_MIN_CHARS && fixture->name().toLower().contains(searchFilter) == false)
+            if (searchFilter.length() >= SEARCH_MIN_CHARS && fixture->name().contains(searchFilter, Qt::CaseInsensitive) == false)
                 continue;
 
             QString fxPath = QString("%1%2%3").arg(group->name()).arg(TreeModel::separator()).arg(fixture->name());
@@ -1484,15 +1592,36 @@ bool FixtureManager::renameFixtureGroup(quint32 groupID, QString newName)
         if (uniName == newName)
             return false;
 
+    QByteArray previous = Tardis::instance()->actionToByteArray(Tardis::FixtureGroupSetData, groupID);
     group->setName(newName);
+    Tardis::instance()->enqueueDataChange(Tardis::FixtureGroupSetData, groupID, previous);
 
     updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter);
     emit groupsTreeModelChanged();
     return true;
 }
 
+void FixtureManager::restoreFixtureGroup(quint32 groupID, QXmlStreamReader &xmlDoc)
+{
+    FixtureGroup *group = m_doc->fixtureGroup(groupID);
+    if (group == nullptr)
+        return;
+
+    FixtureGroup data(m_doc);
+    if (data.loadXML(xmlDoc) == false)
+        return;
+
+    group->copyFrom(&data);
+
+    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter);
+    emit groupsTreeModelChanged();
+    emit fixtureGroupRestored(groupID);
+}
+
 bool FixtureManager::deleteFixtureGroups(QVariantList IDList)
 {
+    TardisGroup undoStep;
+
     for (QVariant id : IDList)
     {
         quint32 groupID = id.toUInt();

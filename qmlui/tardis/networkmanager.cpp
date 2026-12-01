@@ -328,6 +328,7 @@ void NetworkManager::sendAction(int code, TardisAction action)
     {
         case Tardis::FixtureCreate:
         case Tardis::FixtureGroupCreate:
+        case Tardis::PaletteCreate:
         case Tardis::FunctionCreate:
         case Tardis::ChaserAddStep:
         case Tardis::EFXAddFixture:
@@ -337,7 +338,13 @@ void NetworkManager::sendAction(int code, TardisAction action)
 
         case Tardis::FixtureDelete:
         case Tardis::FixtureGroupDelete:
+        case Tardis::PaletteDelete:
         case Tardis::FunctionDelete:
+        case Tardis::IORemoveUniverse:
+        case Tardis::ChaserRemoveStep:
+        case Tardis::EFXRemoveFixture:
+        case Tardis::ShowManagerDeleteTrack:
+        case Tardis::ShowManagerDeleteFunction:
         case Tardis::VCWidgetDelete:
             m_packetizer->addSection(packet, action.m_oldValue);
         break;
@@ -822,6 +829,10 @@ int NetworkManager::requiredAccessMask(int actionCode) const
      * must hold to be allowed to perform it */
     if (actionCode >= Tardis::IOAddUniverse && actionCode < Tardis::FixtureCreate)
         return App::AC_InputOutput;
+
+    /* Palettes are edited like functions. This must precede the fixtures range */
+    if (actionCode >= Tardis::PaletteCreate && actionCode < Tardis::FunctionCreate)
+        return App::AC_FunctionEditing;
 
     /* Preview settings, fixtures and fixture groups */
     if ((actionCode >= Tardis::EnvironmentSetSize && actionCode < Tardis::IOAddUniverse) ||

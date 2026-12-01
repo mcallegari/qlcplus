@@ -30,6 +30,26 @@ SidePanel
     anchors.left: parent.left
     anchors.leftMargin: 0
     panelAlignment: Qt.AlignLeft
+    stateKey: "fnfLeftPanel"
+
+    Component.onCompleted:
+    {
+        var state = UIState.get(stateKey, null)
+        if (!state || !state.source)
+            return
+
+        if (state.source === "qrc:/FixtureBrowser.qml")
+            fxEditor.checked = true
+        else if (state.source === "qrc:/FixtureGroupManager.qml")
+        {
+            grpEditor.checked = true
+            fixtureManager.propertyEditEnabled = false
+        }
+        else if (state.source === "qrc:/PaletteManager.qml")
+            paletteEditor.checked = true
+
+        restorePanel(state.source, state.width)
+    }
 
     onContentLoaded: (item, ID) =>
     {
@@ -100,8 +120,8 @@ SidePanel
                     checked = !checked
                     if (checked === true)
                     {
-                        loaderSource = "qrc:/FixtureGroupManager.qml"
                         fixtureManager.searchFilter = ""
+                        loaderSource = "qrc:/FixtureGroupManager.qml"
                     }
                     else
                         fixtureManager.propertyEditEnabled = false

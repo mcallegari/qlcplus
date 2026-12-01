@@ -47,6 +47,7 @@
 #include "universe.h"
 #include "vcframe.h"
 #include "rgbtext.h"
+#include "qlcpalette.h"
 #include "chaser.h"
 #include "scriptwrapper.h"
 #include "scene.h"
@@ -120,6 +121,7 @@ void Tardis::enqueueAction(int code, quint32 objID, QVariant oldVal, QVariant ne
     action.m_objID = objID;
     action.m_oldValue = oldVal;
     action.m_newValue = newVal;
+    action.m_group = m_activeGroup;
     {
         // enqueue the action under protection
         QMutexLocker locker(&m_queueMutex);
@@ -131,6 +133,39 @@ void Tardis::enqueueAction(int code, quint32 objID, QVariant oldVal, QVariant ne
     // set modify flag for non-live actions
     if (action.m_action < LIVE_ACTIONS_START_CODE)
         m_doc->setModified();
+}
+
+void Tardis::enqueueDataChange(int code, quint32 objID, const QByteArray &previous)
+{
+    QByteArray current = actionToByteArray(code, objID);
+
+    if (previous.isEmpty() || current.isEmpty() || current == previous)
+        return;
+
+    enqueueAction(code, objID, previous, current);
+}
+
+void Tardis::beginGroup()
+{
+    if (m_groupDepth++ == 0)
+        m_activeGroup = ++m_lastGroup;
+}
+
+void Tardis::endGroup()
+{
+    if (m_groupDepth > 0 && --m_groupDepth == 0)
+        m_activeGroup = 0;
+}
+
+bool Tardis::isSameBatch(const TardisAction &ref, const TardisAction &action)
+{
+    if (ref.m_group != 0 || action.m_group != 0)
+        return ref.m_group == action.m_group;
+
+    quint64 delta = ref.m_timestamp > action.m_timestamp ? ref.m_timestamp - action.m_timestamp :
+                                                           action.m_timestamp - ref.m_timestamp;
+
+    return delta <= TARDIS_ACTION_INTERTIME;
 }
 
 QString Tardis::actionToString(int action)
@@ -153,13 +188,13 @@ void Tardis::undoAction()
         if (m_historyIndex == -1 || m_history.isEmpty())
             return;
 
-        quint64 refTimestamp = m_history.at(m_historyIndex).m_timestamp;
+        const TardisAction ref = m_history.at(m_historyIndex);
 
         while (m_historyIndex >= 0)
         {
             const TardisAction &action = m_history.at(m_historyIndex);
 
-            if (refTimestamp - action.m_timestamp > TARDIS_ACTION_INTERTIME)
+            if (isSameBatch(ref, action) == false)
                 break;
 
             batch.append(action);
@@ -196,7 +231,7 @@ void Tardis::redoAction()
         if (m_history.isEmpty() || m_historyIndex >= m_history.count() - 1)
             return;
 
-        quint64 refTimestamp = m_history.at(m_historyIndex + 1).m_timestamp;
+        const TardisAction ref = m_history.at(m_historyIndex + 1);
 
         while (m_historyIndex < m_history.count() - 1)
         {
@@ -204,7 +239,7 @@ void Tardis::redoAction()
 
             /* Stop at the first action of the next batch,
              * the same way undoAction does */
-            if (action.m_timestamp - refTimestamp > TARDIS_ACTION_INTERTIME)
+            if (isSameBatch(ref, action) == false)
                 break;
 
             batch.append(action);
@@ -323,17 +358,20 @@ void Tardis::run()
                 m_historyCount = 0;
                 for (int i = 0; i < m_history.count(); i++)
                 {
-                    if (i == 0 || m_history.at(i).m_timestamp - m_history.at(i - 1).m_timestamp > TARDIS_ACTION_INTERTIME)
+                    if (i == 0 || isSameBatch(m_history.at(i - 1), m_history.at(i)) == false)
                         m_historyCount++;
                 }
             }
 
-            if (m_history.count())
+            /* Removals have no new value and never chain with a previous
+             * action. Skipping them also avoids a quadratic search when a
+             * deletion records thousands of them */
+            if (m_history.count() && action.m_newValue.isValid())
             {
                 // scan history from the last item to find a match
                 for (int i = m_history.count() - 1; i >= 0; i--)
                 {
-                    if (action.m_timestamp - m_history.at(i).m_timestamp > TARDIS_ACTION_INTERTIME)
+                    if (isSameBatch(m_history.at(i), action) == false)
                         break;
 
                     /* Moves are not value changes: two consecutive moves
@@ -353,7 +391,7 @@ void Tardis::run()
                 }
             }
 
-            if (m_history.isEmpty() || action.m_timestamp - m_history.last().m_timestamp > TARDIS_ACTION_INTERTIME)
+            if (m_history.isEmpty() || isSameBatch(m_history.last(), action) == false)
                 m_historyCount++;
 
             if (match == false)
@@ -362,8 +400,8 @@ void Tardis::run()
             /* So long and thanks for all the fish */
             if (m_historyCount > TARDIS_MAX_ACTIONS_NUMBER)
             {
-                quint64 refTimestamp = m_history.first().m_timestamp;
-                while (m_history.count() > 1 && m_history.first().m_timestamp - refTimestamp < TARDIS_ACTION_INTERTIME)
+                const TardisAction ref = m_history.first();
+                while (m_history.count() > 1 && isSameBatch(ref, m_history.first()))
                     m_history.removeFirst();
                 m_historyCount = TARDIS_MAX_ACTIONS_NUMBER;
             }
@@ -407,10 +445,20 @@ QByteArray Tardis::actionToByteArray(int code, quint32 objID, QVariant data)
         break;
         case FixtureGroupCreate:
         case FixtureGroupDelete:
+        case FixtureGroupSetData:
         {
             FixtureGroup *group = qobject_cast<FixtureGroup *>(m_doc->fixtureGroup(objID));
             if (group)
                 group->saveXML(&xmlWriter);
+        }
+        break;
+        case PaletteCreate:
+        case PaletteDelete:
+        case PaletteSetData:
+        {
+            QLCPalette *palette = m_doc->palette(objID);
+            if (palette)
+                palette->saveXML(&xmlWriter);
         }
         break;
         case FunctionCreate:
@@ -481,6 +529,11 @@ bool Tardis::processBufferedAction(int action, quint32 objID, QVariant &value)
             case FixtureCreate:
             case FixtureDelete:
             case FixtureGroupCreate:
+            case FixtureGroupDelete:
+            case FixtureGroupSetData:
+            case PaletteCreate:
+            case PaletteDelete:
+            case PaletteSetData:
             case FunctionCreate:
             case FunctionDelete:
             case ChaserAddStep:
@@ -545,6 +598,44 @@ bool Tardis::processBufferedAction(int action, quint32 objID, QVariant &value)
         case FixtureGroupCreate:
         {
             FixtureGroup::loader(xmlReader, m_doc);
+        }
+        break;
+        case FixtureGroupDelete:
+        {
+            m_fixtureManager->deleteFixtureGroups(QVariantList() << objID);
+        }
+        break;
+        case FixtureGroupSetData:
+        {
+            m_fixtureManager->restoreFixtureGroup(objID, xmlReader);
+        }
+        break;
+        case PaletteCreate:
+        {
+            QLCPalette::loader(xmlReader, m_doc);
+        }
+        break;
+        case PaletteDelete:
+        {
+            m_doc->deletePalette(objID);
+        }
+        break;
+        case PaletteSetData:
+        {
+            QLCPalette *palette = m_doc->palette(objID);
+            QLCPalette data(QLCPalette::Undefined);
+
+            if (palette == nullptr || data.loadXML(xmlReader) == false)
+                break;
+
+            palette->setName(data.name());
+            palette->setValues(data.values());
+            // the fanning properties are not saved when the type is Flat,
+            // in which case the defaults of $data apply
+            palette->setFanningType(data.fanningType());
+            palette->setFanningLayout(data.fanningLayout());
+            palette->setFanningAmount(data.fanningAmount());
+            palette->setFanningValue(data.fanningValue());
         }
         break;
         case FunctionCreate:
@@ -821,6 +912,29 @@ int Tardis::processAction(TardisAction &action, bool undo)
                                                        modifierMap.value("channelIndex").toUInt(),
                                                        modifierMap.value("modifierName").toString());
         }
+        break;
+
+        /* ********************* Fixture group editing actions ******************** */
+        case FixtureGroupCreate:
+            processBufferedAction(undo ? FixtureGroupDelete : FixtureGroupCreate, action.m_objID, action.m_newValue);
+            return undo ? FixtureGroupDelete : FixtureGroupCreate;
+
+        case FixtureGroupDelete:
+            processBufferedAction(undo ? FixtureGroupCreate : FixtureGroupDelete, action.m_objID, action.m_oldValue);
+            return undo ? FixtureGroupCreate : FixtureGroupDelete;
+
+        /* ************************ Palette editing actions *********************** */
+        case PaletteCreate:
+            processBufferedAction(undo ? PaletteDelete : PaletteCreate, action.m_objID, action.m_newValue);
+            return undo ? PaletteDelete : PaletteCreate;
+
+        case PaletteDelete:
+            processBufferedAction(undo ? PaletteCreate : PaletteDelete, action.m_objID, action.m_oldValue);
+            return undo ? PaletteCreate : PaletteDelete;
+
+        case FixtureGroupSetData:
+        case PaletteSetData:
+            processBufferedAction(action.m_action, action.m_objID, *value);
         break;
 
         /* *********************** Function editing actions *********************** */

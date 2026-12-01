@@ -36,6 +36,22 @@ Rectangle
     signal requestView(int ID, string qmlSrc, bool back)
     signal doubleClicked(int ID, int type)
 
+    /** Restore the list scroll position and keep track of it from now on.
+      * Called only by the side panels hosting the main Function list */
+    function restoreScroll()
+    {
+        var pos = UIState.get("functionScroll", null)
+        if (pos)
+        {
+            functionsListView.forceLayout()
+            functionsListView.positionViewAtIndex(pos.index, ListView.Beginning)
+            var item = functionsListView.itemAtIndex(pos.index)
+            if (item)
+                functionsListView.contentY = item.y + pos.offset
+        }
+        functionsListView.scrollRestored = true
+    }
+
     function loadFunctionEditor(funcID, funcType)
     {
         if (!(qlcplus.accessMask & App.AC_FunctionEditing))
@@ -43,7 +59,6 @@ Rectangle
 
         //console.log("Request to open Function editor. ID: " + funcID + " type: " + funcType)
         functionManager.setEditorFunction(funcID, false, false)
-        functionManager.viewPosition = functionsListView.contentY
         var editorRes = functionManager.getEditorResource(funcID)
 
         if (funcType === QLCFunction.ShowType)
@@ -222,9 +237,11 @@ Rectangle
                 faSource: FontAwesome.fa_magnifying_glass
                 checkable: true
                 tooltip: qsTr("Set a Function search filter")
+                Component.onCompleted: checked = functionManager.searchFilter.length > 0
                 onToggled:
                 {
                     functionManager.searchFilter = ""
+                    sTextInput.clear()
                     if (checked)
                         sTextInput.forceActiveFocus()
                 }
@@ -249,15 +266,37 @@ Rectangle
               id: sTextInput
               y: 3
               height: parent.height - 6
-              width: parent.width
+              width: parent.width - height - 6
               color: UISettings.fgMain
-              text: functionManager.searchFilter
+              Component.onCompleted: text = functionManager.searchFilter
               font.family: UISettings.robotoFontName
               font.pixelSize: parent.height - 6
               selectionColor: UISettings.highlightPressed
               selectByMouse: true
 
-              onTextEdited: functionManager.searchFilter = text
+              onDisplayTextChanged: functionManager.searchFilter = displayText.trim()
+          }
+
+          MouseArea
+          {
+              anchors.right: parent.right
+              anchors.rightMargin: 3
+              anchors.verticalCenter: parent.verticalCenter
+              width: height
+              height: parent.height - 6
+              visible: sTextInput.displayText.length > 0
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: sTextInput.clear()
+
+              Text
+              {
+                  anchors.centerIn: parent
+                  color: parent.pressed ? UISettings.highlight : parent.containsMouse ? UISettings.hover : "gray"
+                  font.family: UISettings.fontAwesomeFontName
+                  font.pixelSize: parent.height - 6
+                  text: FontAwesome.fa_xmark
+              }
           }
       }
 
@@ -271,8 +310,21 @@ Rectangle
           cacheBuffer: Math.max(height, 0)
           Layout.fillHeight: true
 
-          Component.onCompleted: contentY = functionManager.viewPosition
           property bool dragActive: false
+          property bool scrollRestored: false
+
+          // remember the first visible item and how far it is scrolled, since
+          // contentY alone is not reliable with items of variable height
+          onContentYChanged:
+          {
+              if (!scrollRestored)
+                  return
+
+              var idx = indexAt(0, contentY)
+              var item = itemAtIndex(idx)
+              if (item)
+                  UIState.set("functionScroll", { index: idx, offset: contentY - item.y })
+          }
 
           model: functionManager.functionsList
           delegate:

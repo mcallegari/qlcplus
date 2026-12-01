@@ -32,6 +32,28 @@ SidePanel
     property int selectedItemsCount: functionManager.selectedFunctionCount + functionManager.selectedFolderCount
     property bool inShowManager: false
 
+    stateKey: inShowManager ? "showRightPanel" : "fnfRightPanel"
+
+    Component.onCompleted:
+    {
+        var state = UIState.get(stateKey, null)
+        if (!state || !state.source)
+            return
+
+        if (state.source === "qrc:/TimingUtils.qml")
+        {
+            timeToolButton.checked = true
+            restorePanel(state.source, state.width)
+            return
+        }
+
+        funcManagerButton.checked = true
+        restoreFunctionPanel(state)
+
+        if (loaderSource === "qrc:/SceneEditor.qml" || loaderSource === "qrc:/SequenceEditor.qml")
+            bottomPanel.restoreSceneConsole()
+    }
+
     function confirmDeleteSelectedItems()
     {
         var selNames = functionManager.selectedItemNames()
@@ -147,6 +169,8 @@ SidePanel
     {
         if (item.hasOwnProperty("functionID"))
             item.functionID = ID
+        if (item.restoreScroll)
+            item.restoreScroll()
     }
 
     FileDialog

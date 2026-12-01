@@ -25,10 +25,32 @@ import "."
 
 SidePanel
 {
+    stateKey: "vcRightPanel"
+
+    Component.onCompleted:
+    {
+        var state = UIState.get(stateKey, null)
+        // the widget properties belong to edit mode, which is not restored
+        if (!state || !state.source || state.source === "qrc:/VCWidgetProperties.qml")
+            return
+
+        if (state.source === "qrc:/WidgetsList.qml")
+        {
+            addWidgetButton.checked = true
+            restorePanel(state.source, state.width)
+            return
+        }
+
+        funcEditor.checked = true
+        restoreFunctionPanel(state)
+    }
+
     onContentLoaded: (item, ID) =>
     {
         if (item.functionID)
             item.functionID = ID
+        if (item.restoreScroll)
+            item.restoreScroll()
     }
 
     Rectangle

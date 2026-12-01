@@ -37,14 +37,16 @@ class ShowManager;
 class SimpleDesk;
 class Doc;
 
-typedef struct
+struct TardisAction
 {
     int m_action;
     quint64 m_timestamp;
     quint32  m_objID;
     QVariant m_oldValue;
     QVariant m_newValue;
-} TardisAction;
+    /** Actions with the same non-zero group are undone/redone together */
+    quint32 m_group = 0;
+};
 
 Q_DECLARE_METATYPE(TardisAction)
 
@@ -94,6 +96,12 @@ public:
         /* Fixture group editing actions */
         FixtureGroupCreate = 0x0300,
         FixtureGroupDelete,
+        FixtureGroupSetData,
+
+        /* Palette editing actions */
+        PaletteCreate = 0x0400,
+        PaletteDelete,
+        PaletteSetData,
 
         /* Function editing actions */
         FunctionCreate = 0x1000,
@@ -320,6 +328,17 @@ public:
      *  to be processed by the Tardis thread */
     void enqueueAction(int code, quint32 objID, QVariant oldVal, QVariant newVal);
 
+    /** Enqueue a "SetData" action, given the XML of the object taken with
+     *  actionToByteArray before changing it. Nothing is recorded if the
+     *  object didn't change or doesn't exist anymore */
+    void enqueueDataChange(int code, quint32 objID, const QByteArray &previous);
+
+    /** Record all the actions enqueued between these two calls as a single
+     *  undo step, regardless of how long they take. Calls can be nested.
+     *  See also TardisGroup */
+    void beginGroup();
+    void endGroup();
+
     /** Undo an action or a batch of actions taken from history */
     Q_INVOKABLE void undoAction();
 
@@ -352,6 +371,9 @@ protected slots:
     void slotProcessNetworkAction(int code, quint32 id, QVariant value);
 
 private:
+    /** Return true if $action belongs to the same undo step as $ref */
+    static bool isSameBatch(const TardisAction &ref, const TardisAction &action);
+
     /** The singleton Tardis instance */
     static Tardis* s_instance;
     /** Thread running status flag */
@@ -403,6 +425,23 @@ private:
 
     /** Flag to prevent actions looping */
     bool m_busy;
+
+    /** Explicit grouping: the group stamped on enqueued actions (0 = none),
+     *  the nesting level and the last group ID used */
+    quint32 m_activeGroup = 0;
+    int m_groupDepth = 0;
+    quint32 m_lastGroup = 0;
+};
+
+/** Records all the actions enqueued during the lifetime of this object
+ *  as a single undo step */
+class TardisGroup final
+{
+    Q_DISABLE_COPY(TardisGroup)
+
+public:
+    TardisGroup() { Tardis::instance()->beginGroup(); }
+    ~TardisGroup() { Tardis::instance()->endGroup(); }
 };
 
 #endif /* TARDIS_H */
