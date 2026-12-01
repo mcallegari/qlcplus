@@ -1207,6 +1207,10 @@ void EFX::preRun(MasterTimer* timer)
 {
     int serialNumber = 0;
 
+    // started mid-way (e.g. by a Show): the loop and position at that time
+    uint loop = loopDuration();
+    uint loops = loop > 0 ? elapsed() / loop : 0;
+
     QMutexLocker locker(&m_fixturesMutex);
     QListIterator <EFXFixture*> it(m_fixtures);
     while (it.hasNext() == true)
@@ -1214,6 +1218,15 @@ void EFX::preRun(MasterTimer* timer)
         EFXFixture *ef = it.next();
         Q_ASSERT(ef != NULL);
         ef->setSerialNumber(serialNumber++);
+
+        if (elapsed() == 0 || loop == 0)
+            continue;
+
+        ef->m_elapsed = elapsed() % loop;
+        if (runOrder() == PingPong && loops % 2)
+            ef->m_runTimeDirection = ef->m_direction == Forward ? Backward : Forward;
+        else if (runOrder() == SingleShot && loops > 0)
+            ef->m_done = true;
     }
 
     locker.unlock();

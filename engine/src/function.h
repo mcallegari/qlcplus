@@ -768,6 +768,10 @@ public:
 
     quint32 elapsedBeats() const;
 
+    /** Set the elapsed time in ms, e.g. to keep the start offset of a
+     *  running Function started again (see MasterTimer) */
+    void setElapsed(quint32 ms);
+
 protected:
     /** Reset elapsed timer ticks to zero */
     void resetElapsed();

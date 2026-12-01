@@ -327,6 +327,10 @@ private:
      *  absolute beat grid, -1 before the first one */
     qint64 m_beatLockSlot;
 
+    /** Render the current step at the next write, even if its time
+     *  already started (a start mid-way, see preRun()) */
+    bool m_renderStep;
+
     /** Continuous phase (0.0 - 1.0) for accurate phase scaling during runtime speed changes.
      *  This prevents cumulative rounding errors when properties are changed multiple times.
      *  Analogous to EFX's m_currentAngle, but for RGBMatrix step-based animations. */

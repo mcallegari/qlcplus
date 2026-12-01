@@ -57,6 +57,7 @@ private slots:
     void nextStepLoopZeroDuration();
     void nextStepSingleShot();
     void nextStepBeatLock();
+    void startMidway();
 
 private:
     Doc* m_doc;

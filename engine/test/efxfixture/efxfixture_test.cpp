@@ -719,4 +719,40 @@ void EFXFixture_Test::nextStepBeatLock()
     timer->m_beatPosition = 0;
 }
 
+void EFXFixture_Test::startMidway()
+{
+    QList<Universe*> ua = m_doc->inputOutputMap()->universes();
+    MasterTimerStub mts(m_doc, ua);
+
+    EFX e(m_doc);
+    e.setDuration(1000);
+
+    EFXFixture* ef = new EFXFixture(&e);
+    ef->setHead(GroupHead(0,0));
+    e.addFixture(ef);
+
+    // started 2300ms after its start (e.g. by a Show): 300ms in the third loop
+    e.setElapsed(2300);
+    e.preRun(&mts);
+    QCOMPARE(ef->m_elapsed, uint(300));
+    QVERIFY(ef->m_runTimeDirection == Function::Forward);
+    QVERIFY(ef->isDone() == false);
+    e.postRun(&mts, ua);
+
+    // ping-pong: the second loop goes backward
+    e.setRunOrder(Function::PingPong);
+    e.setElapsed(1300);
+    e.preRun(&mts);
+    QCOMPARE(ef->m_elapsed, uint(300));
+    QVERIFY(ef->m_runTimeDirection == Function::Backward);
+    e.postRun(&mts, ua);
+
+    // single shot: already done after the first loop
+    e.setRunOrder(Function::SingleShot);
+    e.setElapsed(1300);
+    e.preRun(&mts);
+    QVERIFY(ef->isDone() == true);
+    e.postRun(&mts, ua);
+}
+
 QTEST_APPLESS_MAIN(EFXFixture_Test)

@@ -76,6 +76,29 @@ ShowRunner::ShowRunner(const Doc* doc, quint32 showID, quint32 startTime)
     if (startTime > 0 && m_startBpm > 0)
         m_elapsedBeats = m_show->timeToBeatPosition(startTime, m_startBpm);
 
+    fillFunctionLists(startTime);
+
+    // Initialize the intensity map
+    foreach (Track *track, m_show->tracks())
+    {
+        if (track == NULL || track->id() == Track::invalidId() || track->isMute())
+            continue;
+
+        m_intensityMap[track->id()] = 1.0;
+    }
+
+    m_runningQueue.clear();
+
+    qDebug() << "ShowRunner created";
+}
+
+void ShowRunner::fillFunctionLists(quint32 startTime)
+{
+    m_timeFunctions.clear();
+    m_beatFunctions.clear();
+    m_totalRunTime = 0;
+    m_totalRunBeats = 0;
+
     foreach (Track *track, m_show->tracks())
     {
         // some sanity checks
@@ -112,9 +135,6 @@ ShowRunner::ShowRunner(const Doc* doc, quint32 showID, quint32 startTime)
                     m_totalRunBeats = sfunc->startTime() + sfunc->duration(m_doc);
             }
         }
-
-        // Initialize the intensity map
-        m_intensityMap[track->id()] = 1.0;
     }
 
     std::sort(m_timeFunctions.begin(), m_timeFunctions.end(), compareShowFunctions);
@@ -129,9 +149,6 @@ ShowRunner::ShowRunner(const Doc* doc, quint32 showID, quint32 startTime)
     foreach (ShowFunction *sfunc, m_beatFunctions)
         qDebug() << "[Show] Function ID:" << sfunc->functionID() << "start time:" << sfunc->startTime() << "duration:" << sfunc->duration(m_doc);
 #endif
-    m_runningQueue.clear();
-
-    qDebug() << "ShowRunner created";
 }
 
 ShowRunner::~ShowRunner()
@@ -181,6 +198,39 @@ void ShowRunner::stop()
 
     m_runningQueue.clear();
     qDebug() << "ShowRunner stopped";
+}
+
+void ShowRunner::jumpTo(quint32 time)
+{
+    qDebug() << "ShowRunner jump to" << time;
+
+    // stop the running items. The ones covering the new position are
+    // started again by write(), from their start offset
+    for (int i = 0; i < m_runningQueue.count(); i++)
+    {
+        Function *f = m_runningQueue.at(i).first;
+        f->stop(functionParent());
+    }
+    m_runningQueue.clear();
+
+    // the new position, also in beats through the tempo markers
+    m_elapsedTime = time;
+    if (m_startBpm > 0)
+        m_elapsedBeats = m_show->timeToBeatPosition(time, m_startBpm);
+
+    // the items that didn't end before the new position, also the ones
+    // before the previous position for a backward jump
+    fillFunctionLists(time);
+    m_currentTimeFunctionIndex = 0;
+    m_currentBeatFunctionIndex = 0;
+
+    // the cursor of a BPM based Show advances from here (see write())
+    m_syncElapsedTime = m_elapsedTime;
+    m_syncBeatsTime = m_startBpm > 0 ? m_show->beatPositionToTime(m_elapsedBeats, m_startBpm) : 0;
+
+    // the tempo of the last marker at or before the new position
+    m_currentTempoMarkerIndex = 0;
+    start();
 }
 
 FunctionParent ShowRunner::functionParent() const

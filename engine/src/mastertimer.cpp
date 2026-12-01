@@ -375,7 +375,11 @@ void MasterTimer::timerTickFunctions(QList<Universe *> universes)
             {
                 if (m_functionList.contains(f))
                 {
+                    // started again while running: postRun() resets the
+                    // elapsed time, so keep the start offset given to start()
+                    quint32 startTime = f->elapsed();
                     f->postRun(this, universes);
+                    f->setElapsed(startTime);
                 }
                 else
                 {

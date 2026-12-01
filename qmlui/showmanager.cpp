@@ -33,7 +33,7 @@
 #include "doc.h"
 #include "app.h"
 
-/** A running Show is restarted at the timecode position
+/** A running Show jumps to the timecode position
  *  when they differ by more than this */
 #define TIMECODE_RESYNC_MS 100
 
@@ -405,6 +405,9 @@ void ShowManager::setCurrentTime(int currentTime)
 
     if (m_currentShow != nullptr && m_currentShow->isPaused())
         m_cursorMovedDuringPause = true;
+    // moved during the playback: the Show jumps there
+    else if (m_currentShow != nullptr && m_currentShow->isRunning())
+        m_currentShow->jumpTo(quint32(qMax(0, currentTime)));
 
     m_currentTime = currentTime;
     emit currentTimeChanged(currentTime);
@@ -1887,7 +1890,7 @@ void ShowManager::slotTransportPositionChanged(quint32 msec)
         return;
     }
 
-    // playing: restart the Show at the transport position, if they
+    // playing: the Show jumps to the transport position, if they
     // differ too much (a jump of the timecode, or an accumulated drift).
     // The Show elapsed time is its position in ms, also with a BPM
     // division, and unlike the cursor it is never late
@@ -1895,16 +1898,12 @@ void ShowManager::slotTransportPositionChanged(quint32 msec)
     if (qAbs(qint64(msec) - showTime) <= TIMECODE_RESYNC_MS)
         return;
 
-    qDebug() << "[ShowManager] restart at the transport position" << msec << ", Show at" << showTime;
+    qDebug() << "[ShowManager] jump to the transport position" << msec << ", Show at" << showTime;
 
-    m_currentShow->stop(FunctionParent::master());
-    m_currentShow->stopAndWait();
+    m_currentShow->jumpTo(msec);
 
     m_currentTime = int(msec);
     emit currentTimeChanged(m_currentTime);
-
-    m_tempoStartBpm = m_doc->inputOutputMap()->bpmNumber();
-    m_currentShow->start(m_doc->masterTimer(), FunctionParent::master(), m_currentTime);
 }
 
 void ShowManager::setPlaybackState(bool playing, bool paused)

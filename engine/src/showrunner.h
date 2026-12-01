@@ -54,6 +54,13 @@ public:
     /** Stop the runner */
     void stop();
 
+    /** Move the runner to the given position in ms. The running items are
+     *  stopped, and the ones covering the new position are started again
+     *  there, with the start offset, at the next write(). The tempo markers
+     *  apply as on a start from that position. Called by the MasterTimer
+     *  thread (see Show::jumpTo()) */
+    void jumpTo(quint32 time);
+
     void write(MasterTimer *timer);
 
 private:
@@ -112,6 +119,10 @@ private:
 
 private:
     FunctionParent functionParent() const;
+
+    /** Fill the lists of time-based and beat-based items with the ones
+     *  that didn't end before $startTime, and compute the total run times */
+    void fillFunctionLists(quint32 startTime);
 
     /** Return true if $function is in the running queue for any item */
     bool isQueued(Function *function) const;

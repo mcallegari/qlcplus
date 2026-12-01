@@ -402,7 +402,7 @@ protected slots:
     void slotTransportChanged(bool playing);
 
     /** A transport position (the timecode): the cursor follows it
-     *  while stopped, and the Show is restarted there while playing,
+     *  while stopped, and the Show jumps there while playing,
      *  when they differ too much */
     void slotTransportPositionChanged(quint32 msec);
 

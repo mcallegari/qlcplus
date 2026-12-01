@@ -44,6 +44,7 @@ private slots:
     void beatItemsWhenStartingMidway();
     void tempoMarkers();
     void tempoMarkersExternalSource();
+    void jumpTo();
 
 private:
     Scene *createScene();

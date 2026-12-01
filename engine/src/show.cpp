@@ -53,6 +53,7 @@ Show::Show(Doc* doc) : Function(doc, Function::ShowType)
     , m_latestTrackId(0)
     , m_latestShowFunctionID(0)
     , m_runner(NULL)
+    , m_jumpRequest(-1)
 {
     setName(tr("New Show"));
 
@@ -574,8 +575,16 @@ QList<quint32> Show::components() const
  * Running
  *****************************************************************************/
 
+void Show::jumpTo(quint32 msec)
+{
+    m_jumpRequest.fetchAndStoreOrdered(int(qMin(msec, quint32(INT_MAX))));
+}
+
 void Show::preRun(MasterTimer* timer)
 {
+    // a jump requested for a previous run
+    m_jumpRequest.fetchAndStoreOrdered(-1);
+
     Function::preRun(timer);
     m_runningChildren.clear();
     if (m_runner != NULL)
@@ -607,6 +616,13 @@ void Show::write(MasterTimer* timer, QList<Universe *> universes)
 
     if (isPaused())
         return;
+
+    int jump = m_jumpRequest.fetchAndStoreOrdered(-1);
+    if (jump >= 0)
+    {
+        m_runner->jumpTo(quint32(jump));
+        setElapsed(quint32(jump));
+    }
 
     m_runner->write(timer);
 

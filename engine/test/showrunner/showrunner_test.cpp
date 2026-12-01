@@ -309,4 +309,53 @@ void ShowRunner_Test::tempoMarkersExternalSource()
     iom->setBeatGeneratorType(InputOutputMap::Disabled);
 }
 
+void ShowRunner_Test::jumpTo()
+{
+    // items on 0-200 and 2000-2200
+    Scene *scene1 = createScene();
+    Scene *scene2 = createScene();
+    Show *show = createShow(scene1->id(), 0, scene2->id(), 2000, true);
+    MasterTimer *timer = m_doc->masterTimer();
+
+    ShowRunner runner(m_doc, show->id());
+    runner.write(timer);
+    QVERIFY(runner.isQueued(scene1) == true);
+
+    // forward: the running item stops, the one covering the
+    // new position starts there, with the start offset
+    runner.jumpTo(2100);
+    QVERIFY(scene1->stopped() == true);
+    QCOMPARE(runner.m_elapsedTime, quint32(2100));
+    QCOMPARE(runner.m_timeFunctions.count(), 1);
+    runner.write(timer);
+    QVERIFY(runner.isQueued(scene2) == true);
+    QCOMPARE(scene2->elapsed(), quint32(100));
+
+    // backward: the items before the previous position are back
+    runner.jumpTo(50);
+    QVERIFY(scene2->stopped() == true);
+    QCOMPARE(runner.m_timeFunctions.count(), 2);
+    runner.write(timer);
+    QVERIFY(runner.isQueued(scene1) == true);
+    QCOMPARE(scene1->elapsed(), quint32(50));
+
+    runner.stop();
+    timer->timerTick();
+    timer->timerTick();
+
+    // Show::jumpTo() is done by the next write. The Show elapsed
+    // time is its position
+    Show *show2 = createShow(scene1->id(), 0, scene2->id(), 2000, true);
+    show2->start(timer, FunctionParent::master());
+    timer->timerTick();
+    QCOMPARE(show2->elapsed(), MasterTimer::tick());
+    show2->jumpTo(2100);
+    timer->timerTick();
+    QCOMPARE(show2->elapsed(), 2100 + MasterTimer::tick());
+
+    show2->stop(FunctionParent::master());
+    timer->timerTick();
+    timer->timerTick();
+}
+
 QTEST_GUILESS_MAIN(ShowRunner_Test)

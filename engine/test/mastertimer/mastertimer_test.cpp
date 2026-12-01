@@ -369,6 +369,30 @@ void MasterTimer_Test::restart()
     mt->stopAllFunctions();
 }
 
+void MasterTimer_Test::restartWithOffset()
+{
+    MasterTimer* mt = m_doc->masterTimer();
+    Function_Stub fs(m_doc);
+
+    fs.start(mt, FunctionParent::master());
+    mt->timerTick();
+    QCOMPARE(mt->runningFunctions(), 1);
+
+    // started again while running, with an offset (e.g. a Show jump):
+    // the offset survives the postRun()/preRun() of the restart.
+    // The Function writes twice in that tick: as running and as started
+    fs.stop(FunctionParent::master());
+    fs.start(mt, FunctionParent::master(), 500);
+    mt->timerTick();
+    QCOMPARE(fs.m_postRunCalls, 1);
+    QCOMPARE(fs.m_preRunCalls, 2);
+    QCOMPARE(fs.elapsed(), 500 + 2 * MasterTimer::tick());
+
+    fs.stop(FunctionParent::master());
+    mt->timerTick();
+    QCOMPARE(mt->runningFunctions(), 0);
+}
+
 void MasterTimer_Test::beatsPerBar()
 {
     MasterTimer* mt = m_doc->masterTimer();

@@ -1137,6 +1137,11 @@ quint32 Function::elapsedBeats() const
     return m_elapsedBeats;
 }
 
+void Function::setElapsed(quint32 ms)
+{
+    m_elapsed = ms;
+}
+
 void Function::resetElapsed()
 {
     qDebug() << Q_FUNC_INFO;

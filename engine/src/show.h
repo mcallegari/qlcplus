@@ -20,6 +20,7 @@
 #ifndef SHOW_H
 #define SHOW_H
 
+#include <QAtomicInt>
 #include <QMutex>
 #include <QColor>
 #include <QList>
@@ -226,6 +227,11 @@ public:
     /** @reimp */
     void postRun(MasterTimer* timer, QList<Universe*> universes) override;
 
+    /** Move the running Show to the given position in ms. Thread safe:
+     *  the MasterTimer thread does it at the next write (see ShowRunner::jumpTo()).
+     *  A paused Show jumps when it resumes */
+    void jumpTo(quint32 msec);
+
 protected slots:
     /** Called whenever one of this function's child functions stops */
     void slotChildStopped(quint32 fid);
@@ -236,6 +242,8 @@ signals:
 
 protected:
     ShowRunner *m_runner;
+    /** The position requested by jumpTo(), -1 if none */
+    QAtomicInt m_jumpRequest;
     /** Number of currently running children */
     QSet <quint32> m_runningChildren;
 

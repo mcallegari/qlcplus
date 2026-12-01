@@ -847,6 +847,11 @@ void Scene::write(MasterTimer *timer, QList<Universe*> ua)
     {
         uint fadeIn = overrideFadeInSpeed() == defaultSpeed() ? fadeInSpeed() : overrideFadeInSpeed();
 
+        // started mid-way (a Show started or moved after the item start):
+        // fade from the current output over the time left
+        if (tempoType() == Time && fadeIn != infiniteSpeed())
+            fadeIn = elapsed() < fadeIn ? fadeIn - elapsed() : 0;
+
         foreach (quint32 paletteID, palettes())
         {
             QLCPalette *palette = doc()->palette(paletteID);

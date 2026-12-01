@@ -76,6 +76,7 @@ RGBMatrix::RGBMatrix(Doc *doc)
     , m_stepsCount(0)
     , m_stepBeatDuration(0)
     , m_beatLockSlot(-1)
+    , m_renderStep(false)
     , m_continuousPhase(0.0)
     , m_applyingStyleAttributes(false)
     , m_controlMode(RGBMatrix::ControlModeRgb)
@@ -697,6 +698,19 @@ void RGBMatrix::preRun(MasterTimer *timer)
             // Copy direction from parent class direction
             m_stepHandler->initializeDirection(direction(), m_rgbColors[0], m_rgbColors[1], m_stepsCount, m_runAlgorithm);
 
+            // started mid-way (e.g. by a Show): the step at that time. The
+            // time spent in it is kept, so that the next steps are on time
+            if (tempoType() == Time && duration() > 0 && elapsed() > 0)
+            {
+                for (uint i = elapsed() / duration(); i > 0; i--)
+                {
+                    if (m_stepHandler->checkNextStep(runOrder(), m_rgbColors[0], m_rgbColors[1], m_stepsCount) == false)
+                        break;
+                }
+                roundElapsed(duration());
+                m_renderStep = true;
+            }
+
             // Update continuous phase when starting playback
             if (m_stepsCount > 0)
                 m_continuousPhase = double(m_stepHandler->currentStepIndex()) / double(m_stepsCount);
@@ -752,9 +766,11 @@ void RGBMatrix::write(MasterTimer *timer, QList<Universe *> universes)
 
         if (isPaused() == false)
         {
-            // Get a new map every time elapsed is reset to zero
-            if (elapsed() < MasterTimer::tick())
+            // Get a new map every time elapsed is reset to zero,
+            // or when started mid-way (see preRun())
+            if (elapsed() < MasterTimer::tick() || m_renderStep)
             {
+                m_renderStep = false;
                 if (tempoType() == Beats)
                     m_stepBeatDuration = beatsToTime(duration(), timer->beatTimeDuration());
 

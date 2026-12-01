@@ -43,6 +43,7 @@ private slots:
     void stopAllFunctions();
     void stop();
     void restart();
+    void restartWithOffset();
 
     void beatsPerBar();
     void barPhase();
