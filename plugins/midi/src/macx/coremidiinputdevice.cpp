@@ -53,7 +53,11 @@ static void MidiInProc(const MIDIPacketList* pktList, void* readProcRefCon,
             if (!MIDI_IS_CMD(cmd))
                 continue; // Not a MIDI command. Skip to the next byte.
             if (cmd == MIDI_SYSEX)
-                break; // Sysex reserves the whole packet. Not interested.
+            {
+                // Sysex reserves the whole packet: only a MIDI timecode full frame is of interest
+                self->processSysEx(&packet->data[i], int(packet->length - i));
+                break;
+            }
 
             // 1 or 2 MIDI Data bytes
             if (packet->length > (i + 1) && !MIDI_IS_CMD(packet->data[i + 1]))
@@ -65,6 +69,13 @@ static void MidiInProc(const MIDIPacketList* pktList, void* readProcRefCon,
                     // no data2 ? Could be a Program Change, so act like Linux
                     // and give it a value
                     data2 = 127;
+            }
+
+            // MIDI timecode: not an input channel
+            if (cmd == MIDI_TIME_CODE)
+            {
+                self->processMtcQuarterFrame(data1);
+                continue;
             }
 
             if (cmd >= MIDI_BEAT_CLOCK && cmd <= MIDI_BEAT_STOP)

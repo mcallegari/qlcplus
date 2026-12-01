@@ -34,6 +34,32 @@ public:
 
 signals:
     void valueChanged(const QVariant& uid, ushort channel, uchar value);
+
+    /*************************************************************************
+     * MIDI timecode (MTC)
+     *************************************************************************/
+public:
+    /** Process the data byte of a quarter frame message (0xF1). The
+     *  timecode position is emitted every 8 quarter frames, once a full
+     *  one is assembled. Called by the input thread/callback */
+    void processMtcQuarterFrame(uchar data);
+
+    /** Process a SysEx message, from 0xF0 to 0xF7. A MTC full frame
+     *  message emits its timecode position */
+    void processSysEx(const uchar *data, int length);
+
+    /** Convert a timecode to milliseconds. $rate is the MTC rate code:
+     *  0 = 24fps, 1 = 25fps, 2 = 29.97fps (drop frame), 3 = 30fps */
+    static quint32 mtcToMsec(uint hours, uint minutes, uint seconds, uint frames, uint rate);
+
+signals:
+    void timeCodeReceived(quint32 msec);
+
+private:
+    /** The nibbles of the quarter frames received, by piece number */
+    uchar m_mtcNibbles[8];
+    /** The pieces received since piece 0 (one bit per piece) */
+    uchar m_mtcPieces;
 };
 
 #endif

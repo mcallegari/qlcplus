@@ -66,7 +66,8 @@ QString MidiPlugin::name() const
 
 int MidiPlugin::capabilities() const
 {
-    return QLCIOPlugin::Output | QLCIOPlugin::Input | QLCIOPlugin::Feedback | QLCIOPlugin::Beats;
+    return QLCIOPlugin::Output | QLCIOPlugin::Input | QLCIOPlugin::Feedback | QLCIOPlugin::Beats |
+           QLCIOPlugin::TimeCode;
 }
 
 /*****************************************************************************
@@ -223,6 +224,8 @@ bool MidiPlugin::openInput(quint32 input, quint32 universe)
     {
         connect(dev, SIGNAL(valueChanged(QVariant,ushort,uchar)),
                 this, SLOT(slotValueChanged(QVariant,ushort,uchar)));
+        connect(dev, SIGNAL(timeCodeReceived(quint32)),
+                this, SIGNAL(timeCodeReceived(quint32)));
         addToMap(universe, input, Input);
         return dev->open();
     }
@@ -240,6 +243,8 @@ void MidiPlugin::closeInput(quint32 input, quint32 universe)
         dev->close();
         disconnect(dev, SIGNAL(valueChanged(QVariant,ushort,uchar)),
                    this, SLOT(slotValueChanged(QVariant,ushort,uchar)));
+        disconnect(dev, SIGNAL(timeCodeReceived(quint32)),
+                   this, SIGNAL(timeCodeReceived(quint32)));
     }
 }
 

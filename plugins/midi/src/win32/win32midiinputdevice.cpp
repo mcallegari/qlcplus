@@ -38,6 +38,14 @@ static void CALLBACK MidiInProc(HMIDIIN hMidiIn, UINT wMsg,
         BYTE data1 = (dwParam1 & 0xFF00) >> 8;
         BYTE data2 = (dwParam1 & 0xFF0000) >> 16;
 
+        // MIDI timecode: not an input channel. SysEx messages (MTC full
+        // frames) are not received, so only a running timecode is followed
+        if (cmd == MIDI_TIME_CODE)
+        {
+            self->processMtcQuarterFrame(data1);
+            return;
+        }
+
         if (cmd >= MIDI_BEAT_CLOCK && cmd <= MIDI_BEAT_STOP)
         {
             if (self->processMBC(cmd) == false)

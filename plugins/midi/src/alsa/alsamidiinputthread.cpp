@@ -219,7 +219,12 @@ void AlsaMidiInputThread::readEvent()
 
         //qDebug() << "ALSA MIDI event received!" << ev->type;
 
-        if (snd_seq_ev_is_control_type(ev))
+        if (ev->type == SND_SEQ_EVENT_QFRAME)
+        {
+            // MIDI timecode: not an input channel
+            device->processMtcQuarterFrame(uchar(ev->data.control.value));
+        }
+        else if (snd_seq_ev_is_control_type(ev))
         {
             switch (ev->type)
             {
@@ -266,6 +271,11 @@ void AlsaMidiInputThread::readEvent()
                 cmd = MIDI_NOTE_ON | ev->data.note.channel;
             data1 = ev->data.note.note;
             data2 = ev->data.note.velocity;
+        }
+        else if (ev->type == SND_SEQ_EVENT_SYSEX)
+        {
+            // MIDI timecode full frame
+            device->processSysEx(static_cast<const uchar *>(ev->data.ext.ptr), int(ev->data.ext.len));
         }
         else if (snd_seq_ev_is_queue_type(ev))
         {

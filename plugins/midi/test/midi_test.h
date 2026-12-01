@@ -28,6 +28,7 @@ class Midi_Test final : public QObject
 
 private slots:
     void midiToInput();
+    void mtc();
 };
 
 #endif
