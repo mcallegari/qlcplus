@@ -687,11 +687,20 @@ void Scene::writeDMX(MasterTimer *timer, QList<Universe *> ua)
         {
             // Keep HTP and LTP channels up. Flash is more or less a forceful intervention
             // so enforce all values that the user has chosen to flash.
-            QMap <SceneValue, uchar>::iterator it = m_values.begin();
-            for (; it != m_values.end(); it++)
+            QList<SceneValue> values;
+            foreach (quint32 paletteID, palettes())
             {
-                const SceneValue& sv = it.key();
+                QLCPalette *palette = doc()->palette(paletteID);
+                if (palette == NULL)
+                    continue;
 
+                values << palette->valuesFromFixtureGroups(doc(), fixtureGroups());
+                values << palette->valuesFromFixtures(doc(), fixtures());
+            }
+            values << m_values.keys();
+
+            foreach (SceneValue sv, values)
+            {
                 FadeChannel fc(doc(), sv.fxi, sv.channel);
                 quint32 universe = fc.universe();
                 if (universe == Universe::invalid())
