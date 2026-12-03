@@ -107,6 +107,7 @@ void NetworkPacketizer::addSection(QByteArray &packet, QVariant value) const
             packet.append(reinterpret_cast<const char*>(&z), sizeof(z));
         }
         break;
+        case QMetaType::QRect:
         case QMetaType::QRectF:
         {
             QRectF rect = value.value<QRectF>();
@@ -131,9 +132,25 @@ void NetworkPacketizer::addSection(QByteArray &packet, QVariant value) const
             packet.append(reinterpret_cast<const char*>(&y), sizeof(y));
         }
         break;
+        case QMetaType::QSize:
+        {
+            QSize size = value.toSize();
+            packet.append(SizeType);
+            packet.append((char)(size.width() >> 24));
+            packet.append((char)(size.width() >> 16));
+            packet.append((char)(size.width() >> 8));
+            packet.append((char)(size.width() & 0x00FF));
+            packet.append((char)(size.height() >> 24));
+            packet.append((char)(size.height() >> 16));
+            packet.append((char)(size.height() >> 8));
+            packet.append((char)(size.height() & 0x00FF));
+        }
+        break;
         case QMetaType::QColor:
         {
-            QRgb rgb = value.value<QColor>().rgb();
+            // rgb() has a full alpha, so a zero value can only mean an invalid color
+            QColor color = value.value<QColor>();
+            QRgb rgb = color.isValid() ? color.rgb() : 0;
             packet.append(ColorType);               // section type
             packet.append((char)(rgb >> 24));    // section data MSB3
             packet.append((char)(rgb >> 16));    // section data MSB2
@@ -465,7 +482,20 @@ int NetworkPacketizer::decodePacket(QByteArray &packet, int &opCode, QVariantLis
                 QRgb rgbVal = ((quint8)ba.at(bytes_read) << 24) + ((quint8)ba.at(bytes_read + 1) << 16) +
                              ((quint8)ba.at(bytes_read + 2) << 8) + (quint8)ba.at(bytes_read + 3);
                 bytes_read += 4;
-                sections.append(QVariant(QColor(rgbVal)));
+                sections.append(QVariant(rgbVal ? QColor(rgbVal) : QColor()));
+            }
+            break;
+            case SizeType:
+            {
+                if (int err = ensureBytes(8, "size payload"))
+                    return err;
+                int width = ((quint8)ba.at(bytes_read) << 24) + ((quint8)ba.at(bytes_read + 1) << 16) +
+                            ((quint8)ba.at(bytes_read + 2) << 8) + (quint8)ba.at(bytes_read + 3);
+                bytes_read += 4;
+                int height = ((quint8)ba.at(bytes_read) << 24) + ((quint8)ba.at(bytes_read + 1) << 16) +
+                             ((quint8)ba.at(bytes_read + 2) << 8) + (quint8)ba.at(bytes_read + 3);
+                bytes_read += 4;
+                sections.append(QVariant(QSize(width, height)));
             }
             break;
             case SceneValueType:

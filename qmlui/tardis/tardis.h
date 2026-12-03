@@ -28,6 +28,7 @@
 #include <QQuickView>
 #include <QElapsedTimer>
 
+class GenericDMXSource;
 class FixtureManager;
 class FunctionManager;
 class ContextManager;
@@ -188,6 +189,7 @@ public:
         /* Audio editing actions */
         AudioSetSource = 0x1600,
         AudioSetVolume,
+        AudioSetDevice,
 
         /* Video editing actions */
         VideoSetSource = 0x1700,
@@ -256,6 +258,9 @@ public:
 
         FunctionStart = LIVE_ACTIONS_START_CODE + 0x100,
         FunctionStop,
+        ChaserSetAction,
+        SequenceSetPlaybackIndex,
+        SceneEditorSetHighlight,
 
         VCButtonSetPressed = LIVE_ACTIONS_START_CODE + 0x200,
 
@@ -423,6 +428,11 @@ private:
 
     /** Flag to prevent actions looping */
     bool m_busy;
+
+    /** Outputs the Scene editor highlight received from a peer.
+     *  Created on first use and never deleted, like ContextManager's source,
+     *  since the Doc and its MasterTimer are gone when Tardis is destroyed */
+    GenericDMXSource *m_highlightSource = nullptr;
 
     /** Explicit grouping: the group stamped on enqueued actions (0 = none),
      *  the nesting level and the last group ID used */

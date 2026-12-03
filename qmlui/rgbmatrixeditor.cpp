@@ -151,7 +151,9 @@ void RGBMatrixEditor::setAlgorithmIndex(int algoIndex)
         algo->setColors(colors);
     }
 
-    Tardis::instance()->enqueueAction(Tardis::RGBMatrixSetAlgorithmIndex, m_matrix->id(), algorithmIndex(), algoIndex);
+    Tardis::instance()->enqueueAction(Tardis::RGBMatrixSetAlgorithmIndex, m_matrix->id(),
+                                      m_matrix->algorithm() ? m_matrix->algorithm()->name() : QString(),
+                                      algoList.at(algoIndex));
     m_matrix->setAlgorithm(algo);
 
     initPreviewData();
@@ -245,16 +247,16 @@ void RGBMatrixEditor::updateColors()
     if (m_matrix->blendMode() == Universe::MaskBlend ||
         m_matrix->controlMode() != RGBMatrix::ControlModeRgb)
     {
-        m_matrix->setColor(0, Qt::white);
+        setColorAtIndex(0, Qt::white);
         // Overwrite more colors only if applied.
         if (accColors <= 2)
-            m_matrix->setColor(1, QColor());
+            resetColorAtIndex(1);
         if (accColors <= 3)
-            m_matrix->setColor(2, QColor());
+            resetColorAtIndex(2);
         if (accColors <= 4)
-            m_matrix->setColor(3, QColor());
+            resetColorAtIndex(3);
         if (accColors <= 5)
-            m_matrix->setColor(4, QColor());
+            resetColorAtIndex(4);
     }
 }
 

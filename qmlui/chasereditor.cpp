@@ -351,39 +351,48 @@ void ChaserEditor::setPlaybackIndex(int playbackIndex)
     if (m_chaser != nullptr && m_previewEnabled == false &&
         m_chaser->type() == Function::SequenceType && playbackIndex >= 0)
     {
-        Sequence *sequence = qobject_cast<Sequence*>(m_chaser);
-        Scene *currScene = qobject_cast<Scene*> (m_doc->function(sequence->boundSceneID()));
-
-        if (currScene != nullptr)
-        {
-            bool sceneWasRunning = currScene->isRunning();
-            if (sceneWasRunning)
-            {
-                currScene->stop(FunctionParent::master());
-
-                // Remove channels from the previous step absent in the new step
-                // so the fader re-initialises clean when the scene restarts.
-                if (m_playbackIndex >= 0 && m_playbackIndex < m_chaser->stepsCount())
-                {
-                    const QList<SceneValue> &newVals = m_chaser->stepAt(playbackIndex)->values;
-                    for (const SceneValue &sv : currScene->values())
-                    {
-                        if (!newVals.contains(sv))
-                            currScene->unsetValue(sv.fxi, sv.channel);
-                    }
-                }
-            }
-
-            for (SceneValue &scv : m_chaser->stepAt(playbackIndex)->values)
-                currScene->setValue(scv);
-
-            if (sceneWasRunning)
-                currScene->start(m_doc->masterTimer(), FunctionParent::master());
-        }
+        Tardis::instance()->enqueueAction(Tardis::SequenceSetPlaybackIndex, m_chaser->id(), QVariant(),
+                                          QVariant::fromValue(UIntPair(m_playbackIndex, playbackIndex)));
+        loadSequenceStep(m_doc, m_chaser, m_playbackIndex, playbackIndex);
     }
 
     m_playbackIndex = playbackIndex;
     emit playbackIndexChanged(playbackIndex);
+}
+
+void ChaserEditor::loadSequenceStep(Doc *doc, Chaser *chaser, int previousIndex, int index)
+{
+    Sequence *sequence = qobject_cast<Sequence*>(chaser);
+    if (sequence == nullptr || index < 0 || index >= sequence->stepsCount())
+        return;
+
+    Scene *currScene = qobject_cast<Scene*> (doc->function(sequence->boundSceneID()));
+    if (currScene == nullptr)
+        return;
+
+    bool sceneWasRunning = currScene->isRunning();
+    if (sceneWasRunning)
+    {
+        currScene->stop(FunctionParent::master());
+
+        // Remove channels from the previous step absent in the new step
+        // so the fader re-initialises clean when the scene restarts.
+        if (previousIndex >= 0 && previousIndex < sequence->stepsCount())
+        {
+            const QList<SceneValue> &newVals = sequence->stepAt(index)->values;
+            for (const SceneValue &sv : currScene->values())
+            {
+                if (!newVals.contains(sv))
+                    currScene->unsetValue(sv.fxi, sv.channel);
+            }
+        }
+    }
+
+    for (SceneValue &scv : sequence->stepAt(index)->values)
+        currScene->setValue(scv);
+
+    if (sceneWasRunning)
+        currScene->start(doc->masterTimer(), FunctionParent::master());
 }
 
 void ChaserEditor::setPreviewEnabled(bool enable)
@@ -396,6 +405,8 @@ void ChaserEditor::setPreviewEnabled(bool enable)
         action.m_masterIntensity = 1.0;
         action.m_stepIntensity = 1.0;
         action.m_fadeMode = Chaser::FromFunction;
+        Tardis::instance()->enqueueAction(Tardis::ChaserSetAction, m_chaser->id(), QVariant(),
+                                          QVariant::fromValue(UIntPair(ChaserSetStepIndex, m_playbackIndex)));
         m_chaser->setAction(action);
     }
 
@@ -409,6 +420,8 @@ void ChaserEditor::gotoPreviousStep()
     action.m_masterIntensity = 1.0;
     action.m_stepIntensity = 1.0;
     action.m_fadeMode = Chaser::FromFunction;
+    Tardis::instance()->enqueueAction(Tardis::ChaserSetAction, m_chaser->id(), QVariant(),
+                                      QVariant::fromValue(UIntPair(ChaserPreviousStep, 0)));
     m_chaser->setAction(action);
 }
 
@@ -419,6 +432,8 @@ void ChaserEditor::gotoNextStep()
     action.m_masterIntensity = 1.0;
     action.m_stepIntensity = 1.0;
     action.m_fadeMode = Chaser::FromFunction;
+    Tardis::instance()->enqueueAction(Tardis::ChaserSetAction, m_chaser->id(), QVariant(),
+                                      QVariant::fromValue(UIntPair(ChaserNextStep, 0)));
     m_chaser->setAction(action);
 }
 
@@ -699,8 +714,8 @@ void ChaserEditor::setTempoType(int tempoType)
     if (m_chaser == nullptr || m_chaser->tempoType() == Function::TempoType(tempoType))
         return;
 
-    Tardis::instance()->enqueueAction(Tardis::FunctionSetTempoType, m_chaser->id(), m_chaser->tempoType(), tempoType);
-    m_chaser->setTempoType(Function::TempoType(tempoType));
+    // the Chaser own speeds
+    FunctionEditor::setTempoType(tempoType);
 
     int beatDuration = m_doc->masterTimer()->beatTimeDuration();
     quint32 index = 0;

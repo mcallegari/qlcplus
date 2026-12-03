@@ -54,6 +54,10 @@ public:
     /** Static method to update the data of a specific step */
     static void updateStepInListModel(Doc *doc, Chaser *chaser, ListModel *stepsList, ChaserStep *step, int index);
 
+    /** Static method to load the $index step of a Sequence into its bound Scene,
+     *  coming from the $previousIndex step. Used by Tardis too, without an editor */
+    static void loadSequenceStep(Doc *doc, Chaser *chaser, int previousIndex, int index);
+
     /** Return the Chaser step list formatted as explained in m_stepsList */
     QVariant stepsList() const;
 

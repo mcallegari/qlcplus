@@ -27,7 +27,9 @@
 #include "virtualconsole.h"
 #include "fixturemanager.h"
 #include "functionmanager.h"
+#include "genericdmxsource.h"
 #include "contextmanager.h"
+#include "chasereditor.h"
 #include "showmanager.h"
 #include "mainview2d.h"
 #include "mainview3d.h"
@@ -50,6 +52,7 @@
 #include "qlcpalette.h"
 #include "chaser.h"
 #include "scriptwrapper.h"
+#include "sequence.h"
 #include "scene.h"
 #include "audio.h"
 #include "video.h"
@@ -334,8 +337,8 @@ void Tardis::run()
             action = m_actionsQueue.dequeue();
         }
 
-        /* VC Live actions don't make history */
-        if (action.m_action >= VCButtonSetPressed)
+        /* Function start/stop and VC Live actions don't make history */
+        if (action.m_action >= FunctionStart)
         {
             /* If there are active network connections, send the action there too */
             forwardActionToNetwork(action.m_action, action);
@@ -651,11 +654,27 @@ bool Tardis::processBufferedAction(int action, quint32 objID, QVariant &value)
         case ChaserAddStep:
         {
             Chaser *chaser = qobject_cast<Chaser *>(m_doc->function(objID));
+            Sequence *sequence = qobject_cast<Sequence *>(chaser);
             ChaserStep step;
             int stepNumber = -1;
 
+            // Sequence steps are saved without their bound Scene ID and zero values,
+            // so restore them like Sequence::loadXML and Sequence::postLoad do
+            Scene *scene = sequence ? qobject_cast<Scene *>(m_doc->function(sequence->boundSceneID())) : nullptr;
+            if (scene != nullptr)
+            {
+                step.values = scene->values();
+                std::sort(step.values.begin(), step.values.end());
+                for (SceneValue &scv : step.values)
+                    scv.value = 0;
+            }
+
             if (step.loadXML(xmlReader, stepNumber, m_doc) == true)
+            {
+                if (sequence != nullptr)
+                    step.fid = sequence->boundSceneID();
                 chaser->addStep(step, stepNumber);
+            }
         }
         break;
         case ChaserRemoveStep:
@@ -960,8 +979,20 @@ int Tardis::processAction(TardisAction &action, bool undo)
         break;
         case FunctionSetTempoType:
         {
-            auto member = std::mem_fn(&Function::setTempoType);
-            member(qobject_cast<Function *>(m_doc->function(action.m_objID)), Function::TempoType(value->toInt()));
+            Function *function = m_doc->function(action.m_objID);
+            if (function == nullptr)
+                break;
+
+            // setTempoType converts the speeds with the local BPM, which might differ
+            // from the peers one. The converted speeds come with their own actions
+            uint fadeIn = function->fadeInSpeed();
+            uint fadeOut = function->fadeOutSpeed();
+            uint duration = function->duration();
+
+            function->setTempoType(Function::TempoType(value->toInt()));
+            function->setFadeInSpeed(fadeIn);
+            function->setFadeOutSpeed(fadeOut);
+            function->setDuration(duration);
         }
         break;
         case FunctionSetRunOrder:
@@ -1324,22 +1355,26 @@ int Tardis::processAction(TardisAction &action, bool undo)
         {
             Collection *collection = qobject_cast<Collection *>(m_doc->function(action.m_objID));
             UIntPair pairValue = value->value<UIntPair>(); // Function ID on first, insert index on second
+            if (collection == nullptr)
+                break;
             if (undo)
                 collection->removeFunction(pairValue.first);
             else
                 collection->addFunction(pairValue.first, int(pairValue.second));
         }
-        break;
+        return undo ? CollectionRemoveFunction : CollectionAddFunction;
         case CollectionRemoveFunction:
         {
             Collection *collection = qobject_cast<Collection *>(m_doc->function(action.m_objID));
             UIntPair pairValue = value->value<UIntPair>(); // Function ID on first, insert index on second
+            if (collection == nullptr)
+                break;
             if (undo)
                 collection->addFunction(pairValue.first, int(pairValue.second));
             else
                 collection->removeFunction(pairValue.first);
         }
-        break;
+        return undo ? CollectionAddFunction : CollectionRemoveFunction;
 
         /* *********************** RGBMatrix editing actions *********************** */
 
@@ -1351,9 +1386,23 @@ int Tardis::processAction(TardisAction &action, bool undo)
         break;
         case RGBMatrixSetAlgorithmIndex:
         {
-            QStringList algoList = RGBAlgorithm::algorithms(m_doc);
-            RGBAlgorithm* algo = RGBAlgorithm::algorithm(m_doc, algoList.at(value->toInt()));
+            // the algorithm is identified by name, since the list of
+            // available scripts might differ between the network peers
+            RGBAlgorithm* algo = RGBAlgorithm::algorithm(m_doc, value->toString());
             RGBMatrix *matrix = qobject_cast<RGBMatrix *>(m_doc->function(action.m_objID));
+            if (matrix == nullptr)
+            {
+                delete algo;
+                break;
+            }
+            // like RGBMatrixEditor does, keep the current colors instead of the algorithm defaults
+            if (algo != nullptr)
+            {
+                QVector<QColor> colors;
+                for (int i = 0; i < RGBAlgorithmColorDisplayCount; i++)
+                    colors.append(matrix->getColor(i));
+                algo->setColors(colors);
+            }
             matrix->setAlgorithm(algo);
         }
         break;
@@ -1397,7 +1446,7 @@ int Tardis::processAction(TardisAction &action, bool undo)
         case RGBMatrixSetScriptDoubleValue:
         {
             RGBMatrix *matrix = qobject_cast<RGBMatrix *>(m_doc->function(action.m_objID));
-            StringDoublePair pairValue = value->value<StringIntPair>(); // param name on first, value on second
+            StringDoublePair pairValue = value->value<StringDoublePair>(); // param name on first, value on second
             matrix->setProperty(pairValue.first, QString::number(pairValue.second));
         }
         break;
@@ -1489,6 +1538,13 @@ int Tardis::processAction(TardisAction &action, bool undo)
         {
             auto member = std::mem_fn(&Audio::setVolume);
             member(qobject_cast<Audio *>(m_doc->function(action.m_objID)), value->toDouble());
+        }
+        break;
+
+        case AudioSetDevice:
+        {
+            auto member = std::mem_fn(&Audio::setAudioDevice);
+            member(qobject_cast<Audio *>(m_doc->function(action.m_objID)), value->toString());
         }
         break;
 
@@ -1863,6 +1919,57 @@ int Tardis::processAction(TardisAction &action, bool undo)
             Function *function = m_doc->function(action.m_objID);
             if (function != nullptr)
                 function->stop(FunctionParent::master());
+        }
+        break;
+        case ChaserSetAction:
+        {
+            Chaser *chaser = qobject_cast<Chaser *>(m_doc->function(action.m_objID));
+            UIntPair pairValue = value->value<UIntPair>(); // action type on first, step index on second
+            if (chaser == nullptr)
+                break;
+
+            // the same action built by ChaserEditor
+            ChaserAction chAction;
+            chAction.m_action = ChaserActionType(pairValue.first);
+            chAction.m_stepIndex = int(pairValue.second);
+            chAction.m_masterIntensity = 1.0;
+            chAction.m_stepIntensity = 1.0;
+            chAction.m_fadeMode = Chaser::FromFunction;
+            chaser->setAction(chAction);
+        }
+        break;
+        case SequenceSetPlaybackIndex:
+        {
+            UIntPair pairValue = value->value<UIntPair>(); // previous index on first, new index on second
+            ChaserEditor::loadSequenceStep(m_doc, qobject_cast<Chaser *>(m_doc->function(action.m_objID)),
+                                           int(pairValue.first), int(pairValue.second));
+        }
+        break;
+        case SceneEditorSetHighlight:
+        {
+            // a single value is not received as a list
+            QVariantList values;
+            if (value->metaType().id() == QMetaType::QVariantList)
+                values = value->toList();
+            else if (value->canConvert<SceneValue>())
+                values.append(*value);
+
+            if (m_highlightSource == nullptr)
+                m_highlightSource = new GenericDMXSource(m_doc);
+
+            if (values.isEmpty())
+            {
+                m_highlightSource->setOutputEnabled(false);
+                m_highlightSource->unsetAll();
+                break;
+            }
+
+            for (const QVariant &val : values)
+            {
+                SceneValue scv = val.value<SceneValue>();
+                m_highlightSource->set(scv.fxi, scv.channel, scv.value);
+            }
+            m_highlightSource->setOutputEnabled(true);
         }
         break;
         case VCCueListPlayClicked:

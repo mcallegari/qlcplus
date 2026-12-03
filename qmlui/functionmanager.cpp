@@ -363,6 +363,9 @@ quint32 FunctionManager::createFunction(int type, QVariantList fixturesList)
         {
             f = new RGBMatrix(m_doc);
             name = tr("New RGB Matrix");
+            // set the default group here, so that it is part of the creation action
+            if (m_doc->fixtureGroups().count())
+                qobject_cast<RGBMatrix *>(f)->setFixtureGroup(m_doc->fixtureGroups().first()->id());
             m_rgbMatrixCount++;
             emit rgbMatrixCountChanged();
         }
@@ -579,9 +582,15 @@ void FunctionManager::setScenePreviewEnabled(bool enable)
     if (scene != nullptr)
     {
         if (enable)
+        {
+            Tardis::instance()->enqueueAction(Tardis::FunctionStart, scene->id(), false, true);
             scene->start(m_doc->masterTimer(), FunctionParent::master());
+        }
         else
+        {
+            Tardis::instance()->enqueueAction(Tardis::FunctionStop, scene->id(), true, false);
             scene->stop(FunctionParent::master());
+        }
     }
 
     emit scenePreviewEnabledChanged();
@@ -921,7 +930,8 @@ void FunctionManager::removeFunctionReferences(quint32 fid)
             if (index != -1)
             {
                 tardis->enqueueAction(Tardis::CollectionRemoveFunction, collection->id(),
-                                      QVariant::fromValue(UIntPair(fid, index)), QVariant());
+                                      QVariant::fromValue(UIntPair(fid, index)),
+                                      QVariant::fromValue(UIntPair(fid, index)));
                 collection->removeFunction(fid);
             }
         }
@@ -1461,6 +1471,8 @@ void FunctionManager::dumpDmxValues(QList<SceneValue> dumpValues, QList<quint32>
     qDebug() << "[DUMP] Scene name/ID:" << sceneName << sceneID;
     qDebug() << "[DUMP] Only non-zero?" << nonZeroOnly;
 
+    TardisGroup undoStep;
+
     QList<Universe*> ua = m_doc->inputOutputMap()->claimUniverses();
 
     // 1- load current pre-GM values from all the universes
@@ -1620,7 +1632,36 @@ void FunctionManager::dumpDmxValues(QList<SceneValue> dumpValues, QList<quint32>
             }
         }
 
+        QList<ChaserStep> oldSteps = targetSequence->steps();
         targetSequence->applyDumpValues(dumpedValues, targetStepIndex);
+
+        /* Record what changed in the steps: the dumped values and the
+         * channels added to every step to keep them aligned with the bound Scene */
+        Tardis *tardis = Tardis::instance();
+        for (int i = 0; i < targetSequence->stepsCount(); i++)
+        {
+            if (i >= oldSteps.count())
+            {
+                tardis->enqueueAction(Tardis::ChaserAddStep, targetSequence->id(), QVariant(),
+                                      tardis->actionToByteArray(Tardis::ChaserAddStep, targetSequence->id(), i));
+                continue;
+            }
+
+            for (const SceneValue &scv : targetSequence->stepAt(i)->values)
+            {
+                QVariant oldValue;
+                int valIndex = oldSteps.at(i).values.indexOf(scv);
+                if (valIndex != -1)
+                {
+                    if (oldSteps.at(i).values.at(valIndex).value == scv.value)
+                        continue;
+                    oldValue = QVariantList({ i, QVariant::fromValue(oldSteps.at(i).values.at(valIndex)) });
+                }
+
+                tardis->enqueueAction(Tardis::ChaserSetStepValue, targetSequence->id(), oldValue,
+                                      QVariantList({ i, QVariant::fromValue(scv) }));
+            }
+        }
     }
 
     // 5- add Scene to the project, if needed
@@ -1754,7 +1795,6 @@ void FunctionManager::setChannelValue(quint32 fxID, quint32 channel, uchar value
     FunctionEditor *editor = m_currentEditor;
     SceneValue scv(fxID, channel, value);
     QVariant currentVal, newVal;
-    bool sequenceMirrorUpdate = false;
 
     if (editor == nullptr)
         return;
@@ -1767,8 +1807,8 @@ void FunctionManager::setChannelValue(quint32 fxID, quint32 channel, uchar value
 
         // Keep the Sequence bound Scene in sync with the edited step so
         // SceneEditor views (like the bottom fixture console) update live.
+        // This is recorded too, so that peers and undo follow the bound Scene
         editor = m_sceneEditor;
-        sequenceMirrorUpdate = true;
     }
 
     if (editor != nullptr && editor->functionType() == Function::SceneType)
@@ -1781,8 +1821,7 @@ void FunctionManager::setChannelValue(quint32 fxID, quint32 channel, uchar value
 
         if (scene->checkValue(scv) == false)
         {
-            if (sequenceMirrorUpdate == false)
-                Tardis::instance()->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), QVariant(), newVal);
+            Tardis::instance()->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), QVariant(), newVal);
             scene->setValue(fxID, channel, value);
         }
         else
@@ -1792,8 +1831,7 @@ void FunctionManager::setChannelValue(quint32 fxID, quint32 channel, uchar value
 
             if (currentVal != newVal || value != currDmxValue)
             {
-                if (sequenceMirrorUpdate == false)
-                    Tardis::instance()->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), currentVal, newVal);
+                Tardis::instance()->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), currentVal, newVal);
                 if (scene->isRunning())
                     scene->setValue(scv, false, false);
                 else

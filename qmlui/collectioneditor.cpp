@@ -57,7 +57,8 @@ bool CollectionEditor::addFunction(quint32 fid, int insertIndex)
     {
         if (m_collection->addFunction(fid, insertIndex) == true)
         {
-            Tardis::instance()->enqueueAction(Tardis::CollectionAddFunction, m_collection->id(), QVariant(),
+            Tardis::instance()->enqueueAction(Tardis::CollectionAddFunction, m_collection->id(),
+                                              QVariant::fromValue(UIntPair(fid, insertIndex)),
                                               QVariant::fromValue(UIntPair(fid, insertIndex)));
             updateFunctionsList();
             return true;
@@ -72,13 +73,14 @@ bool CollectionEditor::moveFunction(quint32 fid, int newIndex)
     if (m_collection == nullptr)
         return false;
 
-    QList<quint32> funcList = m_collection->functions();
+    UIntPair oldPair(fid, m_collection->functions().indexOf(fid));
+    UIntPair newPair(fid, newIndex);
     Tardis::instance()->enqueueAction(Tardis::CollectionRemoveFunction, m_collection->id(),
-                                      QVariant::fromValue(UIntPair(fid, funcList.indexOf(fid))), QVariant());
+                                      QVariant::fromValue(oldPair), QVariant::fromValue(oldPair));
     m_collection->removeFunction(fid);
     m_collection->addFunction(fid, newIndex);
-    Tardis::instance()->enqueueAction(Tardis::CollectionAddFunction, m_collection->id(), QVariant(),
-                                      QVariant::fromValue(UIntPair(fid, newIndex)));
+    Tardis::instance()->enqueueAction(Tardis::CollectionAddFunction, m_collection->id(),
+                                      QVariant::fromValue(newPair), QVariant::fromValue(newPair));
     updateFunctionsList();
     return true;
 }
@@ -97,8 +99,10 @@ void CollectionEditor::deleteItems(QVariantList list)
         if (idx < 0 || idx >= funcList.count())
             continue;
 
+        // record the current index, so that undo re-inserts the functions in reverse order
+        UIntPair pair(funcList.at(idx), m_collection->functions().indexOf(funcList.at(idx)));
         Tardis::instance()->enqueueAction(Tardis::CollectionRemoveFunction, m_collection->id(),
-                                          QVariant::fromValue(UIntPair(funcList.at(idx), idx)), QVariant());
+                                          QVariant::fromValue(pair), QVariant::fromValue(pair));
         m_collection->removeFunction(funcList.at(idx));
     }
     updateFunctionsList();

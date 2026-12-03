@@ -45,6 +45,7 @@ void FunctionEditor::setFunctionID(quint32 ID)
     if (m_function != nullptr && m_function->isRunning())
     {
         wasRunning = true;
+        Tardis::instance()->enqueueAction(Tardis::FunctionStop, m_function->id(), true, false);
         m_function->stop(FunctionParent::master());
     }
 
@@ -53,8 +54,11 @@ void FunctionEditor::setFunctionID(quint32 ID)
     if (m_function != nullptr)
         m_functionType = m_function->type();
 
-    if (wasRunning)
+    if (wasRunning && m_function != nullptr)
+    {
+        Tardis::instance()->enqueueAction(Tardis::FunctionStart, m_function->id(), false, true);
         m_function->start(m_doc->masterTimer(), FunctionParent::master());
+    }
 }
 
 quint32 FunctionEditor::functionID() const
@@ -85,12 +89,18 @@ void FunctionEditor::setPreviewEnabled(bool enable)
     if (m_previewEnabled)
     {
         if (m_function->isRunning() == false)
+        {
+            Tardis::instance()->enqueueAction(Tardis::FunctionStart, m_function->id(), false, true);
             m_function->start(m_doc->masterTimer(), FunctionParent::master());
+        }
     }
     else
     {
         if (m_function->isRunning())
+        {
+            Tardis::instance()->enqueueAction(Tardis::FunctionStop, m_function->id(), true, false);
             m_function->stop(FunctionParent::master());
+        }
     }
     emit previewEnabledChanged(enable);
 }
@@ -146,42 +156,19 @@ void FunctionEditor::setTempoType(int tempoType)
     if (m_function == nullptr || m_function->tempoType() == Function::TempoType(tempoType))
         return;
 
+    uint fadeIn = m_function->fadeInSpeed();
+    uint fadeOut = m_function->fadeOutSpeed();
+    uint duration = m_function->duration();
+
     Tardis::instance()->enqueueAction(Tardis::FunctionSetTempoType, m_function->id(), m_function->tempoType(), tempoType);
 
+    // setTempoType converts the speeds with the local BPM.
+    // Record the result, so that peers and undo don't convert them again
     m_function->setTempoType(Function::TempoType(tempoType));
 
-    int beatDuration = m_doc->masterTimer()->beatTimeDuration();
-
-    // Time -> Beats
-    if (tempoType == Function::Beats)
-    {
-        uint fadeIn = Function::timeToBeats(m_function->fadeInSpeed(), beatDuration);
-        uint fadeOut = Function::timeToBeats(m_function->fadeOutSpeed(), beatDuration);
-        uint duration = Function::timeToBeats(m_function->duration(), beatDuration);
-
-        Tardis::instance()->enqueueAction(Tardis::FunctionSetFadeIn, m_function->id(), m_function->fadeInSpeed(), fadeIn);
-        Tardis::instance()->enqueueAction(Tardis::FunctionSetDuration, m_function->id(), m_function->duration(), duration);
-        Tardis::instance()->enqueueAction(Tardis::FunctionSetFadeOut, m_function->id(), m_function->fadeOutSpeed(), fadeOut);
-
-        m_function->setFadeInSpeed(fadeIn);
-        m_function->setDuration(duration);
-        m_function->setFadeOutSpeed(fadeOut);
-    }
-    // Beats -> Time
-    else
-    {
-        uint fadeIn = Function::beatsToTime(m_function->fadeInSpeed(), beatDuration);
-        uint fadeOut = Function::beatsToTime(m_function->fadeOutSpeed(), beatDuration);
-        uint duration = Function::beatsToTime(m_function->duration(), beatDuration);
-
-        Tardis::instance()->enqueueAction(Tardis::FunctionSetFadeIn, m_function->id(), m_function->fadeInSpeed(), fadeIn);
-        Tardis::instance()->enqueueAction(Tardis::FunctionSetDuration, m_function->id(), m_function->duration(), duration);
-        Tardis::instance()->enqueueAction(Tardis::FunctionSetFadeOut, m_function->id(), m_function->fadeOutSpeed(), fadeOut);
-
-        m_function->setFadeInSpeed(fadeIn);
-        m_function->setDuration(duration);
-        m_function->setFadeOutSpeed(fadeOut);
-    }
+    Tardis::instance()->enqueueAction(Tardis::FunctionSetFadeIn, m_function->id(), fadeIn, m_function->fadeInSpeed());
+    Tardis::instance()->enqueueAction(Tardis::FunctionSetDuration, m_function->id(), duration, m_function->duration());
+    Tardis::instance()->enqueueAction(Tardis::FunctionSetFadeOut, m_function->id(), fadeOut, m_function->fadeOutSpeed());
 
     emit tempoTypeChanged(tempoType);
 }

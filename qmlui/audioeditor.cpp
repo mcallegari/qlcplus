@@ -165,7 +165,10 @@ void AudioEditor::setCardLineIndex(int cardLineIndex)
     if (cardLineIndex == 0)
     {
         if (m_audio->audioDevice().isEmpty() == false)
+        {
+            Tardis::instance()->enqueueAction(Tardis::AudioSetDevice, m_audio->id(), m_audio->audioDevice(), QString(""));
             emit cardLineIndexChanged(cardLineIndex);
+        }
 
         m_audio->setAudioDevice("");
         return;
@@ -181,7 +184,11 @@ void AudioEditor::setCardLineIndex(int cardLineIndex)
             if (i == cardLineIndex)
             {
                 if (m_audio->audioDevice() != info.privateName)
+                {
+                    Tardis::instance()->enqueueAction(Tardis::AudioSetDevice, m_audio->id(),
+                                                      m_audio->audioDevice(), info.privateName);
                     emit cardLineIndexChanged(cardLineIndex);
+                }
 
                 m_audio->setAudioDevice(info.privateName);
                 return;

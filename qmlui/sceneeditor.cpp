@@ -162,13 +162,19 @@ void SceneEditor::setPreviewEnabled(bool enable)
 
     qDebug() << "[SceneEditor] set preview" << enable;
 
+    /** The local preview uses a DMX source that peers don't have,
+     *  so they preview the Scene by running it */
     if (enable == true)
     {
+        Tardis::instance()->enqueueAction(Tardis::FunctionStart, m_scene->id(), false, true);
         foreach (SceneValue sv, m_scene->values())
             m_source->set(sv.fxi, sv.channel, sv.value);
     }
     else
+    {
+        Tardis::instance()->enqueueAction(Tardis::FunctionStop, m_scene->id(), true, false);
         m_source->unsetAll();
+    }
 
     m_source->setOutputEnabled(enable);
     m_previewEnabled = enable;
@@ -779,8 +785,12 @@ void SceneEditor::clearExternalMap()
 
     m_highlightChannels.clear();
     m_highlightedFixture = Fixture::invalidId();
+    if (m_highlightSource->isOutputEnabled())
+    {
+        m_highlightSource->setOutputEnabled(false);
+        sendHighlightValues();
+    }
     m_highlightSource->unsetAll();
-    m_highlightSource->setOutputEnabled(false);
 
     /** Stop the worker threads of the relative input sources, otherwise
      *  they would keep running and emitting values in the background */
@@ -1291,7 +1301,11 @@ void SceneEditor::outputAllPositions()
 
     if (m_externalControlEnabled == false || m_panTiltMode == false || m_scene == nullptr)
     {
-        m_highlightSource->setOutputEnabled(false);
+        if (m_highlightSource->isOutputEnabled())
+        {
+            m_highlightSource->setOutputEnabled(false);
+            sendHighlightValues();
+        }
         m_highlightSource->unsetAll();
         return;
     }
@@ -1341,6 +1355,22 @@ void SceneEditor::outputAllPositions()
     highlightCurrentFixture();
 
     m_highlightSource->setOutputEnabled(true);
+    sendHighlightValues();
+}
+
+void SceneEditor::sendHighlightValues()
+{
+    QVariantList values;
+
+    if (m_highlightSource->isOutputEnabled())
+    {
+        const QList<SceneValue> channels = m_highlightSource->channels();
+        for (const SceneValue &scv : channels)
+            values.append(QVariant::fromValue(scv));
+    }
+
+    Tardis::instance()->enqueueAction(Tardis::SceneEditorSetHighlight,
+                                      m_scene ? m_scene->id() : Function::invalidId(), QVariant(), values);
 }
 
 void SceneEditor::highlightCurrentFixture()
@@ -1475,6 +1505,9 @@ void SceneEditor::slotPositionTimeout()
             m_highlightSource->set(scv.fxi, scv.channel, scv.value);
         }
     }
+
+    if (m_panSpeed != 0 || m_tiltSpeed != 0)
+        sendHighlightValues();
 }
 
 void SceneEditor::cacheChannelValues()
