@@ -1055,7 +1055,9 @@ int Tardis::processAction(TardisAction &action, bool undo)
                 }
                 else
                 {
-                    scene->setValue(scv.fxi, scv.channel, scv.value);
+                    // like FunctionManager::setChannelValue, replace the value of a running
+                    // Scene (preview), otherwise HTP would never let a channel go down
+                    scene->setValue(scv, false, false);
                 }
             }
         }
