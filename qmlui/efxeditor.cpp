@@ -442,9 +442,16 @@ void EFXEditor::addGroup(QVariant reference)
                         ef->setHead(head);
 
                         if (m_efx->addFixture(ef) == false)
+                        {
                             delete ef;
+                        }
                         else
+                        {
+                            Tardis::instance()->enqueueAction(Tardis::EFXAddFixture, m_efx->id(), QVariant(),
+                                                              Tardis::instance()->actionToByteArray(Tardis::EFXAddFixture, m_efx->id(),
+                                                                                                    QVariant::fromValue((void *)ef)));
                             listChanged = true;
+                        }
                     }
                 }
             }

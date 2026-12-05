@@ -775,6 +775,8 @@ void App::clearDocument()
     m_doc->resetModified();
     m_doc->inputOutputMap()->startUniverses();
     m_doc->masterTimer()->start();
+
+    emit documentCleared();
 }
 
 int App::runningFunctionsCount() const

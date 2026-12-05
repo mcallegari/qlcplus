@@ -158,8 +158,9 @@ Rectangle
                 // contentX, which gets clamped when contentWidth isn't known yet).
                 Component.onCompleted:
                 {
-                    if (UISettings.simpleDeskScrollIndex > 0)
-                        positionViewAtIndex(UISettings.simpleDeskScrollIndex, ListView.Beginning)
+                    var savedIdx = UIState.get("sdeskScrollIndex", 0)
+                    if (savedIdx > 0)
+                        positionViewAtIndex(savedIdx, ListView.Beginning)
                     scrollRestored = true
                 }
 
@@ -171,7 +172,7 @@ Rectangle
                     {
                         let firstIdx = indexAt(contentX, 0)
                         if (firstIdx >= 0)
-                            UISettings.simpleDeskScrollIndex = firstIdx
+                            UIState.set("sdeskScrollIndex", firstIdx)
                     }
                 }
 

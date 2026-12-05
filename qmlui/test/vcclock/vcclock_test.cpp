@@ -104,6 +104,20 @@ void VCClock_Test::stopwatch()
     QCOMPARE(clock.timerRunning(), false);
     QCOMPARE(spy.count(), 2);
 
+    /* The elapsed time is measured even if no timer tick is processed */
+    clock.resetTimer();
+    clock.playPauseTimer();
+    QTest::qSleep(250);
+    clock.playPauseTimer();
+    QVERIFY(clock.currentTime() >= 250);
+
+    /* Resuming continues from the paused time */
+    int pausedTime = clock.currentTime();
+    clock.playPauseTimer();
+    QTest::qSleep(100);
+    clock.playPauseTimer();
+    QVERIFY(clock.currentTime() >= pausedTime + 100);
+
     clock.playPauseTimer();
     clock.resetTimer();
     QCOMPARE(clock.timerRunning(), false);
@@ -144,6 +158,14 @@ void VCClock_Test::countdown()
     clock.resetTimer();
     QCOMPARE(clock.timerRunning(), false);
     QCOMPARE(clock.currentTime(), 30);
+
+    /* Pausing after the expiration leaves the countdown stopped at zero */
+    clock.playPauseTimer();
+    QTest::qSleep(50);
+    clock.playPauseTimer();
+    QCOMPARE(clock.timerRunning(), false);
+    QCOMPARE(clock.currentTime(), 0);
+    clock.resetTimer();
 
     /* Switching type resets the current time */
     clock.setClockType(VCClock::Stopwatch);
@@ -235,8 +257,8 @@ void VCClock_Test::copy()
     QCOMPARE(sch2->stopTime(), 7200);
     QCOMPARE(sch2->weekFlags(), 5);
 
-    QEXPECT_FAIL("", "copyFrom() doesn't copy the countdown target time", Continue);
     QCOMPARE(copy->targetTime(), 100);
+    QCOMPARE(copy->currentTime(), 100);
 }
 
 void VCClock_Test::saveLoad()
@@ -248,7 +270,7 @@ void VCClock_Test::saveLoad()
     clock.setID(9);
     clock.setCaption("Countdown");
     clock.setClockType(VCClock::Countdown);
-    clock.setTargetTime(3725); // 01:02:05
+    clock.setTargetTime(3725000); // 01:02:05
 
     VCClockSchedule *sch = new VCClockSchedule();
     sch->setFunctionID(scene->id());
@@ -272,8 +294,8 @@ void VCClock_Test::saveLoad()
     QCOMPARE(clock2.caption(), QString("Countdown"));
     QCOMPARE(clock2.enableSchedule(), false);
     QCOMPARE(clock2.clockType(), VCClock::Countdown);
-    QCOMPARE(clock2.targetTime(), 3725);
-    QCOMPARE(clock2.currentTime(), 3725);
+    QCOMPARE(clock2.targetTime(), 3725000);
+    QCOMPARE(clock2.currentTime(), 3725000);
 
     QCOMPARE(clock2.schedules().count(), 1);
     VCClockSchedule *sch2 = clock2.schedules().first();
@@ -297,9 +319,7 @@ void VCClock_Test::loadLegacyCountdown()
     QVERIFY(clock.loadXML(xml.reader()));
     QCOMPARE(clock.clockType(), VCClock::Countdown);
 
-    /* The target time is in seconds, but the legacy path computes milliseconds */
-    QEXPECT_FAIL("", "The legacy countdown time is loaded in milliseconds instead of seconds", Continue);
-    QCOMPARE(clock.targetTime(), 3725);
+    QCOMPARE(clock.targetTime(), 3725000);
 }
 
 QTEST_MAIN(VCClock_Test)

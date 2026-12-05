@@ -35,6 +35,7 @@ class Doc;
 class Fixture;
 class TreeModel;
 class FixtureGroup;
+class QXmlStreamReader;
 class MonitorProperties;
 
 class FixtureManager final : public QObject
@@ -264,6 +265,10 @@ private:
     /** Comparison method to sort a Fixture list by DMX address */
     static bool compareFixtures(const Fixture *left, const Fixture *right);
 
+    /** Remove the given fixtures from Scenes, Sequences, EFXs and Fixture
+     *  Groups, recording each removal so that it can be undone */
+    void removeFixtureReferences(const QList<quint32> &fxIDs);
+
 private:
     /** List of the current Fixture references in Doc */
     QList<Fixture *> m_fixtureList;
@@ -290,9 +295,16 @@ public:
     /** Delete some existing Fixture Groups with IDs provided by $IDList */
     Q_INVOKABLE bool deleteFixtureGroups(QVariantList IDList);
 
+    /** Replace the contents of the Fixture Group with ID $groupID with the
+     *  ones of the given XML. Used to undo/redo the group changes */
+    void restoreFixtureGroup(quint32 groupID, QXmlStreamReader &xmlDoc);
+
 signals:
     /** Notify the listeners that the fixture tree model has changed */
     void groupsTreeModelChanged();
+
+    /** Notify the listeners that a group has been changed by undo/redo */
+    void fixtureGroupRestored(quint32 groupID);
 
 public slots:
     /** Slot called whenever a new fixture group has been created */

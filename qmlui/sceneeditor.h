@@ -215,6 +215,10 @@ private:
      *  positions untouched */
     void clearFixtureHighlight();
 
+    /** Send the values output by $m_highlightSource to the network peers,
+     *  which don't have this editor. An empty list switches theirs off */
+    void sendHighlightValues();
+
     /** Apply an absolute external controller $value to the $faderIndex-th
      *  fader, performing the pickup (catch up) check */
     void applyFaderValue(int faderIndex, uchar value);

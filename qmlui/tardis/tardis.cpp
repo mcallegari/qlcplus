@@ -27,7 +27,9 @@
 #include "virtualconsole.h"
 #include "fixturemanager.h"
 #include "functionmanager.h"
+#include "genericdmxsource.h"
 #include "contextmanager.h"
+#include "chasereditor.h"
 #include "showmanager.h"
 #include "mainview2d.h"
 #include "mainview3d.h"
@@ -47,8 +49,10 @@
 #include "universe.h"
 #include "vcframe.h"
 #include "rgbtext.h"
+#include "qlcpalette.h"
 #include "chaser.h"
 #include "scriptwrapper.h"
+#include "sequence.h"
 #include "scene.h"
 #include "audio.h"
 #include "video.h"
@@ -120,6 +124,7 @@ void Tardis::enqueueAction(int code, quint32 objID, QVariant oldVal, QVariant ne
     action.m_objID = objID;
     action.m_oldValue = oldVal;
     action.m_newValue = newVal;
+    action.m_group = m_activeGroup;
     {
         // enqueue the action under protection
         QMutexLocker locker(&m_queueMutex);
@@ -131,6 +136,39 @@ void Tardis::enqueueAction(int code, quint32 objID, QVariant oldVal, QVariant ne
     // set modify flag for non-live actions
     if (action.m_action < LIVE_ACTIONS_START_CODE)
         m_doc->setModified();
+}
+
+void Tardis::enqueueDataChange(int code, quint32 objID, const QByteArray &previous)
+{
+    QByteArray current = actionToByteArray(code, objID);
+
+    if (previous.isEmpty() || current.isEmpty() || current == previous)
+        return;
+
+    enqueueAction(code, objID, previous, current);
+}
+
+void Tardis::beginGroup()
+{
+    if (m_groupDepth++ == 0)
+        m_activeGroup = ++m_lastGroup;
+}
+
+void Tardis::endGroup()
+{
+    if (m_groupDepth > 0 && --m_groupDepth == 0)
+        m_activeGroup = 0;
+}
+
+bool Tardis::isSameBatch(const TardisAction &ref, const TardisAction &action)
+{
+    if (ref.m_group != 0 || action.m_group != 0)
+        return ref.m_group == action.m_group;
+
+    quint64 delta = ref.m_timestamp > action.m_timestamp ? ref.m_timestamp - action.m_timestamp :
+                                                           action.m_timestamp - ref.m_timestamp;
+
+    return delta <= TARDIS_ACTION_INTERTIME;
 }
 
 QString Tardis::actionToString(int action)
@@ -153,13 +191,13 @@ void Tardis::undoAction()
         if (m_historyIndex == -1 || m_history.isEmpty())
             return;
 
-        quint64 refTimestamp = m_history.at(m_historyIndex).m_timestamp;
+        const TardisAction ref = m_history.at(m_historyIndex);
 
         while (m_historyIndex >= 0)
         {
             const TardisAction &action = m_history.at(m_historyIndex);
 
-            if (refTimestamp - action.m_timestamp > TARDIS_ACTION_INTERTIME)
+            if (isSameBatch(ref, action) == false)
                 break;
 
             batch.append(action);
@@ -196,7 +234,7 @@ void Tardis::redoAction()
         if (m_history.isEmpty() || m_historyIndex >= m_history.count() - 1)
             return;
 
-        quint64 refTimestamp = m_history.at(m_historyIndex + 1).m_timestamp;
+        const TardisAction ref = m_history.at(m_historyIndex + 1);
 
         while (m_historyIndex < m_history.count() - 1)
         {
@@ -204,7 +242,7 @@ void Tardis::redoAction()
 
             /* Stop at the first action of the next batch,
              * the same way undoAction does */
-            if (action.m_timestamp - refTimestamp > TARDIS_ACTION_INTERTIME)
+            if (isSameBatch(ref, action) == false)
                 break;
 
             batch.append(action);
@@ -299,8 +337,8 @@ void Tardis::run()
             action = m_actionsQueue.dequeue();
         }
 
-        /* VC Live actions don't make history */
-        if (action.m_action >= VCButtonSetPressed)
+        /* Function start/stop and VC Live actions don't make history */
+        if (action.m_action >= FunctionStart)
         {
             /* If there are active network connections, send the action there too */
             forwardActionToNetwork(action.m_action, action);
@@ -323,17 +361,20 @@ void Tardis::run()
                 m_historyCount = 0;
                 for (int i = 0; i < m_history.count(); i++)
                 {
-                    if (i == 0 || m_history.at(i).m_timestamp - m_history.at(i - 1).m_timestamp > TARDIS_ACTION_INTERTIME)
+                    if (i == 0 || isSameBatch(m_history.at(i - 1), m_history.at(i)) == false)
                         m_historyCount++;
                 }
             }
 
-            if (m_history.count())
+            /* Removals have no new value and never chain with a previous
+             * action. Skipping them also avoids a quadratic search when a
+             * deletion records thousands of them */
+            if (m_history.count() && action.m_newValue.isValid())
             {
                 // scan history from the last item to find a match
                 for (int i = m_history.count() - 1; i >= 0; i--)
                 {
-                    if (action.m_timestamp - m_history.at(i).m_timestamp > TARDIS_ACTION_INTERTIME)
+                    if (isSameBatch(m_history.at(i), action) == false)
                         break;
 
                     /* Moves are not value changes: two consecutive moves
@@ -353,7 +394,7 @@ void Tardis::run()
                 }
             }
 
-            if (m_history.isEmpty() || action.m_timestamp - m_history.last().m_timestamp > TARDIS_ACTION_INTERTIME)
+            if (m_history.isEmpty() || isSameBatch(m_history.last(), action) == false)
                 m_historyCount++;
 
             if (match == false)
@@ -362,8 +403,8 @@ void Tardis::run()
             /* So long and thanks for all the fish */
             if (m_historyCount > TARDIS_MAX_ACTIONS_NUMBER)
             {
-                quint64 refTimestamp = m_history.first().m_timestamp;
-                while (m_history.count() > 1 && m_history.first().m_timestamp - refTimestamp < TARDIS_ACTION_INTERTIME)
+                const TardisAction ref = m_history.first();
+                while (m_history.count() > 1 && isSameBatch(ref, m_history.first()))
                     m_history.removeFirst();
                 m_historyCount = TARDIS_MAX_ACTIONS_NUMBER;
             }
@@ -407,10 +448,20 @@ QByteArray Tardis::actionToByteArray(int code, quint32 objID, QVariant data)
         break;
         case FixtureGroupCreate:
         case FixtureGroupDelete:
+        case FixtureGroupSetData:
         {
             FixtureGroup *group = qobject_cast<FixtureGroup *>(m_doc->fixtureGroup(objID));
             if (group)
                 group->saveXML(&xmlWriter);
+        }
+        break;
+        case PaletteCreate:
+        case PaletteDelete:
+        case PaletteSetData:
+        {
+            QLCPalette *palette = m_doc->palette(objID);
+            if (palette)
+                palette->saveXML(&xmlWriter);
         }
         break;
         case FunctionCreate:
@@ -481,6 +532,11 @@ bool Tardis::processBufferedAction(int action, quint32 objID, QVariant &value)
             case FixtureCreate:
             case FixtureDelete:
             case FixtureGroupCreate:
+            case FixtureGroupDelete:
+            case FixtureGroupSetData:
+            case PaletteCreate:
+            case PaletteDelete:
+            case PaletteSetData:
             case FunctionCreate:
             case FunctionDelete:
             case ChaserAddStep:
@@ -547,6 +603,44 @@ bool Tardis::processBufferedAction(int action, quint32 objID, QVariant &value)
             FixtureGroup::loader(xmlReader, m_doc);
         }
         break;
+        case FixtureGroupDelete:
+        {
+            m_fixtureManager->deleteFixtureGroups(QVariantList() << objID);
+        }
+        break;
+        case FixtureGroupSetData:
+        {
+            m_fixtureManager->restoreFixtureGroup(objID, xmlReader);
+        }
+        break;
+        case PaletteCreate:
+        {
+            QLCPalette::loader(xmlReader, m_doc);
+        }
+        break;
+        case PaletteDelete:
+        {
+            m_doc->deletePalette(objID);
+        }
+        break;
+        case PaletteSetData:
+        {
+            QLCPalette *palette = m_doc->palette(objID);
+            QLCPalette data(QLCPalette::Undefined);
+
+            if (palette == nullptr || data.loadXML(xmlReader) == false)
+                break;
+
+            palette->setName(data.name());
+            palette->setValues(data.values());
+            // the fanning properties are not saved when the type is Flat,
+            // in which case the defaults of $data apply
+            palette->setFanningType(data.fanningType());
+            palette->setFanningLayout(data.fanningLayout());
+            palette->setFanningAmount(data.fanningAmount());
+            palette->setFanningValue(data.fanningValue());
+        }
+        break;
         case FunctionCreate:
         {
             Function::loader(xmlReader, m_doc);
@@ -560,11 +654,27 @@ bool Tardis::processBufferedAction(int action, quint32 objID, QVariant &value)
         case ChaserAddStep:
         {
             Chaser *chaser = qobject_cast<Chaser *>(m_doc->function(objID));
+            Sequence *sequence = qobject_cast<Sequence *>(chaser);
             ChaserStep step;
             int stepNumber = -1;
 
+            // Sequence steps are saved without their bound Scene ID and zero values,
+            // so restore them like Sequence::loadXML and Sequence::postLoad do
+            Scene *scene = sequence ? qobject_cast<Scene *>(m_doc->function(sequence->boundSceneID())) : nullptr;
+            if (scene != nullptr)
+            {
+                step.values = scene->values();
+                std::sort(step.values.begin(), step.values.end());
+                for (SceneValue &scv : step.values)
+                    scv.value = 0;
+            }
+
             if (step.loadXML(xmlReader, stepNumber, m_doc) == true)
+            {
+                if (sequence != nullptr)
+                    step.fid = sequence->boundSceneID();
                 chaser->addStep(step, stepNumber);
+            }
         }
         break;
         case ChaserRemoveStep:
@@ -823,6 +933,29 @@ int Tardis::processAction(TardisAction &action, bool undo)
         }
         break;
 
+        /* ********************* Fixture group editing actions ******************** */
+        case FixtureGroupCreate:
+            processBufferedAction(undo ? FixtureGroupDelete : FixtureGroupCreate, action.m_objID, action.m_newValue);
+            return undo ? FixtureGroupDelete : FixtureGroupCreate;
+
+        case FixtureGroupDelete:
+            processBufferedAction(undo ? FixtureGroupCreate : FixtureGroupDelete, action.m_objID, action.m_oldValue);
+            return undo ? FixtureGroupCreate : FixtureGroupDelete;
+
+        /* ************************ Palette editing actions *********************** */
+        case PaletteCreate:
+            processBufferedAction(undo ? PaletteDelete : PaletteCreate, action.m_objID, action.m_newValue);
+            return undo ? PaletteDelete : PaletteCreate;
+
+        case PaletteDelete:
+            processBufferedAction(undo ? PaletteCreate : PaletteDelete, action.m_objID, action.m_oldValue);
+            return undo ? PaletteCreate : PaletteDelete;
+
+        case FixtureGroupSetData:
+        case PaletteSetData:
+            processBufferedAction(action.m_action, action.m_objID, *value);
+        break;
+
         /* *********************** Function editing actions *********************** */
         case FunctionCreate:
             processBufferedAction(undo ? FunctionDelete : FunctionCreate, action.m_objID, action.m_newValue);
@@ -846,8 +979,20 @@ int Tardis::processAction(TardisAction &action, bool undo)
         break;
         case FunctionSetTempoType:
         {
-            auto member = std::mem_fn(&Function::setTempoType);
-            member(qobject_cast<Function *>(m_doc->function(action.m_objID)), Function::TempoType(value->toInt()));
+            Function *function = m_doc->function(action.m_objID);
+            if (function == nullptr)
+                break;
+
+            // setTempoType converts the speeds with the local BPM, which might differ
+            // from the peers one. The converted speeds come with their own actions
+            uint fadeIn = function->fadeInSpeed();
+            uint fadeOut = function->fadeOutSpeed();
+            uint duration = function->duration();
+
+            function->setTempoType(Function::TempoType(value->toInt()));
+            function->setFadeInSpeed(fadeIn);
+            function->setFadeOutSpeed(fadeOut);
+            function->setDuration(duration);
         }
         break;
         case FunctionSetRunOrder:
@@ -910,7 +1055,9 @@ int Tardis::processAction(TardisAction &action, bool undo)
                 }
                 else
                 {
-                    scene->setValue(scv.fxi, scv.channel, scv.value);
+                    // like FunctionManager::setChannelValue, replace the value of a running
+                    // Scene (preview), otherwise HTP would never let a channel go down
+                    scene->setValue(scv, false, false);
                 }
             }
         }
@@ -1210,22 +1357,26 @@ int Tardis::processAction(TardisAction &action, bool undo)
         {
             Collection *collection = qobject_cast<Collection *>(m_doc->function(action.m_objID));
             UIntPair pairValue = value->value<UIntPair>(); // Function ID on first, insert index on second
+            if (collection == nullptr)
+                break;
             if (undo)
                 collection->removeFunction(pairValue.first);
             else
                 collection->addFunction(pairValue.first, int(pairValue.second));
         }
-        break;
+        return undo ? CollectionRemoveFunction : CollectionAddFunction;
         case CollectionRemoveFunction:
         {
             Collection *collection = qobject_cast<Collection *>(m_doc->function(action.m_objID));
             UIntPair pairValue = value->value<UIntPair>(); // Function ID on first, insert index on second
+            if (collection == nullptr)
+                break;
             if (undo)
                 collection->addFunction(pairValue.first, int(pairValue.second));
             else
                 collection->removeFunction(pairValue.first);
         }
-        break;
+        return undo ? CollectionAddFunction : CollectionRemoveFunction;
 
         /* *********************** RGBMatrix editing actions *********************** */
 
@@ -1237,9 +1388,23 @@ int Tardis::processAction(TardisAction &action, bool undo)
         break;
         case RGBMatrixSetAlgorithmIndex:
         {
-            QStringList algoList = RGBAlgorithm::algorithms(m_doc);
-            RGBAlgorithm* algo = RGBAlgorithm::algorithm(m_doc, algoList.at(value->toInt()));
+            // the algorithm is identified by name, since the list of
+            // available scripts might differ between the network peers
+            RGBAlgorithm* algo = RGBAlgorithm::algorithm(m_doc, value->toString());
             RGBMatrix *matrix = qobject_cast<RGBMatrix *>(m_doc->function(action.m_objID));
+            if (matrix == nullptr)
+            {
+                delete algo;
+                break;
+            }
+            // like RGBMatrixEditor does, keep the current colors instead of the algorithm defaults
+            if (algo != nullptr)
+            {
+                QVector<QColor> colors;
+                for (int i = 0; i < RGBAlgorithmColorDisplayCount; i++)
+                    colors.append(matrix->getColor(i));
+                algo->setColors(colors);
+            }
             matrix->setAlgorithm(algo);
         }
         break;
@@ -1283,7 +1448,7 @@ int Tardis::processAction(TardisAction &action, bool undo)
         case RGBMatrixSetScriptDoubleValue:
         {
             RGBMatrix *matrix = qobject_cast<RGBMatrix *>(m_doc->function(action.m_objID));
-            StringDoublePair pairValue = value->value<StringIntPair>(); // param name on first, value on second
+            StringDoublePair pairValue = value->value<StringDoublePair>(); // param name on first, value on second
             matrix->setProperty(pairValue.first, QString::number(pairValue.second));
         }
         break;
@@ -1375,6 +1540,13 @@ int Tardis::processAction(TardisAction &action, bool undo)
         {
             auto member = std::mem_fn(&Audio::setVolume);
             member(qobject_cast<Audio *>(m_doc->function(action.m_objID)), value->toDouble());
+        }
+        break;
+
+        case AudioSetDevice:
+        {
+            auto member = std::mem_fn(&Audio::setAudioDevice);
+            member(qobject_cast<Audio *>(m_doc->function(action.m_objID)), value->toString());
         }
         break;
 
@@ -1749,6 +1921,57 @@ int Tardis::processAction(TardisAction &action, bool undo)
             Function *function = m_doc->function(action.m_objID);
             if (function != nullptr)
                 function->stop(FunctionParent::master());
+        }
+        break;
+        case ChaserSetAction:
+        {
+            Chaser *chaser = qobject_cast<Chaser *>(m_doc->function(action.m_objID));
+            UIntPair pairValue = value->value<UIntPair>(); // action type on first, step index on second
+            if (chaser == nullptr)
+                break;
+
+            // the same action built by ChaserEditor
+            ChaserAction chAction;
+            chAction.m_action = ChaserActionType(pairValue.first);
+            chAction.m_stepIndex = int(pairValue.second);
+            chAction.m_masterIntensity = 1.0;
+            chAction.m_stepIntensity = 1.0;
+            chAction.m_fadeMode = Chaser::FromFunction;
+            chaser->setAction(chAction);
+        }
+        break;
+        case SequenceSetPlaybackIndex:
+        {
+            UIntPair pairValue = value->value<UIntPair>(); // previous index on first, new index on second
+            ChaserEditor::loadSequenceStep(m_doc, qobject_cast<Chaser *>(m_doc->function(action.m_objID)),
+                                           int(pairValue.first), int(pairValue.second));
+        }
+        break;
+        case SceneEditorSetHighlight:
+        {
+            // a single value is not received as a list
+            QVariantList values;
+            if (value->metaType().id() == QMetaType::QVariantList)
+                values = value->toList();
+            else if (value->canConvert<SceneValue>())
+                values.append(*value);
+
+            if (m_highlightSource == nullptr)
+                m_highlightSource = new GenericDMXSource(m_doc);
+
+            if (values.isEmpty())
+            {
+                m_highlightSource->setOutputEnabled(false);
+                m_highlightSource->unsetAll();
+                break;
+            }
+
+            for (const QVariant &val : values)
+            {
+                SceneValue scv = val.value<SceneValue>();
+                m_highlightSource->set(scv.fxi, scv.channel, scv.value);
+            }
+            m_highlightSource->setOutputEnabled(true);
         }
         break;
         case VCCueListPlayClicked:

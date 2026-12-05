@@ -26,6 +26,7 @@
 #include "fixturemanager.h"
 #include "fixtureutils.h"
 #include "treemodel.h"
+#include "tardis.h"
 #include "doc.h"
 
 FixtureGroupEditor::FixtureGroupEditor(QQuickView *view, Doc *doc,
@@ -49,6 +50,11 @@ FixtureGroupEditor::FixtureGroupEditor(QQuickView *view, Doc *doc,
     connect(m_doc, SIGNAL(fixtureGroupAdded(quint32)), this, SIGNAL(groupsListModelChanged()));
     connect(m_doc, SIGNAL(fixtureGroupRemoved(quint32)), this, SIGNAL(groupsListModelChanged()));
     connect(m_doc, SIGNAL(fixtureGroupChanged(quint32)), this, SIGNAL(groupsListModelChanged()));
+
+    // keep the edited group up to date with undo/redo
+    connect(m_doc, SIGNAL(fixtureGroupRemoved(quint32)), this, SLOT(slotFixtureGroupRemoved(quint32)));
+    connect(m_fixtureManager, &FixtureManager::fixtureGroupRestored,
+            this, &FixtureGroupEditor::slotFixtureGroupRestored);
 }
 
 FixtureGroupEditor::~FixtureGroupEditor()
@@ -78,7 +84,9 @@ void FixtureGroupEditor::resetGroup()
     if (m_editGroup == nullptr)
         return;
 
+    QByteArray previous = groupData();
     m_editGroup->reset();
+    enqueueGroupChange(previous);
     m_groupSelection.clear();
     m_selectionAnchor = -1;
 
@@ -89,6 +97,48 @@ void FixtureGroupEditor::resetGroup()
 void FixtureGroupEditor::slotDocLoaded()
 {
     emit groupsListModelChanged();
+}
+
+void FixtureGroupEditor::slotFixtureGroupRemoved(quint32 id)
+{
+    // the group is deleted right after this signal
+    if (m_editGroup == nullptr || m_editGroup->id() != id)
+        return;
+
+    m_editGroup = nullptr;
+    refreshEditGroup();
+}
+
+void FixtureGroupEditor::slotFixtureGroupRestored(quint32 id)
+{
+    if (m_editGroup != nullptr && m_editGroup->id() == id)
+        refreshEditGroup();
+}
+
+void FixtureGroupEditor::refreshEditGroup()
+{
+    resetSelection();
+    updateGroupMap();
+
+    emit groupNameChanged();
+    emit groupSizeChanged();
+    emit selectionDataChanged();
+    // updateGroupMap() doesn't notify when there is no group anymore
+    if (m_editGroup == nullptr)
+    {
+        emit groupMapChanged();
+        emit groupLabelsChanged();
+    }
+}
+
+QByteArray FixtureGroupEditor::groupData() const
+{
+    return Tardis::instance()->actionToByteArray(Tardis::FixtureGroupSetData, groupID());
+}
+
+void FixtureGroupEditor::enqueueGroupChange(const QByteArray &previous)
+{
+    Tardis::instance()->enqueueDataChange(Tardis::FixtureGroupSetData, groupID(), previous);
 }
 
 /*********************************************************************
@@ -124,7 +174,9 @@ void FixtureGroupEditor::setGroupName(QString name)
     if (m_editGroup == nullptr || m_editGroup->name() == name)
         return;
 
+    QByteArray previous = groupData();
     m_editGroup->setName(name);
+    enqueueGroupChange(previous);
 
     emit groupNameChanged();
 }
@@ -142,7 +194,9 @@ void FixtureGroupEditor::setGroupSize(QSize size)
     if (m_editGroup == nullptr || size == m_editGroup->size())
         return;
 
+    QByteArray previous = groupData();
     m_editGroup->setSize(size);
+    enqueueGroupChange(previous);
     emit groupSizeChanged();
     updateGroupMap();
 }
@@ -315,8 +369,10 @@ bool FixtureGroupEditor::addFixture(QVariant reference, int x, int y)
     if (reference.canConvert<Fixture *>())
     {
         Fixture *fixture = reference.value<Fixture *>();
+        QByteArray previous = groupData();
         if (m_editGroup->assignFixture(fixture->id(), QLCPoint(x, y)) == true)
         {
+            enqueueGroupChange(previous);
             updateGroupMap();
             return true;
         }
@@ -332,8 +388,10 @@ bool FixtureGroupEditor::addHead(quint32 itemID, int headIndex, int x, int y)
 
     quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
     GroupHead head(fixtureID, headIndex);
+    QByteArray previous = groupData();
     if (m_editGroup->assignHead(QLCPoint(x, y), head) == true)
     {
+        enqueueGroupChange(previous);
         updateGroupMap();
         return true;
     }
@@ -383,6 +441,7 @@ void FixtureGroupEditor::moveSelection(int x, int y, int offset)
         return;
 
     QList<GroupHead> headsList;
+    QByteArray previous = groupData();
 
     for (int i = 0; i < m_groupSelection.count(); i++)
     {
@@ -402,6 +461,7 @@ void FixtureGroupEditor::moveSelection(int x, int y, int offset)
         m_editGroup->assignHead(pt, headsList.at(i));
     }
 
+    enqueueGroupChange(previous);
     updateGroupMap();
 
     for (int i = 0; i < m_groupSelection.count(); i++)
@@ -416,7 +476,11 @@ void FixtureGroupEditor::deleteSelection()
     if (m_editGroup == nullptr || m_groupSelection.isEmpty())
         return;
 
-    for (QVariant head : m_groupSelection)
+    TardisGroup undoStep;
+    // a copy, since the group can be deleted while iterating
+    const QVariantList selection = m_groupSelection;
+
+    for (const QVariant &head : selection)
     {
         QLCPoint point = pointFromAbsolute(head.toInt());
         GroupHead gHead = m_editGroup->head(point);
@@ -426,8 +490,16 @@ void FixtureGroupEditor::deleteSelection()
             QString fxPath = QString("%1%2%3").arg(m_editGroup->name()).arg(TreeModel::separator()).arg(fixture->name());
             quint32 itemID = FixtureUtils::fixtureItemID(fixture->id(), gHead.head, 0);
             m_fixtureManager->deleteFixtureInGroup(m_editGroup->id(), itemID, fxPath);
+            // the group has been deleted, as it was left empty
+            if (m_editGroup == nullptr)
+                return;
         }
-        m_editGroup->resignHead(point);
+        else
+        {
+            QByteArray previous = groupData();
+            m_editGroup->resignHead(point);
+            enqueueGroupChange(previous);
+        }
     }
 
     m_groupSelection.clear();
@@ -441,6 +513,7 @@ void FixtureGroupEditor::transformSelection(int transformation)
     if (m_editGroup == nullptr)
         return;
 
+    QByteArray previous = groupData();
     int minX = m_editGroup->size().width();
     int minY = m_editGroup->size().height();
     int maxX = 0;
@@ -559,6 +632,8 @@ void FixtureGroupEditor::transformSelection(int transformation)
     }
 
     m_selectionAnchor = m_groupSelection.isEmpty() ? -1 : m_groupSelection.first().toInt();
+
+    enqueueGroupChange(previous);
 
     /** Finally, inform the UI that the map has changed */
     updateGroupMap();

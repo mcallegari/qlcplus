@@ -70,10 +70,6 @@ QtObject
     property real scrollBarWidth:   screenPixelDensity * scalingFactor * 6
     property real sidePanelWidth:   screenPixelDensity * scalingFactor * 50
 
-    /* Persisted Simple Desk channel view scroll position, as the index of the
-       first visible channel (survives context changes) */
-    property int simpleDeskScrollIndex: 0
-
     /* True while an in-app QML drag (channels, functions, fixtures, VC
        widgets...) is in progress anywhere in the UI. MainView's full-window
        fileDropArea (used for OS file drag & drop) watches this to get out of

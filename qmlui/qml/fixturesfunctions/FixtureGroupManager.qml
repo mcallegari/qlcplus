@@ -297,9 +297,11 @@ Rectangle
                     faSource: FontAwesome.fa_magnifying_glass
                     checkable: true
                     tooltip: qsTr("Set a Group/Fixture/Channel search filter")
+                    Component.onCompleted: checked = (modelProvider ? modelProvider.searchFilter : fixtureManager.searchFilter).length > 0
                     onToggled:
                     {
                         fixtureManager.searchFilter = ""
+                        sTextInput.clear()
                         if (checked)
                             sTextInput.forceActiveFocus()
                     }
@@ -463,15 +465,37 @@ Rectangle
                 id: sTextInput
                 y: 3
                 height: parent.height - 6
-                width: parent.width
+                width: parent.width - height - 6
                 color: UISettings.fgMain
-                text: modelProvider ? modelProvider.searchFilter : fixtureManager.searchFilter
+                Component.onCompleted: text = modelProvider ? modelProvider.searchFilter : fixtureManager.searchFilter
                 font.family: "Roboto Condensed"
                 font.pixelSize: parent.height - 6
                 selectionColor: UISettings.highlightPressed
                 selectByMouse: true
 
-                onTextEdited: modelProvider ? modelProvider.searchFilter = text : fixtureManager.searchFilter = text
+                onDisplayTextChanged: modelProvider ? modelProvider.searchFilter = displayText.trim() : fixtureManager.searchFilter = displayText.trim()
+            }
+
+            MouseArea
+            {
+                anchors.right: parent.right
+                anchors.rightMargin: 3
+                anchors.verticalCenter: parent.verticalCenter
+                width: height
+                height: parent.height - 6
+                visible: sTextInput.displayText.length > 0
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: sTextInput.clear()
+
+                Text
+                {
+                    anchors.centerIn: parent
+                    color: parent.pressed ? UISettings.highlight : parent.containsMouse ? UISettings.hover : "gray"
+                    font.family: UISettings.fontAwesomeFontName
+                    font.pixelSize: parent.height - 6
+                    text: FontAwesome.fa_xmark
+                }
             }
         }
 

@@ -552,6 +552,8 @@ void VCCueList::slotFunctionRemoved(quint32 fid)
 {
     if (fid == m_chaserID)
     {
+        // restore the Chaser attachment if its deletion is undone
+        enqueueTardisAction(Tardis::VCCueListSetChaserID, fid, Function::invalidId());
         m_chaserID = Function::invalidId();
         m_stepsList->clear();
         emit chaserIDChanged(-1);

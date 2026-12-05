@@ -49,7 +49,8 @@ public:
         StringIntPairType,
         StringDoublePairType,
         StringStringPairType,
-        PointFType
+        PointFType,
+        SizeType
     };
 
     void initializePacket(QByteArray &packet, int opCode) const;

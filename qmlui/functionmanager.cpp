@@ -54,7 +54,6 @@ FunctionManager::FunctionManager(QQuickView *view, Doc *doc, QObject *parent)
     : QObject(parent)
     , m_view(view)
     , m_doc(doc)
-    , m_viewPosition(0)
     , m_previewEnabled(false)
     , m_scenePreviewEnabled(false)
     , m_filter(0)
@@ -364,6 +363,9 @@ quint32 FunctionManager::createFunction(int type, QVariantList fixturesList)
         {
             f = new RGBMatrix(m_doc);
             name = tr("New RGB Matrix");
+            // set the default group here, so that it is part of the creation action
+            if (m_doc->fixtureGroups().count())
+                qobject_cast<RGBMatrix *>(f)->setFixtureGroup(m_doc->fixtureGroups().first()->id());
             m_rgbMatrixCount++;
             emit rgbMatrixCountChanged();
         }
@@ -580,9 +582,15 @@ void FunctionManager::setScenePreviewEnabled(bool enable)
     if (scene != nullptr)
     {
         if (enable)
+        {
+            Tardis::instance()->enqueueAction(Tardis::FunctionStart, scene->id(), false, true);
             scene->start(m_doc->masterTimer(), FunctionParent::master());
+        }
         else
+        {
+            Tardis::instance()->enqueueAction(Tardis::FunctionStop, scene->id(), true, false);
             scene->stop(FunctionParent::master());
+        }
     }
 
     emit scenePreviewEnabledChanged();
@@ -868,9 +876,13 @@ void FunctionManager::deleteFunction(quint32 fid)
     if (f->isRunning())
         f->stopAndWait();
 
-    Tardis::instance()->enqueueAction(Tardis::FunctionDelete, f->id(),
-                                      Tardis::instance()->actionToByteArray(Tardis::FunctionDelete, f->id()),
-                                      QVariant());
+    TardisGroup undoStep;
+
+    /* Record the removal of every reference before the deletion itself,
+     * so that undo recreates the Function first and restores them then */
+    removeFunctionReferences(fid);
+
+    QByteArray functionData = Tardis::instance()->actionToByteArray(Tardis::FunctionDelete, fid);
 
     QString fullPath = f->name();
     QString funcPath = f->path(true);
@@ -879,12 +891,61 @@ void FunctionManager::deleteFunction(quint32 fid)
         funcPath.replace("/", TreeModel::separator());
         fullPath = QString("%1%2%3").arg(funcPath).arg(TreeModel::separator()).arg(f->name());
     }
-    m_doc->deleteFunction(f->id());
+    m_doc->deleteFunction(fid);
+
+    /* Enqueued after the deletion, to follow the actions recorded by the
+     * listeners of Doc::functionRemoved (e.g. VC Cue Lists) */
+    Tardis::instance()->enqueueAction(Tardis::FunctionDelete, fid, functionData, QVariant());
+
     m_functionTree->removeItem(fullPath);
+}
+
+void FunctionManager::removeFunctionReferences(quint32 fid)
+{
+    Tardis *tardis = Tardis::instance();
+
+    for (Function *function : m_doc->functions())
+    {
+        if (function->type() == Function::ChaserType || function->type() == Function::SequenceType)
+        {
+            Chaser *chaser = qobject_cast<Chaser *>(function);
+
+            // remove from the last step, so that undo restores the indices
+            for (int i = chaser->stepsCount() - 1; i >= 0; i--)
+            {
+                if (chaser->steps().at(i).fid != fid)
+                    continue;
+
+                tardis->enqueueAction(Tardis::ChaserRemoveStep, chaser->id(),
+                                      tardis->actionToByteArray(Tardis::ChaserRemoveStep, chaser->id(), i),
+                                      QVariant());
+                chaser->removeStep(i);
+            }
+        }
+        else if (function->type() == Function::CollectionType)
+        {
+            Collection *collection = qobject_cast<Collection *>(function);
+            int index = collection->functions().indexOf(fid);
+
+            if (index != -1)
+            {
+                tardis->enqueueAction(Tardis::CollectionRemoveFunction, collection->id(),
+                                      QVariant::fromValue(UIntPair(fid, index)),
+                                      QVariant::fromValue(UIntPair(fid, index)));
+                collection->removeFunction(fid);
+            }
+        }
+    }
+
+    // calling setStartupFunctionID with the current startup Function unsets it
+    if (m_doc->startupFunction() == fid)
+        setStartupFunctionID(fid);
 }
 
 void FunctionManager::deleteFunctions(QVariantList IDList)
 {
+    TardisGroup undoStep;
+
     for (QVariant &fID : IDList)
     {
         Function *f = m_doc->function(fID.toInt());
@@ -1155,20 +1216,6 @@ QStringList FunctionManager::videoExtensions() const
     return Video::getVideoCapabilities();
 }
 
-void FunctionManager::setViewPosition(int viewPosition)
-{
-    if (m_viewPosition == viewPosition)
-        return;
-
-    m_viewPosition = viewPosition;
-    emit viewPositionChanged(viewPosition);
-}
-
-int FunctionManager::viewPosition() const
-{
-    return m_viewPosition;
-}
-
 /*********************************************************************
  * Folders
  *********************************************************************/
@@ -1207,6 +1254,8 @@ void FunctionManager::setFolderPath(QString oldAbsPath, QString newPath, bool is
 
     if (isRelative)
     {
+        // path separators are not allowed in folder names
+        newPath.replace('/', '-').replace(TreeModel::separator(), '-');
         tokens.removeLast();
         tokens.append(newPath);
         newAbsPath = tokens.join(TreeModel::separator());
@@ -1319,6 +1368,9 @@ bool FunctionManager::createFolder(QString folderName)
     QString basePath;
     QString compPath;
 
+    // path separators are not allowed in folder names
+    folderName.replace('/', '-').replace(TreeModel::separator(), '-');
+
     // check if there is some selected folder
     if (m_selectedFolderList.count())
     {
@@ -1362,6 +1414,8 @@ bool FunctionManager::createFolder(QString folderName)
 
 void FunctionManager::deleteSelectedFolders()
 {
+    TardisGroup undoStep;
+
     for (QString &path : m_selectedFolderList)
     {
         if (m_emptyFolderList.contains(path))
@@ -1416,6 +1470,8 @@ void FunctionManager::dumpDmxValues(QList<SceneValue> dumpValues, QList<quint32>
     qDebug() << "[DUMP] Channel mask:" << channelMask;
     qDebug() << "[DUMP] Scene name/ID:" << sceneName << sceneID;
     qDebug() << "[DUMP] Only non-zero?" << nonZeroOnly;
+
+    TardisGroup undoStep;
 
     QList<Universe*> ua = m_doc->inputOutputMap()->claimUniverses();
 
@@ -1576,7 +1632,36 @@ void FunctionManager::dumpDmxValues(QList<SceneValue> dumpValues, QList<quint32>
             }
         }
 
+        QList<ChaserStep> oldSteps = targetSequence->steps();
         targetSequence->applyDumpValues(dumpedValues, targetStepIndex);
+
+        /* Record what changed in the steps: the dumped values and the
+         * channels added to every step to keep them aligned with the bound Scene */
+        Tardis *tardis = Tardis::instance();
+        for (int i = 0; i < targetSequence->stepsCount(); i++)
+        {
+            if (i >= oldSteps.count())
+            {
+                tardis->enqueueAction(Tardis::ChaserAddStep, targetSequence->id(), QVariant(),
+                                      tardis->actionToByteArray(Tardis::ChaserAddStep, targetSequence->id(), i));
+                continue;
+            }
+
+            for (const SceneValue &scv : targetSequence->stepAt(i)->values)
+            {
+                QVariant oldValue;
+                int valIndex = oldSteps.at(i).values.indexOf(scv);
+                if (valIndex != -1)
+                {
+                    if (oldSteps.at(i).values.at(valIndex).value == scv.value)
+                        continue;
+                    oldValue = QVariantList({ i, QVariant::fromValue(oldSteps.at(i).values.at(valIndex)) });
+                }
+
+                tardis->enqueueAction(Tardis::ChaserSetStepValue, targetSequence->id(), oldValue,
+                                      QVariantList({ i, QVariant::fromValue(scv) }));
+            }
+        }
     }
 
     // 5- add Scene to the project, if needed
@@ -1710,7 +1795,6 @@ void FunctionManager::setChannelValue(quint32 fxID, quint32 channel, uchar value
     FunctionEditor *editor = m_currentEditor;
     SceneValue scv(fxID, channel, value);
     QVariant currentVal, newVal;
-    bool sequenceMirrorUpdate = false;
 
     if (editor == nullptr)
         return;
@@ -1723,8 +1807,8 @@ void FunctionManager::setChannelValue(quint32 fxID, quint32 channel, uchar value
 
         // Keep the Sequence bound Scene in sync with the edited step so
         // SceneEditor views (like the bottom fixture console) update live.
+        // This is recorded too, so that peers and undo follow the bound Scene
         editor = m_sceneEditor;
-        sequenceMirrorUpdate = true;
     }
 
     if (editor != nullptr && editor->functionType() == Function::SceneType)
@@ -1737,8 +1821,7 @@ void FunctionManager::setChannelValue(quint32 fxID, quint32 channel, uchar value
 
         if (scene->checkValue(scv) == false)
         {
-            if (sequenceMirrorUpdate == false)
-                Tardis::instance()->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), QVariant(), newVal);
+            Tardis::instance()->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), QVariant(), newVal);
             scene->setValue(fxID, channel, value);
         }
         else
@@ -1748,8 +1831,7 @@ void FunctionManager::setChannelValue(quint32 fxID, quint32 channel, uchar value
 
             if (currentVal != newVal || value != currDmxValue)
             {
-                if (sequenceMirrorUpdate == false)
-                    Tardis::instance()->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), currentVal, newVal);
+                Tardis::instance()->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), currentVal, newVal);
                 if (scene->isRunning())
                     scene->setValue(scv, false, false);
                 else
@@ -1775,7 +1857,7 @@ void FunctionManager::addFunctionTreeItem(Function *func)
             static_cast<Qt::ConnectionType>(Qt::AutoConnection | Qt::UniqueConnection));
 
     if ((m_filter == 0 || m_filter & func->type()) &&
-        (m_searchFilter.length() < SEARCH_MIN_CHARS || func->name().toLower().contains(m_searchFilter)))
+        (m_searchFilter.length() < SEARCH_MIN_CHARS || func->name().contains(m_searchFilter, Qt::CaseInsensitive)))
     {
         QVariantList params;
         params.append(QVariant::fromValue(func)); // classRef

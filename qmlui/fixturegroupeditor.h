@@ -56,6 +56,10 @@ public slots:
     /** Slot called whenever a new workspace has been loaded */
     void slotDocLoaded();
 
+    /** Slots to keep track of the edited group being deleted or restored */
+    void slotFixtureGroupRemoved(quint32 id);
+    void slotFixtureGroupRestored(quint32 id);
+
 signals:
     /** Notify the listeners that the FixtureGroup list model has changed */
     void groupsListModelChanged();
@@ -147,6 +151,12 @@ public:
 
 private:
     void updateGroupMap();
+    /** Notify the UI that the edited group has been changed or removed */
+    void refreshEditGroup();
+    /** Get the XML of the edited group before changing it, and record
+     *  the change for undo/redo afterwards */
+    QByteArray groupData() const;
+    void enqueueGroupChange(const QByteArray &previous);
     QLCPoint pointFromAbsolute(int absoluteIndex);
 
 signals:
