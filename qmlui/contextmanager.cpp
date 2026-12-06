@@ -1129,6 +1129,9 @@ void ContextManager::setFixturesAlignment(int alignment)
         QVector3D fxPos = m_monProps->fixturePosition(fxID, headIndex, linkedIndex);
 
         FixtureUtils::alignItem(firstPos, fxPos, m_monProps->pointOfView(), alignment);
+        Tardis::instance()->enqueueAction(Tardis::FixtureSetPosition, itemID,
+                                          QVariant(m_monProps->fixturePosition(fxID, headIndex, linkedIndex)),
+                                          QVariant(fxPos));
         m_monProps->setFixturePosition(fxID, headIndex, linkedIndex, fxPos);
         if (m_2DView->isEnabled())
             m_2DView->updateFixturePosition(itemID, fxPos);
@@ -1248,6 +1251,9 @@ void ContextManager::setFixturesDistribution(int direction)
                 break;
             }
 
+            Tardis::instance()->enqueueAction(Tardis::FixtureSetPosition, itemID,
+                                              QVariant(m_monProps->fixturePosition(fxID, headIndex, linkedIndex)),
+                                              QVariant(fxPos));
             m_monProps->setFixturePosition(fxID, headIndex, linkedIndex, fxPos);
             if (m_2DView->isEnabled())
                 m_2DView->updateFixturePosition(itemID, fxPos);
