@@ -38,6 +38,13 @@
 #   include <pwd.h>
 #endif
 
+#if defined(Q_OS_ANDROID)
+#   include <QtCore/qcoreapplication_platform.h>
+#   include <QJniObject>
+#   include <QSettings>
+#   define SETTINGS_ANDROID_USERFOLDER "android/userfolder"
+#endif
+
 #include "qlcconfig.h"
 #include "qlcfile.h"
 
@@ -209,7 +216,25 @@ QDir QLCFile::userDirectory(QString path, QString fallBackPath, QStringList exte
     Q_UNUSED(fallBackPath)
     QDir dir;
 
-#if defined(Q_WS_X11) || defined(Q_OS_LINUX)
+#if defined(Q_OS_ANDROID)
+    /* User files go in the shared storage folder picked by the user, if any,
+       otherwise in the app private folder. The shared folder is a content URI:
+       use QDir::filePath/path on it, since absoluteFilePath/absolutePath
+       turn "content://" into "content:/" */
+    QString userDataDir = QString(USERQLCPLUSDIR) + "/";
+    if (path.startsWith(userDataDir) && hasUserDataFolder())
+    {
+        QDir root(QSettings().value(SETTINGS_ANDROID_USERFOLDER).toString());
+        QString subPath = path.mid(userDataDir.length());
+        if (QDir(root.filePath(subPath)).exists() == false)
+            root.mkpath(subPath);
+        dir.setPath(root.filePath(subPath));
+    }
+    else
+    {
+        dir.setPath(QString("%1/%2").arg(getenv("HOME")).arg(path));
+    }
+#elif defined(Q_WS_X11) || defined(Q_OS_LINUX)
     // If the current user is root, return the system fixture dir.
     // Otherwise return a path under user's home dir.
     if (geteuid() == 0 && QLCFile::hasWindowManager())
@@ -237,6 +262,92 @@ QDir QLCFile::userDirectory(QString path, QString fallBackPath, QStringList exte
     dir.setNameFilters(extensions);
 
     return dir;
+}
+
+bool QLCFile::setUserDataFolder(const QString &folderUri)
+{
+#if defined(Q_OS_ANDROID)
+    /* Rebuild the tree URI in its canonical (encoded) form,
+       which is the one the access was granted for */
+    QJniObject uri = QJniObject::callStaticObjectMethod("android/net/Uri", "parse",
+                        "(Ljava/lang/String;)Landroid/net/Uri;",
+                        QJniObject::fromString(folderUri).object<jstring>());
+    if (uri.isValid() == false)
+        return false;
+
+    QJniObject treeId = QJniObject::callStaticObjectMethod("android/provider/DocumentsContract",
+                        "getTreeDocumentId", "(Landroid/net/Uri;)Ljava/lang/String;", uri.object());
+    QJniObject authority = uri.callObjectMethod("getAuthority", "()Ljava/lang/String;");
+    if (treeId.isValid() == false || authority.isValid() == false)
+        return false;
+
+    QJniObject treeUri = QJniObject::callStaticObjectMethod("android/provider/DocumentsContract",
+                        "buildTreeDocumentUri", "(Ljava/lang/String;Ljava/lang/String;)Landroid/net/Uri;",
+                        authority.object(), treeId.object());
+    if (treeUri.isValid() == false)
+        return false;
+
+    /* The Qt folder dialog keeps only the read access across restarts.
+       Keep the write access too (FLAG_GRANT_READ_URI_PERMISSION | FLAG_GRANT_WRITE_URI_PERMISSION) */
+    QJniObject context(QNativeInterface::QAndroidApplication::context());
+    QJniObject resolver = context.callObjectMethod("getContentResolver",
+                                                   "()Landroid/content/ContentResolver;");
+    resolver.callMethod<void>("takePersistableUriPermission", "(Landroid/net/Uri;I)V",
+                              treeUri.object(), jint(0x01 | 0x02));
+
+    QDir treeDir(treeUri.toString());
+    if (treeDir.exists() == false)
+        return false;
+
+    /* User files go in a QLC+ folder created in the selected one
+       (e.g. Documents/QLC+), unless the selected folder is already QLC+ */
+    QString userFolder = treeDir.path();
+    if (treeId.toString().section('/', -1).section(':', -1) != "QLC+")
+    {
+        if (QDir(treeDir.filePath("QLC+")).exists() == false && treeDir.mkpath("QLC+") == false)
+            return false;
+        userFolder = treeDir.filePath("QLC+");
+    }
+
+    /* Copy the user files stored so far in the app private folder.
+       Existing files are not replaced, and the private copies are kept
+       since the definitions loaded in this session still refer to them */
+    QDir privateDir(QString("%1/%2").arg(getenv("HOME")).arg(USERQLCPLUSDIR));
+    QDir userDir(userFolder);
+    for (const QString &subDir : privateDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+    {
+        QDir srcDir(privateDir.filePath(subDir));
+        for (const QString &name : srcDir.entryList(QDir::Files))
+        {
+            QDir dstDir(userDir.filePath(subDir));
+            if (dstDir.exists() == false)
+                userDir.mkpath(subDir);
+            if (QFile::exists(dstDir.filePath(name)))
+                continue;
+
+            QFile src(srcDir.filePath(name));
+            QFile dst(dstDir.filePath(name));
+            if (src.open(QIODevice::ReadOnly) && dst.open(QIODevice::WriteOnly))
+                dst.write(src.readAll());
+        }
+    }
+
+    QSettings().setValue(SETTINGS_ANDROID_USERFOLDER, userFolder);
+    return true;
+#else
+    Q_UNUSED(folderUri)
+    return false;
+#endif
+}
+
+bool QLCFile::hasUserDataFolder()
+{
+#if defined(Q_OS_ANDROID)
+    QString folderUri = QSettings().value(SETTINGS_ANDROID_USERFOLDER).toString();
+    return folderUri.isEmpty() == false && QDir(folderUri).exists();
+#else
+    return true;
+#endif
 }
 
 QString QLCFile::fileUrlPrefix()

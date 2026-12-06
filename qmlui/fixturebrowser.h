@@ -31,7 +31,7 @@ class FixtureBrowser final : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QStringList manufacturers READ manufacturers CONSTANT)
+    Q_PROPERTY(QStringList manufacturers READ manufacturers NOTIFY manufacturersChanged)
     Q_PROPERTY(int manufacturerIndex READ manufacturerIndex WRITE setManufacturerIndex NOTIFY manufacturerIndexChanged)
     Q_PROPERTY(QString selectedManufacturer READ selectedManufacturer WRITE setSelectedManufacturer NOTIFY selectedManufacturerChanged)
 
@@ -63,6 +63,13 @@ public:
     QStringList modelsList();
 
     Q_INVOKABLE bool isUserDefinition(QString manufacturer, QString model);
+
+    /** Copy the fixture definition at $fileUrl (local file or content URI)
+     *  into the user fixtures folder and add it to the definitions cache */
+    Q_INVOKABLE bool importDefinition(QString fileUrl);
+
+    /** Reload the browser lists from the definitions cache */
+    void refreshDefinitions();
 
     QString selectedModel() const;
     void setSelectedModel(QString selectedModel);
@@ -99,6 +106,7 @@ public:
     QVariant searchTreeModel() const;
 
 signals:
+    void manufacturersChanged();
     void manufacturerIndexChanged(int manufacturerIndex);
     void selectedManufacturerChanged(QString selectedManufacturer);
 

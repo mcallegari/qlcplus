@@ -57,6 +57,7 @@ public:
 signals:
     void loadProject(QByteArray xmlData);
     void storeAutostartProject(QString fileName);
+    void fixtureDefinitionStored();
 
 protected slots:
     void slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp) override;
@@ -102,6 +103,7 @@ protected:
     void sendMatrixState(const VCAnimation *animation) const;
     void handleAutostartProject(const QString &path) override;
     void handleProjectLoad(const QByteArray &projectXml) override;
+    bool storeFixtureDefinition(const QString &fxName, const QByteArray &fixtureXML) override;
 
     QByteArray getVCJson();
     QJsonObject baseWidgetToJson(const VCWidget *widget);

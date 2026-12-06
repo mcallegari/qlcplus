@@ -311,7 +311,11 @@ public:
         NetProjectTransfer,
         NetProjectChanging,
         NetProjectLoaded,
-        NetProjectRequest
+        NetProjectRequest,
+        NetFixtureListRequest,
+        NetFixtureList,
+        NetFixtureRequest,
+        NetFixtureTransfer
     };
 
     Q_ENUM(ActionCodes)

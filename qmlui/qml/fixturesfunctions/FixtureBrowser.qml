@@ -26,11 +26,45 @@ import "."
 
 Rectangle
 {
+    id: browserRoot
     anchors.fill: parent
     color: "transparent"
 
     property int manufacturerIndex: fixtureBrowser.manufacturerIndex
     property string selectedModel
+    property var importFileDialog: null
+
+    /* Android only: fixtures are imported into a shared storage folder
+       (e.g. Documents/QLC+), which is asked only the first time */
+    function importFixture()
+    {
+        if (qlcplus.hasUserDataFolder())
+            openImportFileDialog()
+        else
+            mainView.requestUserDataFolder(qsTr("Import a fixture definition."), openImportFileDialog)
+    }
+
+    function openImportFileDialog()
+    {
+        if (importFileDialog === null)
+        {
+            importFileDialog = Qt.createComponent("qrc:/AndroidFileDialog.qml").createObject(browserRoot)
+            importFileDialog.title = qsTr("Import a fixture definition")
+            importFileDialog.fileAccepted.connect(function(selected) {
+                if (fixtureBrowser.importDefinition(selected.toString()))
+                    showImportResult(qsTr("Fixture definition imported."))
+                else
+                    showImportResult(qsTr("The selected file is not a valid fixture definition."))
+            })
+        }
+        importFileDialog.open()
+    }
+
+    function showImportResult(message)
+    {
+        importResultPopup.message = message
+        importResultPopup.open()
+    }
 
     CustomPopupDialog
     {
@@ -38,6 +72,14 @@ Rectangle
         standardButtons: Dialog.Ok
         title: qsTr("Error")
         message: qsTr("Address overlapping detected.\nPlease set another DMX address.")
+        onAccepted: close()
+    }
+
+    CustomPopupDialog
+    {
+        id: importResultPopup
+        standardButtons: Dialog.Ok
+        title: qsTr("Import a fixture definition")
         onAccepted: close()
     }
 
@@ -118,6 +160,17 @@ Rectangle
             faColor: "limegreen"
             tooltip: qsTr("Create a new fixture definition")
             onClicked: qlcplus.createFixture()
+        }
+
+        IconButton
+        {
+            visible: Qt.platform.os === "android"
+            width: height
+            height: toolBar.height - 2
+            faSource: FontAwesome.fa_file_import
+            faColor: UISettings.fgMain
+            tooltip: qsTr("Import a fixture definition")
+            onClicked: browserRoot.importFixture()
         }
 
         IconButton

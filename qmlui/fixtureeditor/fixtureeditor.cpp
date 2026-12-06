@@ -68,7 +68,7 @@ FixtureEditor::~FixtureEditor()
 
 QString FixtureEditor::userFolder() const
 {
-    return m_doc->fixtureDefCache()->userDefinitionDirectory().absolutePath();
+    return m_doc->fixtureDefCache()->userDefinitionDirectory().path();
 }
 
 QString FixtureEditor::workingPath() const

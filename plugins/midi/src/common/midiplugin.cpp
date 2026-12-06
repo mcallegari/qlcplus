@@ -533,7 +533,7 @@ void MidiPlugin::loadMidiTemplates(const QDir& dir)
     QStringListIterator it(dir.entryList());
     while (it.hasNext() == true)
     {
-        QString path = dir.absoluteFilePath(it.next());
+        QString path = dir.filePath(it.next());
         qDebug() << "[MIDI] Loading MIDI template:" << path;
 
         MidiTemplate* templ;

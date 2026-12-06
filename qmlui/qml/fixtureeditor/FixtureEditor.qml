@@ -112,6 +112,32 @@ Rectangle
         }
     }
 
+    /* Definitions are saved in the user folder. On Android the system picker
+       can't reach it, so they are saved there directly */
+    function saveDefinition(opMode)
+    {
+        var fileName = editor.editorView.fileName
+
+        if (Qt.platform.os === "android")
+        {
+            if (opMode === App.SaveMode && fileName.startsWith(fixtureEditor.userFolder))
+                editor.save("")
+            else
+                editor.save(fixtureEditor.userFolder + "/" +
+                            editor.editorView.manufacturer.replace(/ /g, "-") + "-" +
+                            editor.editorView.model.replace(/ /g, "-") + ".qxf")
+        }
+        else if (opMode === App.SaveMode && fileName !== "")
+        {
+            editor.save("")
+        }
+        else
+        {
+            dialogCurrentFolder = fixtureEditor.userFolder
+            openDialog(opMode)
+        }
+    }
+
     function handleAccept()
     {
         console.log("Selected file: " + dialogSelectedFile)
@@ -135,7 +161,6 @@ Rectangle
             case App.SaveAsMode:
             {
                 editor.save(dialogSelectedFile)
-                qlcplus.reloadFixture(dialogSelectedFile)
             }
             break
         }
@@ -201,8 +226,7 @@ Rectangle
                 {
                     if (editRef.fileName === "")
                     {
-                        dialogCurrentFolder = fixtureEditor.workingPath
-                        openDialog(App.SaveMode)
+                        saveDefinition(App.SaveMode)
                     }
                     else
                     {
@@ -299,18 +323,7 @@ Rectangle
                 entryText: qsTr("Save definition")
                 autoExclusive: false
                 checkable: false
-                onClicked:
-                {
-                    if (editor.editorView.fileName === "")
-                    {
-                        dialogCurrentFolder = fixtureEditor.workingPath
-                        openDialog(App.SaveMode)
-                    }
-                    else
-                    {
-                        editor.save("")
-                    }
-                }
+                onClicked: saveDefinition(App.SaveMode)
             }
             MenuBarEntry
             {
@@ -318,11 +331,7 @@ Rectangle
                 entryText: qsTr("Save definition as...")
                 autoExclusive: false
                 checkable: false
-                onClicked:
-                {
-                    dialogCurrentFolder = fixtureEditor.workingPath + "/" + editor.editorView.fileName
-                    openDialog(App.SaveAsMode)
-                }
+                onClicked: saveDefinition(App.SaveAsMode)
             }
             // filler
             Rectangle

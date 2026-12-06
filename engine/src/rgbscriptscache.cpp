@@ -68,7 +68,7 @@ bool RGBScriptsCache::load(const QDir& dir)
             qDebug() << "    " << file << " skipped (special file or does not end on *.js)";
             continue;
         }
-        QFile absFile(dir.absoluteFilePath(file));
+        QFile absFile(dir.filePath(file));
         QString absFilename = absFile.fileName();
 
         if (m_scriptsMap.value(absFilename).isEmpty())

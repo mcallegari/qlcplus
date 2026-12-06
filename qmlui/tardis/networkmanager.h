@@ -237,7 +237,8 @@ public:
      *  with no user interaction, until QLC+ is closed */
     Q_INVOKABLE bool setClientAccess(QString sessionId, bool allow, int accessMask,
                                      bool remember = false);
-    Q_INVOKABLE bool sendWorkspaceToClient(QString sessionId, QString filename);
+    Q_INVOKABLE bool sendWorkspaceToClient(QString sessionId, QString filename,
+                                           int actionCode = Tardis::NetProjectTransfer);
 
     /** Tell every connected client that this server is about to replace its
      *  workspace, so they can clear their contents before the new project
@@ -350,6 +351,7 @@ signals:
     void accessMaskChanged(int mask);
     void requestProjectLoad(QByteArray &data);
     void storeAutostartProject(QString fileName);
+    void fixtureDefinitionStored();
 
     /** Emitted on a client when the server announces it is replacing its
      *  workspace. The client is expected to clear its own contents */
@@ -368,6 +370,14 @@ private:
     /** Project transfer variables */
     QByteArray m_projectData;
     int m_projectSize;
+
+    /** Before the project, the client asks the server the list of the fixture
+     *  definitions it uses, then requests the missing ones one at a time */
+    bool requestFixturesFromServer();
+    void requestNextFixtureDef();
+
+    /** Definitions (manufacturer, model) still to be received */
+    QList<StringStringPair> m_missingDefs;
 };
 
 #endif /* NETWORKMANAGER_H */

@@ -445,6 +445,16 @@ public:
     Q_INVOKABLE void editFixture(QString manufacturer, QString model);
     Q_INVOKABLE void closeFixtureEditor();
 
+    /** Android: user files are stored in a shared storage folder
+     *  picked by the user. See QLCFile::setUserDataFolder */
+    Q_INVOKABLE bool hasUserDataFolder() const;
+    Q_INVOKABLE bool setUserDataFolder(QString folderUri);
+
+signals:
+    /** Android: custom files have been stored but the user
+     *  folder has not been picked yet */
+    void userDataFolderRequested();
+
 private:
     FixtureEditor *m_fixtureEditor;
 };

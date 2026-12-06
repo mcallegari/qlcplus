@@ -784,7 +784,7 @@ int InputOutputManager::outputPatchesCount(int universe) const
 
 QString InputOutputManager::profileUserFolder()
 {
-    return m_ioMap->userProfileDirectory().absolutePath();
+    return m_ioMap->userProfileDirectory().path();
 }
 
 void InputOutputManager::createInputProfile()
@@ -820,7 +820,7 @@ bool InputOutputManager::saveInputProfile()
         return false;
 
     QDir dir(InputOutputMap::userProfileDirectory());
-    QString absPath = QString("%1/%2-%3%4").arg(dir.absolutePath())
+    QString absPath = QString("%1/%2-%3%4").arg(dir.path())
                        .arg(m_editProfile->manufacturer())
                        .arg(m_editProfile->model())
                        .arg(KExtInputProfile);
@@ -895,7 +895,7 @@ QVariant InputOutputManager::universeInputProfiles(int universe)
             profileMap.insert("name", name);
             profileMap.insert("line", name);
             profileMap.insert("plugin", type);
-            if (ip->path().startsWith(pSysPath.absolutePath()))
+            if (ip->path().startsWith(pSysPath.path()))
                 profileMap.insert("isUser", false);
             else
                 profileMap.insert("isUser", true);

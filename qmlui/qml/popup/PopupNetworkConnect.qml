@@ -227,8 +227,7 @@ CustomPopupDialog
                         var allowedSession = sessionId
                         deciding = true
                         popupRoot.close()
-                        if (networkManager.setClientAccess(allowedSession, true, access, alwaysCheck.checked))
-                            qlcplus.slotClientProjectRequest(allowedSession)
+                        networkManager.setClientAccess(allowedSession, true, access, alwaysCheck.checked)
                     }
                 }
             }

@@ -140,6 +140,23 @@ public:
      */
     static QDir userDirectory(QString path, QString fallBackPath, QStringList extensions);
 
+    /**
+     * Android only: set the shared storage folder picked by the user
+     * (a content tree URI, e.g. Documents) where a QLC+ folder is created
+     * to store user files. Read and write access to the folder is kept
+     * across restarts, and the user files stored so far in the app
+     * private folder are copied there.
+     *
+     * @return true on success, false on failure or on other platforms
+     */
+    static bool setUserDataFolder(const QString& folderUri);
+
+    /**
+     * Return true if user files can be stored. On Android this requires
+     * a shared storage folder set with setUserDataFolder
+     */
+    static bool hasUserDataFolder();
+
     /** @brief Return a OS dependent prefix used for local file URLs.
       *        Linux and macOS needs "file://", while Windows needs "file:///" */
     static QString fileUrlPrefix();

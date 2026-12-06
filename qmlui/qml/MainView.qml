@@ -50,6 +50,43 @@ Rectangle
     {
         target: qlcplus
         function onDocumentCleared() { UIState.reset() }
+        function onUserDataFolderRequested()
+        {
+            requestUserDataFolder(qsTr("Custom fixtures have been received."), null)
+        }
+    }
+
+    /** Android: ask the user for the folder (e.g. Documents) where a QLC+ folder
+      * is created to store the user files. $onGranted is called on success */
+    property var userFolderDialog: null
+    property var userFolderGranted: null
+
+    function requestUserDataFolder(reason, onGranted)
+    {
+        userFolderGranted = onGranted
+        userFolderPopup.message = reason + "\n" +
+            qsTr("Select a folder (e.g. Documents) where QLC+ will create a \"QLC+\" folder to store your custom files.\n" +
+                 "You will be asked only once.")
+        userFolderPopup.open()
+    }
+
+    function openUserFolderDialog()
+    {
+        if (userFolderDialog === null)
+        {
+            userFolderDialog = Qt.createQmlObject("import Qt.labs.platform as Labs; Labs.FolderDialog { }", mainView)
+            userFolderDialog.currentFolder = "content://com.android.externalstorage.documents/document/primary%3ADocuments"
+            userFolderDialog.accepted.connect(function() {
+                if (qlcplus.setUserDataFolder(userFolderDialog.folder.toString()) === false)
+                {
+                    userFolderErrorPopup.open()
+                    return
+                }
+                if (userFolderGranted)
+                    userFolderGranted()
+            })
+        }
+        userFolderDialog.open()
     }
 
     property bool showWizardVisible: false
@@ -648,6 +685,23 @@ Rectangle
         message: qsTr("The UI scaling factor has been automatically set to %1x to fit this screen.\n" +
                       "It can be adjusted in the UI Settings panel, from the Actions menu.")
                  .arg(UISettings.scalingFactor.toFixed(2))
+        standardButtons: Dialog.Ok
+    }
+
+    CustomPopupDialog
+    {
+        id: userFolderPopup
+        width: mainView.width / 2
+        title: qsTr("Custom files folder")
+        onAccepted: openUserFolderDialog()
+    }
+
+    CustomPopupDialog
+    {
+        id: userFolderErrorPopup
+        width: mainView.width / 2
+        title: qsTr("Error")
+        message: qsTr("Unable to access the selected folder.")
         standardButtons: Dialog.Ok
     }
 

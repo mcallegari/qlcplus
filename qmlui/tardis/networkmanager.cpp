@@ -25,6 +25,7 @@
 #include <QUuid>
 #include <QTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QDateTime>
 
 #include "networkmanager.h"
@@ -35,6 +36,10 @@
 #include "doc.h"
 #include "inputoutputmap.h"
 #include "webaccess-qml.h"
+#include "qlcfixturedefcache.h"
+#include "qlcfixturedef.h"
+#include "fixture.h"
+#include "qlcfile.h"
 
 #define DEFAULT_UDP_PORT    9997
 #define DEFAULT_TCP_PORT    9998
@@ -543,6 +548,8 @@ bool NetworkManager::startServerType(int type)
         });
         connect(m_webAccess, &WebAccessQml::storeAutostartProject,
                 this, &NetworkManager::storeAutostartProject);
+        connect(m_webAccess, &WebAccessQml::fixtureDefinitionStored,
+                this, &NetworkManager::fixtureDefinitionStored);
         setServerStartedMask(m_serverStartedMask | WebServer);
         return true;
     }
@@ -736,7 +743,40 @@ bool NetworkManager::requestProjectFromServer()
     return sendTCPPacket(m_tcpSocket, packet, m_encryptPackets);
 }
 
-bool NetworkManager::sendWorkspaceToClient(QString sessionId, QString filename)
+bool NetworkManager::requestFixturesFromServer()
+{
+    if (m_hostType != ClientHostType || m_tcpSocket == nullptr)
+        return false;
+
+    qDebug() << "[TCP] Requesting the project fixture definitions to the server";
+
+    QByteArray packet;
+    m_packetizer->initializePacket(packet, Tardis::NetFixtureListRequest);
+
+    m_missingDefs.clear();
+    setClientStatus(DownloadingProject);
+
+    return sendTCPPacket(m_tcpSocket, packet, m_encryptPackets);
+}
+
+void NetworkManager::requestNextFixtureDef()
+{
+    /* All the definitions are available: the project can be loaded */
+    if (m_missingDefs.isEmpty())
+    {
+        requestProjectFromServer();
+        return;
+    }
+
+    qDebug() << "[TCP] Requesting fixture definition" << m_missingDefs.first();
+
+    QByteArray packet;
+    m_packetizer->initializePacket(packet, Tardis::NetFixtureRequest);
+    m_packetizer->addSection(packet, QVariant::fromValue(m_missingDefs.first()));
+    sendTCPPacket(m_tcpSocket, packet, m_encryptPackets);
+}
+
+bool NetworkManager::sendWorkspaceToClient(QString sessionId, QString filename, int actionCode)
 {
     QByteArray packet;
     int pktCounter = 0;
@@ -753,7 +793,7 @@ bool NetworkManager::sendWorkspaceToClient(QString sessionId, QString filename)
     if (!workspace.exists())
     {
         qWarning() << "[TCP] Cannot send workspace:" << filename << "does not exist";
-        m_packetizer->initializePacket(packet, Tardis::NetProjectTransfer);
+        m_packetizer->initializePacket(packet, actionCode);
         m_packetizer->addSection(packet, QVariant(0));
         m_packetizer->addSection(packet, QVariant(0));
         sendTCPPacket(host->tcpSocket, packet, m_encryptPackets);
@@ -771,7 +811,7 @@ bool NetworkManager::sendWorkspaceToClient(QString sessionId, QString filename)
     while (!workspace.atEnd())
     {
         QByteArray data = workspace.read(WORKSPACE_CHUNK_SIZE);
-        m_packetizer->initializePacket(packet, Tardis::NetProjectTransfer);
+        m_packetizer->initializePacket(packet, actionCode);
         if (pktCounter == 0)
         {
             m_packetizer->addSection(packet, QVariant(0));
@@ -1234,9 +1274,9 @@ void NetworkManager::slotProcessTCPPackets()
             {
                 if (!paramsList.isEmpty() && paramsList.at(0).toString() == "Success")
                 {
-                    setClientStatus(DownloadingProject);
                     if (paramsList.count() > 1)
                         emit accessMaskChanged(paramsList.at(1).toInt());
+                    requestFixturesFromServer();
                 }
                 else
                 {
@@ -1255,6 +1295,7 @@ void NetworkManager::slotProcessTCPPackets()
                  * transferred now belongs to the workspace being replaced */
                 m_projectData.clear();
                 m_projectSize = 0;
+                m_missingDefs.clear();
                 setClientStatus(DownloadingProject);
 
                 emit requestProjectClear();
@@ -1266,7 +1307,7 @@ void NetworkManager::slotProcessTCPPackets()
                     break;
 
                 qDebug() << "[TCP] Server finished loading a project. Requesting it";
-                requestProjectFromServer();
+                requestFixturesFromServer();
             }
             break;
             case Tardis::NetProjectRequest:
@@ -1289,9 +1330,93 @@ void NetworkManager::slotProcessTCPPackets()
                 emit clientProjectRequest(session->sessionId);
             }
             break;
+            case Tardis::NetFixtureListRequest:
+            {
+                if (m_hostType != ServerHostType)
+                    break;
+
+                if (session == nullptr || !session->isAuthenticated)
+                {
+                    qWarning() << "[TCP] Dropping fixture list request from an"
+                               << "unauthenticated native session";
+                    break;
+                }
+
+                /* One entry per definition used by the project. Generic
+                 * definitions (dimmers, RGB panels) have no file to send */
+                QList<QLCFixtureDef *> defs;
+                QByteArray reply;
+                m_packetizer->initializePacket(reply, Tardis::NetFixtureList);
+
+                for (Fixture *fixture : m_doc->fixtures())
+                {
+                    QLCFixtureDef *def = fixture->fixtureDef();
+                    if (def == nullptr || def->definitionSourceFile().isEmpty() || defs.contains(def))
+                        continue;
+
+                    defs.append(def);
+                    m_packetizer->addSection(reply,
+                        QVariant::fromValue(StringStringPair(def->manufacturer(), def->model())));
+                }
+
+                sendTCPPacket(session->tcpSocket, reply, m_encryptPackets);
+            }
+            break;
+            case Tardis::NetFixtureList:
+            {
+                if (m_hostType != ClientHostType)
+                    break;
+
+                m_missingDefs.clear();
+                for (const QVariant &item : std::as_const(paramsList))
+                {
+                    StringStringPair name = item.value<StringStringPair>();
+                    if (m_doc->fixtureDefCache()->fixtureDef(name.first, name.second) == nullptr)
+                        m_missingDefs.append(name);
+                }
+
+                qDebug() << "[TCP] Missing fixture definitions:" << m_missingDefs.count();
+                requestNextFixtureDef();
+            }
+            break;
+            case Tardis::NetFixtureRequest:
+            {
+                if (m_hostType != ServerHostType || paramsList.isEmpty())
+                    break;
+
+                if (session == nullptr || !session->isAuthenticated)
+                {
+                    qWarning() << "[TCP] Dropping fixture request from an"
+                               << "unauthenticated native session";
+                    break;
+                }
+
+                /* Only the definitions used by the project are sent. A missing
+                 * one is answered with an empty transfer, so the client goes on */
+                StringStringPair name = paramsList.at(0).value<StringStringPair>();
+                QString fileName;
+
+                for (Fixture *fixture : m_doc->fixtures())
+                {
+                    QLCFixtureDef *def = fixture->fixtureDef();
+                    if (def != nullptr && def->manufacturer() == name.first && def->model() == name.second)
+                    {
+                        fileName = def->definitionSourceFile();
+                        break;
+                    }
+                }
+
+                sendWorkspaceToClient(session->sessionId, fileName, Tardis::NetFixtureTransfer);
+            }
+            break;
             case Tardis::NetProjectTransfer:
+            case Tardis::NetFixtureTransfer:
             {
                 if (m_hostType != ClientHostType || paramsList.count() < 2)
+                    break;
+
+                /* Definitions are expected only when requested */
+                if (actionCode == Tardis::NetFixtureTransfer && m_missingDefs.isEmpty())
                     break;
 
                 int seqType = paramsList.at(0).toInt();
@@ -1299,14 +1424,14 @@ void NetworkManager::slotProcessTCPPackets()
                 if (seqType == 0)
                 {
                     m_projectSize = paramsList.at(1).toInt();
-                    if (m_projectSize == 0)
+                    if (m_projectSize == 0 && actionCode == Tardis::NetProjectTransfer)
                     {
                         setClientStatus(Connected);
                         emit connectionsCountChanged();
                         break;
                     }
                     m_projectData.clear();
-                    m_projectData.append(paramsList.at(2).toByteArray());
+                    m_projectData.append(paramsList.value(2).toByteArray());
                 }
                 else
                     m_projectData.append(paramsList.at(1).toByteArray());
@@ -1315,6 +1440,26 @@ void NetworkManager::slotProcessTCPPackets()
 
                 if (seqType == 2 || m_projectData.length() == m_projectSize)
                 {
+                    /* Store the definition in the user folder, which also reloads the
+                     * user definitions. A missing or partial one is skipped, then the
+                     * next one is requested. QFileInfo drops any path in the names */
+                    if (actionCode == Tardis::NetFixtureTransfer)
+                    {
+                        StringStringPair name = m_missingDefs.takeFirst();
+                        QString fileName = QFileInfo(QString("%1-%2%3").arg(name.first.replace(" ", "-"),
+                                                     name.second.replace(" ", "-"), KExtFixture)).fileName();
+
+                        if (m_projectSize > 0 && m_projectData.length() == m_projectSize &&
+                            m_doc->fixtureDefCache()->storeFixtureDef(fileName, QString::fromUtf8(m_projectData)))
+                            emit fixtureDefinitionStored();
+                        else
+                            qWarning() << "[TCP] Fixture definition" << fileName << "not received";
+
+                        m_projectData.clear();
+                        requestNextFixtureDef();
+                        break;
+                    }
+
                     /* Never load a partial project: doing so silently drops
                      * whole sections (Monitor, Virtual Console, ...) and looks
                      * like data corruption to the user */

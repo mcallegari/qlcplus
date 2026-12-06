@@ -136,7 +136,7 @@ bool QLCFixtureDefCache::storeFixtureDef(const QString& filename, const QString&
 {
     QDir userFolder = userDefinitionDirectory();
 
-    QFile file(userFolder.absoluteFilePath(filename));
+    QFile file(userFolder.filePath(filename));
     if (file.open(QIODevice::WriteOnly | QIODevice::Text) == false)
         return false;
 
@@ -246,7 +246,7 @@ bool QLCFixtureDefCache::load(const QDir& dir)
     QStringListIterator it(dir.entryList());
     while (it.hasNext() == true)
     {
-        QString path(dir.absoluteFilePath(it.next()));
+        QString path(dir.filePath(it.next()));
 
         if (path.toLower().endsWith(KExtFixture) == true)
             loadQXF(path, true);

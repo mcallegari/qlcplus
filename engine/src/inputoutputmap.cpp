@@ -834,7 +834,7 @@ void InputOutputMap::loadProfiles(const QDir& dir)
         QLCInputProfile* prof;
         QString path;
 
-        path = dir.absoluteFilePath(it.next());
+        path = dir.filePath(it.next());
         prof = QLCInputProfile::loader(path);
         if (prof != NULL)
         {

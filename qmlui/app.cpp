@@ -220,14 +220,19 @@ void App::startup()
             this, &App::slotClientAccessRequest);
     connect(m_networkManager, &NetworkManager::clientAccessRequestCancelled,
             this, &App::slotClientAccessRequestCancelled);
-    connect(m_networkManager, &NetworkManager::clientAutoAuthorized,
-            this, &App::slotClientProjectRequest);
     connect(m_networkManager, &NetworkManager::accessMaskChanged, this, &App::setAccessMask);
     connect(m_networkManager, &NetworkManager::requestProjectLoad, this, &App::slotLoadDocFromMemory);
     connect(m_networkManager, &NetworkManager::requestProjectClear, this, &App::slotClearDocFromNetwork);
     connect(m_networkManager, &NetworkManager::clientProjectRequest, this, &App::slotClientProjectRequest);
     connect(m_networkManager, &NetworkManager::storeAutostartProject,
             this, &App::slotSaveAutostart);
+    connect(m_networkManager, &NetworkManager::fixtureDefinitionStored,
+            m_fixtureBrowser, &FixtureBrowser::refreshDefinitions);
+    connect(m_networkManager, &NetworkManager::fixtureDefinitionStored, this, [this]()
+    {
+        if (QLCFile::hasUserDataFolder() == false)
+            emit userDataFolderRequested();
+    });
 
     m_tardis = new Tardis(this, m_doc, m_networkManager, m_fixtureManager, m_functionManager,
                           m_contextManager, m_simpleDesk, m_showManager, m_virtualConsole);
@@ -1447,9 +1452,22 @@ void App::closeFixtureEditor()
         m_fixtureEditor = nullptr;
     }
 
+    // show the definitions saved in the editor
+    m_fixtureBrowser->refreshDefinitions();
+
     // reload the QLC+ main view
     //setSource(QUrl("qrc:/MainView.qml"));
     QMetaObject::invokeMethod(rootObject(), "switchToContext",
                               Q_ARG(QVariant, "FIXANDFUNC"),
                               Q_ARG(QVariant, "qrc:/FixturesAndFunctions.qml"));
+}
+
+bool App::hasUserDataFolder() const
+{
+    return QLCFile::hasUserDataFolder();
+}
+
+bool App::setUserDataFolder(QString folderUri)
+{
+    return QLCFile::setUserDataFolder(folderUri);
 }

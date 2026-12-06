@@ -2133,7 +2133,7 @@ bool FixtureManager::loadColorFilters(const QDir &dir, bool user)
     QStringListIterator it(dir.entryList());
     while (it.hasNext() == true)
     {
-        QString path(dir.absoluteFilePath(it.next()));
+        QString path(dir.filePath(it.next()));
 
         if (path.toLower().endsWith(KExtColorFilters) == true)
         {
@@ -2201,7 +2201,7 @@ void FixtureManager::addColorFiltersFile()
     newFilter->setName(tr("New filters %1").arg(newID));
     newFilter->setIsUser(true);
 
-    QString targetName = QString("%1%2%3%4").arg(userColorFiltersDirectory().absolutePath())
+    QString targetName = QString("%1%2%3%4").arg(userColorFiltersDirectory().path())
                                             .arg(QDir::separator())
                                             .arg(newFilter->name().replace(' ', '_'))
                                             .arg(KExtColorFilters);
@@ -2878,7 +2878,7 @@ bool FixtureManager::saveChannelModifier(QString name, QVariantList values)
     }
 
     QString filename = QString("%1/%2%3")
-            .arg(QLCModifiersCache::userTemplateDirectory().absolutePath())
+            .arg(QLCModifiersCache::userTemplateDirectory().path())
             .arg(trimmedName)
             .arg(KExtModifierTemplate);
 

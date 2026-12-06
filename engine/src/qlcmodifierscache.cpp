@@ -81,7 +81,7 @@ bool QLCModifiersCache::load(const QDir& dir, bool systemTemplates)
     QStringListIterator it(dir.entryList());
     while (it.hasNext() == true)
     {
-        QString path(dir.absoluteFilePath(it.next()));
+        QString path(dir.filePath(it.next()));
 
         if (path.toLower().endsWith(KExtModifierTemplate) == true)
         {

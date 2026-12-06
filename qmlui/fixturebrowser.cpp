@@ -21,10 +21,12 @@
 #include <QQuickItem>
 #include <QQmlContext>
 #include <QDebug>
+#include <QUrl>
 
 #include "fixturebrowser.h"
 #include "qlcfixturemode.h"
 #include "qlcfixturedef.h"
+#include "qlcfile.h"
 #include "treemodelitem.h"
 #include "treemodel.h"
 #include "doc.h"
@@ -107,6 +109,48 @@ QStringList FixtureBrowser::modelsList()
 bool FixtureBrowser::isUserDefinition(QString manufacturer, QString model)
 {
     return m_defCache[manufacturer].value(model, false);
+}
+
+bool FixtureBrowser::importDefinition(QString fileUrl)
+{
+    QString path = fileUrl.startsWith("file:") ? QUrl(fileUrl).toLocalFile() : fileUrl;
+
+    QLCFixtureDef def;
+    if (def.loadXML(path) != QFile::NoError || def.modes().isEmpty())
+    {
+        qWarning() << "[FixtureBrowser] Invalid fixture definition:" << path;
+        return false;
+    }
+
+    QFile file(path);
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text) == false)
+        return false;
+    QString data = QString::fromUtf8(file.readAll());
+    file.close();
+
+    QString fileName = QString("%1-%2%3").arg(def.manufacturer().replace(" ", "-"),
+                                              def.model().replace(" ", "-"), KExtFixture);
+
+    QLCFixtureDefCache *defCache = m_doc->fixtureDefCache();
+    if (defCache->storeFixtureDef(fileName, data) == false)
+        return false;
+
+    // storeFixtureDef doesn't replace an existing definition, so update it
+    def.setDefinitionSourceFile(defCache->userDefinitionDirectory().filePath(fileName));
+    def.setIsUser(true);
+    def.setLoaded(true);
+    defCache->reloadOrAddFixtureDef(&def);
+
+    refreshDefinitions();
+
+    return true;
+}
+
+void FixtureBrowser::refreshDefinitions()
+{
+    m_defCache.clear();
+    emit manufacturersChanged();
+    emit modelsListChanged();
 }
 
 QString FixtureBrowser::selectedModel() const
