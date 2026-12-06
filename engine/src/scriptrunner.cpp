@@ -41,7 +41,7 @@ static const int GC_INTERVAL_MS = 5000;
 ScriptRunner::ScriptRunner(Doc *doc, const QString &content, QObject *parent)
     : QThread(parent)
     , m_doc(doc)
-    , m_content(content)
+    , m_content(escapeSystemCommands(content))
     , m_running(false)
     , m_engine(NULL)
     , m_stopOnExit(true)
@@ -559,6 +559,69 @@ bool ScriptRunner::setFunctionAttribute(quint32 fID, QString attributeName, floa
     return true;
 }
 
+QString ScriptRunner::escapeSystemCommands(const QString &content)
+{
+    static const QString method = QStringLiteral("Engine.systemCommand");
+    QString result;
+    int pos = 0;
+
+    while (true)
+    {
+        int idx = content.indexOf(method, pos);
+        if (idx == -1)
+            break;
+
+        // skip to the opening parenthesis and then to the first argument
+        int i = idx + method.length();
+        while (i < content.length() && content.at(i).isSpace())
+            i++;
+        if (i >= content.length() || content.at(i) != '(')
+        {
+            result.append(content.mid(pos, i - pos));
+            pos = i;
+            continue;
+        }
+        i++;
+        while (i < content.length() && content.at(i).isSpace())
+            i++;
+
+        result.append(content.mid(pos, i - pos));
+        pos = i;
+
+        // only a string literal can be escaped (not a variable or expression)
+        if (i >= content.length() || (content.at(i) != '"' && content.at(i) != '\''))
+            continue;
+
+        QChar quote = content.at(i);
+        result.append(quote);
+        i++;
+
+        while (i < content.length() && content.at(i) != quote && content.at(i) != '\n')
+        {
+            QChar c = content.at(i);
+            if (c == '\\' && i + 1 < content.length() &&
+                (content.at(i + 1) == '\\' || content.at(i + 1) == quote))
+            {
+                // keep "\\" and escaped quotes as they are
+                result.append(c);
+                result.append(content.at(i + 1));
+                i += 2;
+                continue;
+            }
+
+            if (c == '\\')
+                result.append("\\\\");
+            else
+                result.append(c);
+            i++;
+        }
+        pos = i;
+    }
+
+    result.append(content.mid(pos));
+    return result;
+}
+
 bool ScriptRunner::systemCommand(QString command)
 {
     if (m_running == false)
@@ -566,47 +629,41 @@ bool ScriptRunner::systemCommand(QString command)
 
     qDebug() << Q_FUNC_INFO;
 
-    // tokenize the command by splitting the base
-    // program name and the arguments
-    QStringList tokens = command.split(" ");
-    if (tokens.count() == 0)
-        return false;
-
-    QString programName = tokens.first();
-    QString multiPartArg;
-    QStringList programArgs;
-    for (int i = 1; i < tokens.size(); i++)
+    // tokenize the command on whitespace. Single quotes group
+    // a token containing spaces (program name included,
+    // e.g. 'C:\Program Files\VideoLAN\VLC\vlc.exe')
+    QStringList tokens;
+    QString current;
+    bool inQuotes = false;
+    bool hasToken = false;
+    for (const QChar &c : command)
     {
-        QString token = tokens.at(i);
-        if (token.startsWith("'") && token.endsWith("'"))
+        if (c == '\'')
         {
-            programArgs << token.mid(1, token.length() - 2);
+            inQuotes = !inQuotes;
+            hasToken = true;
         }
-        else if (token.startsWith("'"))
+        else if (c.isSpace() && inQuotes == false)
         {
-            multiPartArg.clear();
-            multiPartArg.append(token.mid(1));
+            if (hasToken)
+                tokens << current;
+            current.clear();
+            hasToken = false;
         }
         else
         {
-            if (multiPartArg.isEmpty())
-                programArgs << token;
-            else
-            {
-                multiPartArg.append(" ");
-                if (token.endsWith("'"))
-                {
-                    multiPartArg.append(token.mid(0, token.length() - 1));
-                    programArgs << multiPartArg;
-                    multiPartArg.clear();
-                }
-                else
-                {
-                    multiPartArg.append(token);
-                }
-            }
+            current.append(c);
+            hasToken = true;
         }
     }
+    if (hasToken)
+        tokens << current;
+
+    if (tokens.isEmpty())
+        return false;
+
+    QString programName = tokens.takeFirst();
+    QStringList programArgs = tokens;
 
 #if !defined(Q_OS_IOS)
     qint64 pid;

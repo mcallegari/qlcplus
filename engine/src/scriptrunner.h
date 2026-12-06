@@ -272,6 +272,14 @@ private:
      */
     void maybeCollectGarbage();
 
+    /**
+     * Make the string literal passed to Engine.systemCommand() a "raw" string,
+     * so users can write plain Windows paths (C:\Program Files\...) without
+     * JS eating the backslashes: every single backslash is doubled before
+     * evaluation. Already escaped "\\" and escaped quotes are left untouched.
+     */
+    static QString escapeSystemCommands(const QString &content);
+
 private:
     Doc *m_doc;
     QString m_content;
