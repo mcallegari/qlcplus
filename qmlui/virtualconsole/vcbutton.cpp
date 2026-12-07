@@ -434,12 +434,14 @@ void VCButton::requestStateChange(bool pressed)
             {
                 if (state() == Inactive && pressed == true)
                 {
+                    adjustFunctionIntensity(f, intensity());
                     f->flash(m_doc->masterTimer(), flashOverrides(), flashForceLTP());
                     setState(Active);
                 }
                 else if (state() == Active && pressed == false)
                 {
                     f->unFlash(m_doc->masterTimer());
+                    resetIntensityOverrideAttribute();
                     setState(Inactive);
                 }
             }
