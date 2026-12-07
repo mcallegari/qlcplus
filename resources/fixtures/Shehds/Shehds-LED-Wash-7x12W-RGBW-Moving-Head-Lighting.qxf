@@ -41,7 +41,7 @@
   <Capability Min="0" Max="249">Unspecified</Capability>
   <Capability Min="250" Max="255">Reset</Capability>
  </Channel>
- <Mode Name="10 Channels">
+ <Mode Name="10 Channel">
   <Channel Number="0">Pan</Channel>
   <Channel Number="1">Tilt</Channel>
   <Channel Number="2">Strobe</Channel>
@@ -53,7 +53,7 @@
   <Channel Number="8">Pan/Tilt speed</Channel>
   <Channel Number="9">Reset</Channel>
  </Mode>
- <Mode Name="15 Channels">
+ <Mode Name="15 Channel">
   <Channel Number="0">Pan</Channel>
   <Channel Number="1">Pan fine</Channel>
   <Channel Number="2">Tilt</Channel>

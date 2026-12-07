@@ -30,7 +30,7 @@
   <Group Byte="0">Speed</Group>
   <Capability Min="0" Max="255">Function Speed Adjustment - CH9</Capability>
  </Channel>
- <Mode Name="10 Channels">
+ <Mode Name="10 Channel">
   <Channel Number="0">Master dimmer</Channel>
   <Channel Number="1">Red</Channel>
   <Channel Number="2">Green</Channel>
@@ -42,7 +42,7 @@
   <Channel Number="8">Auto Modes</Channel>
   <Channel Number="9" ActsOn="8">Auto Mode Speed</Channel>
  </Mode>
- <Mode Name="6 Channels">
+ <Mode Name="6 Channel">
   <Channel Number="0">Red</Channel>
   <Channel Number="1">Green</Channel>
   <Channel Number="2">Blue</Channel>
