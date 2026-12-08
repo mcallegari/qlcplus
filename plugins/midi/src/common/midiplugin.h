@@ -139,6 +139,9 @@ public:
     bool canConfigure() const override;
 
     /** @reimp */
+    void rescanDevices() override;
+
+    /** @reimp */
     void setParameter(quint32 universe, quint32 line, Capability type, QString name, QVariant value) override;
 
     /*************************************************************************

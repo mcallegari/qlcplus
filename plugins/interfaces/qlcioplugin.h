@@ -330,6 +330,13 @@ public:
     virtual bool canConfigure() const;
 
     /**
+     * Rescan the devices handled by the plugin, to detect the ones
+     * plugged/unplugged after the plugin initialization.
+     * The default implementation does nothing.
+     */
+    virtual void rescanDevices();
+
+    /**
      * Set an arbitrary parameter useful for the plugin. This is similar
      * to Qt's setProperty
      *

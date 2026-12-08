@@ -172,6 +172,7 @@ public:
     Q_INVOKABLE void setInputProfile(int universe, QString profileName);
 
     Q_INVOKABLE void configurePlugin(bool input);
+    Q_INVOKABLE void rescanDevices();
 
     bool inputCanConfigure() const;
     bool outputCanConfigure() const;

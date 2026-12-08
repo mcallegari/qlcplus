@@ -112,7 +112,7 @@ signals:
      * Devices
      *********************************************************************/
 public:
-    void rescanDevices();
+    void rescanDevices() override;
 
 protected:
     HIDDevice* device(const QString& path) const;

@@ -75,7 +75,7 @@ public:
 
 private:
     /** Attempt to find all uDMX devices */
-    void rescanDevices();
+    void rescanDevices() override;
 
     /** Get a UDMXDevice entry by its usbdev struct */
     UDMXDevice* device(libusb_device *usbdev) const;

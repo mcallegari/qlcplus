@@ -741,6 +741,12 @@ void InputOutputManager::configurePlugin(bool input)
     }
 }
 
+void InputOutputManager::rescanDevices()
+{
+    for (QLCIOPlugin *plugin : m_doc->ioPluginCache()->plugins())
+        plugin->rescanDevices();
+}
+
 bool InputOutputManager::inputCanConfigure() const
 {
     if (m_selectedUniverseIndex == -1)

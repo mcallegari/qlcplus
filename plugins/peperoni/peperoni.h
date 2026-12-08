@@ -107,7 +107,7 @@ public:
      * Devices
      *********************************************************************/
 public:
-    void rescanDevices();
+    void rescanDevices() override;
 
 protected:
     /** Get a PeperoniDevice entry by its usbdev struct, or NULL */

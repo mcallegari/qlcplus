@@ -132,6 +132,10 @@ bool QLCIOPlugin::canConfigure() const
     return false;
 }
 
+void QLCIOPlugin::rescanDevices()
+{
+}
+
 void QLCIOPlugin::setParameter(quint32 universe, quint32 line,
                                Capability type, QString name, QVariant value)
 {

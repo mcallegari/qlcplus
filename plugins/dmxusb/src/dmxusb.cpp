@@ -313,6 +313,11 @@ void DMXUSB::configure()
     emit configurationChanged();
 }
 
+void DMXUSB::rescanDevices()
+{
+    rescanWidgets();
+}
+
 bool DMXUSB::canConfigure() const
 {
     return true;

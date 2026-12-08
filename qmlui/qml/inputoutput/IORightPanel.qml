@@ -103,6 +103,31 @@ SidePanel
 
             IconButton
             {
+                z: 2
+                visible: showPluginsButton
+                width: iconSize
+                height: iconSize
+                faSource: FontAwesome.fa_arrows_rotate
+                faColor: UISettings.fgMain
+                tooltip: qsTr("Rescan the input/output devices")
+                onClicked:
+                {
+                    ioManager.rescanDevices()
+                    // reload the open sources lists
+                    for (const panel of [leftPanel, rightSidePanel])
+                    {
+                        if (panel.isOpen)
+                        {
+                            const tmpSource = panel.loaderSource
+                            panel.loaderSource = ""
+                            panel.loaderSource = tmpSource
+                        }
+                    }
+                }
+            }
+
+            IconButton
+            {
                 faSource: checked ? FontAwesome.fa_eye_slash : FontAwesome.fa_eye
                 faColor: UISettings.fgMain
                 bgColor: "green"
