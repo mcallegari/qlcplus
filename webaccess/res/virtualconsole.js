@@ -360,7 +360,28 @@ function slVchange(id) {
  websocket.send(sldMsg);
 }
 
+// Slider held by the user: value echoes from QLC+ lag behind the pointer and
+// would pull it back while dragging, so keep the latest and apply on release
+var heldSlider = null;
+
+document.addEventListener("pointerdown", function(ev) {
+ var knob = ev.target.closest(".pieWrapper");
+ heldSlider = { id: knob ? knob.getAttribute("data") : ev.target.id };
+}, true);
+
+["pointerup", "pointercancel"].forEach(function(type) {
+ document.addEventListener(type, function() {
+  var held = heldSlider;
+  heldSlider = null;
+  if (held && held.value) wsSetSliderValue(held.id, held.value[0], held.value[1]);
+ }, true);
+});
+
 function wsSetSliderValue(id, sliderValue, displayValue) {
+ if (heldSlider && heldSlider.id === id) {
+  heldSlider.value = [sliderValue, displayValue];
+  return;
+ }
  var obj = document.getElementById(id);
  obj.value = sliderValue;
  var labelObj = document.getElementById("slv" + id);

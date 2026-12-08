@@ -103,6 +103,7 @@ const state = {
   projectPoll: null,
   projectLoaded: false,
   pixelDensity: 1,
+  heldSlider: null,
 };
 
 const vcRoot = document.getElementById("vcRoot");
@@ -727,6 +728,11 @@ function renderSlider(widget) {
   const trackWrap = document.createElement("div");
   trackWrap.className = "slider-track";
   if (widget.inverted && !isKnob) trackWrap.style.rotate = "180deg";
+  // value echoes from QLC+ lag behind the pointer and would pull the slider
+  // back while dragging: updateSlider keeps the latest one until release
+  trackWrap.addEventListener("pointerdown", () => {
+    state.heldSlider = { id: String(widget.id) };
+  });
 
   if (!isKnob) {
     input = document.createElement("input");
@@ -2704,7 +2710,19 @@ function updateButtonState(id, stateValue) {
   widget.data.state = val;
 }
 
+["pointerup", "pointercancel"].forEach((type) =>
+  window.addEventListener(type, () => {
+    const held = state.heldSlider;
+    state.heldSlider = null;
+    if (held && held.value) updateSlider(held.id, held.value[0], held.value[1]);
+  }, true)
+);
+
 function updateSlider(id, value, displayValue) {
+  if (state.heldSlider && state.heldSlider.id === String(id)) {
+    state.heldSlider.value = [value, displayValue];
+    return;
+  }
   const widget = state.widgets[id];
   if (!widget) return;
   const val = parseInt(value, 10);
