@@ -87,6 +87,9 @@ public:
     Q_INVOKABLE void removeLastUniverse();
     Q_INVOKABLE int  universesCount();
 
+    /** Set the passthrough mode of the universe with the given ID */
+    Q_INVOKABLE void setPassthroughMode(quint32 universeId, int mode);
+
     /** Get/Set the global output blackout state */
     bool blackout() const;
     void setBlackout(bool blackout);

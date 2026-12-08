@@ -225,6 +225,19 @@ int InputOutputManager::universesCount()
     return m_ioMap->universesCount();
 }
 
+void InputOutputManager::setPassthroughMode(quint32 universeId, int mode)
+{
+    Universe *universe = m_ioMap->universe(universeId);
+    if (universe == nullptr)
+        return;
+
+    if (universe->passthroughMode() == Universe::PassthroughMode(mode))
+        return;
+
+    universe->setPassthroughMode(Universe::PassthroughMode(mode));
+    m_doc->setModified();
+}
+
 bool InputOutputManager::blackout() const
 {
     return m_blackout;

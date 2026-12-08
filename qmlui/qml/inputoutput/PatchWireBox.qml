@@ -30,17 +30,19 @@ Canvas
 
     property int patchesNumber: 0
     property bool showFeedback: false
+    property color wireColor: "yellow"
 
     onPatchesNumberChanged: requestPaint()
     onShowFeedbackChanged: requestPaint()
+    onWireColorChanged: requestPaint()
 
     onPaint:
     {
         var nodeSize = 8
         var halfNode = nodeSize / 2
         var vCenter = (height / 2) - halfNode
-        context.strokeStyle = "yellow"
-        context.fillStyle = "yellow"
+        context.strokeStyle = wireColor
+        context.fillStyle = wireColor
         context.lineWidth = 3
         context.beginPath()
         context.clearRect(0, 0, width, height)

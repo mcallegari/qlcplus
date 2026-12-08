@@ -43,6 +43,9 @@ CustomComboBox
 
     delegateHeight: UISettings.iconSizeDefault
 
+    property color buttonColor: UISettings.bgLight
+    property color textIconColor: UISettings.fgMain
+
     onDisplayTextChanged: buttonBox.tooltip = displayText
     Component.onCompleted: updateFromValue()
 
@@ -53,6 +56,7 @@ CustomComboBox
         {
             id: buttonBox
             anchors.fill: parent
+            bgColor: buttonColor
             imgSource: currentIcon
             faSource: currentFAIcon
 
@@ -61,6 +65,7 @@ CustomComboBox
                 height: parent.height * 0.75
                 anchors.centerIn: parent
                 label: currentTextIcon
+                labelColor: textIconColor
                 fontSize: parent.height * 0.75
                 fontBold: true
             }

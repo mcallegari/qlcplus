@@ -219,14 +219,28 @@ Rectangle
         {
             id: passthrough
             anchors.fill: parent
-            visible: ptCheckButton.checked
+            visible: universe ? universe.passthroughMode !== Universe.PassthroughOFF : false
             contextType: "2d"
+
+            // the wire color tells the passthrough mode
+            property color wireColor: {
+                if (!universe)
+                    return "yellow"
+                switch (universe.passthroughMode)
+                {
+                    case Universe.PassthroughLTP: return "limegreen"
+                    case Universe.PassthroughOverwrite: return "orangered"
+                    default: return "yellow"
+                }
+            }
+
+            onWireColorChanged: requestPaint()
 
             onPaint:
             {
                 var vCenter = (height / 2) - 4
                 var wireMargin = width / 20
-                context.strokeStyle = "yellow"
+                context.strokeStyle = wireColor
                 context.lineWidth = 3
                 context.beginPath()
                 context.clearRect(0, 0, width, height)
@@ -241,19 +255,25 @@ Rectangle
             }
         }
 
-        IconButton
+        IconPopupButton
         {
-            id: ptCheckButton
+            id: ptModeButton
             anchors.bottom: parent.bottom
             anchors.right: parent.right
-            checkedColor: UISettings.selection
-            width: UISettings.iconSizeMedium * 0.8
+            width: UISettings.iconSizeMedium * 1.8
             height: UISettings.iconSizeMedium * 0.8
-            faSource: FontAwesome.fa_arrow_right_long
-            checkable: true
-            tooltip: qsTr("Enable/Disable passthrough")
-            checked: universe ? universe.passthrough : false
-            onToggled: if (universe) universe.passthrough = checked
+            buttonColor: passthrough.visible ? passthrough.wireColor : UISettings.bgLight
+            textIconColor: passthrough.visible ? "black" : UISettings.fgMain
+
+            model: [
+                { mLabel: qsTr("Passthrough off"), mTextIcon: "→", mValue: Universe.PassthroughOFF },
+                { mLabel: qsTr("HTP merge"), mTextIcon: "HTP→", mValue: Universe.PassthroughHTP },
+                { mLabel: qsTr("LTP merge"), mTextIcon: "LTP→", mValue: Universe.PassthroughLTP },
+                { mLabel: qsTr("Overwrite"), mTextIcon: "OVR→", mValue: Universe.PassthroughOverwrite }
+            ]
+
+            currValue: universe ? universe.passthroughMode : Universe.PassthroughOFF
+            onValueChanged: (value) => { if (universe) ioManager.setPassthroughMode(universe.id, value) }
         }
 
         IconButton
@@ -295,6 +315,8 @@ Rectangle
         z: 10
 
         patchesNumber: outputPatchesNumber
+        // tell the passthrough mode on the output side too
+        wireColor: passthrough.visible ? passthrough.wireColor : "yellow"
     }
 
     // area containing the output patches

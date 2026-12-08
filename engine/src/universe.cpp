@@ -50,7 +50,7 @@ Universe::Universe(quint32 id, GrandMaster *gm, QObject *parent)
     , m_id(id)
     , m_name(QString("Universe %1").arg(id + 1))
     , m_grandMaster(gm)
-    , m_passthrough(false)
+    , m_passthroughMode(PassthroughOFF)
     , m_monitor(false)
     , m_inputPatch(NULL)
     , m_fbPatch(NULL)
@@ -148,36 +148,81 @@ bool Universe::hasChanged() const
     return changed;
 }
 
-void Universe::setPassthrough(bool enable)
+bool Universe::passthrough() const
 {
-    if (enable == m_passthrough)
+    return m_passthroughMode != PassthroughOFF;
+}
+
+Universe::PassthroughMode Universe::passthroughMode() const
+{
+    return m_passthroughMode;
+}
+
+void Universe::setPassthroughMode(PassthroughMode mode)
+{
+    if (mode == m_passthroughMode)
         return;
 
-    qDebug() << "Set universe" << id() << "passthrough to" << enable;
+    qDebug() << "Set universe" << id() << "passthrough mode to" << mode;
 
-    disconnectInputPatch();
+    const bool enable = (mode != PassthroughOFF);
+    const bool toggled = (enable != passthrough());
+
+    if (toggled)
+        disconnectInputPatch();
 
     if (enable && m_passthroughValues.isNull())
     {
-        // When passthrough is disabled, we don't release the array, since it's only ~512 B and
+        // When passthrough is disabled, we don't release the arrays, since they're only ~512 B and
         // we would have to synchronize with other threads
 
-        // When enabling passthrough, make sure the array is allocated BEFORE m_passthrough is set to
-        // true. That way we only have to check for m_passthrough, and do not need to check
+        // When enabling passthrough, make sure the arrays are allocated BEFORE m_passthroughMode is set.
+        // That way we only have to check for m_passthroughMode, and do not need to check
         // m_passthroughValues.isNull()
         m_passthroughValues.reset(new QByteArray(UNIVERSE_SIZE, char(0)));
+        m_passthroughInputOwned.reset(new QByteArray(UNIVERSE_SIZE, char(0)));
+        m_passthroughLastPreGMValues.reset(new QByteArray(UNIVERSE_SIZE, char(0)));
     }
 
-    m_passthrough = enable;
+    if (mode == PassthroughLTP)
+        resetPassthroughOwners();
 
-    connectInputPatch();
+    m_passthroughMode = mode;
 
-    emit passthroughChanged();
+    if (toggled)
+        connectInputPatch();
+
+    // recompute the output values with the new mode, since
+    // some of them (e.g. channel defaults) are not rewritten every tick
+    for (int i = 0; i < m_usedChannels; i++)
+        updatePostGMValue(i);
+
+    emit passthroughModeChanged();
 }
 
-bool Universe::passthrough() const
+void Universe::resetPassthroughOwners()
 {
-    return m_passthrough;
+    // QLC+ owns its current values, the input owns the channels where it has a value
+    memcpy(m_passthroughLastPreGMValues->data(), m_preGMValues->constData(), UNIVERSE_SIZE);
+    for (int i = 0; i < UNIVERSE_SIZE; i++)
+        (*m_passthroughInputOwned)[i] = m_passthroughValues->at(i) != 0 ? 1 : 0;
+}
+
+void Universe::updatePassthroughOwners()
+{
+    for (int i = 0; i < m_usedChannels; i++)
+    {
+        const char value = m_preGMValues->at(i);
+        if (value == m_passthroughLastPreGMValues->at(i))
+            continue;
+
+        (*m_passthroughLastPreGMValues)[i] = value;
+        if (m_passthroughInputOwned->at(i))
+        {
+            (*m_passthroughInputOwned)[i] = 0;
+            updatePostGMValue(i);
+        }
+    }
 }
 
 void Universe::setMonitor(bool enable)
@@ -353,6 +398,9 @@ void Universe::processFaders(uint elapsedMs)
     foreach (const QSharedPointer<GenericFader> &fader, activeFaders)
         fader->write(this, elapsedMs);
 
+    if (m_passthroughMode == PassthroughLTP)
+        updatePassthroughOwners();
+
     bool dataChanged = hasChanged();
     const QByteArray postGM = QByteArray::fromRawData(m_postGMValues->constData(), m_usedChannels);
     dumpOutput(postGM, dataChanged);
@@ -402,13 +450,13 @@ void Universe::reset()
     m_preGMValues->fill(0);
     m_blackoutValues->fill(0);
 
-    if (m_passthrough)
+    if (passthrough())
         (*m_postGMValues) = (*m_passthroughValues);
     else
         m_postGMValues->fill(0);
 
     m_modifiers.fill(NULL, UNIVERSE_SIZE);
-    m_passthrough = false; // not releasing m_passthroughValues, see comment in setPassthrough
+    m_passthroughMode = PassthroughOFF; // not releasing m_passthroughValues, see comment in setPassthroughMode
 }
 
 void Universe::reset(int address, int range)
@@ -428,16 +476,11 @@ void Universe::reset(int address, int range)
 
 void Universe::applyPassthroughValues(int address, int range)
 {
-    if (!m_passthrough)
+    if (!passthrough())
         return;
 
     for (int i = address; i < address + range && i < UNIVERSE_SIZE; i++)
-    {
-        if (static_cast<uchar>(m_postGMValues->at(i)) < static_cast<uchar>(m_passthroughValues->at(i))) // HTP merge
-        {
-            (*m_postGMValues)[i] = (*m_passthroughValues)[i];
-        }
-    }
+        (*m_postGMValues)[i] = static_cast<char>(applyPassthrough(i, static_cast<uchar>(m_postGMValues->at(i))));
 }
 
 void Universe::zeroIntensityChannels()
@@ -548,13 +591,21 @@ uchar Universe::applyModifiers(int channel, uchar value)
 
 uchar Universe::applyPassthrough(int channel, uchar value)
 {
-    if (m_passthrough)
+    if (!passthrough())
+        return value;
+
+    const uchar passthroughValue = static_cast<uchar>(m_passthroughValues->at(channel));
+
+    switch (m_passthroughMode)
     {
-        const uchar passthroughValue = static_cast<uchar>(m_passthroughValues->at(channel));
-        if (value < passthroughValue) // HTP merge
-        {
+        case PassthroughOFF:
+            break;
+        case PassthroughHTP:
+            return qMax(value, passthroughValue);
+        case PassthroughLTP:
+            return m_passthroughInputOwned->at(channel) ? passthroughValue : value;
+        case PassthroughOverwrite:
             return passthroughValue;
-        }
     }
 
     return value;
@@ -747,7 +798,7 @@ void Universe::flushInput()
 
 void Universe::slotInputValueChanged(quint32 universe, quint32 channel, uchar value, const QString &key)
 {
-    if (m_passthrough)
+    if (passthrough())
     {
         if (universe == m_id)
         {
@@ -756,6 +807,10 @@ void Universe::slotInputValueChanged(quint32 universe, quint32 channel, uchar va
 
             if (channel >= m_usedChannels)
                 m_usedChannels = channel + 1;
+
+            // LTP: an input change takes the channel
+            if (static_cast<uchar>(m_passthroughValues->at(channel)) != value)
+                (*m_passthroughInputOwned)[channel] = 1;
 
             (*m_passthroughValues)[channel] = value;
 
@@ -771,7 +826,7 @@ void Universe::connectInputPatch()
     if (m_inputPatch == NULL)
         return;
 
-    if (!m_passthrough)
+    if (!passthrough())
         connect(m_inputPatch, SIGNAL(inputValueChanged(quint32,quint32,uchar,const QString&)),
                 this, SIGNAL(inputValueChanged(quint32,quint32,uchar,QString)));
     else
@@ -784,7 +839,7 @@ void Universe::disconnectInputPatch()
     if (m_inputPatch == NULL)
         return;
 
-    if (!m_passthrough)
+    if (!passthrough())
         disconnect(m_inputPatch, SIGNAL(inputValueChanged(quint32,quint32,uchar,const QString&)),
                 this, SIGNAL(inputValueChanged(quint32,quint32,uchar,QString)));
     else
@@ -1120,18 +1175,17 @@ bool Universe::loadXML(QXmlStreamReader &root, int index, InputOutputMap *ioMap)
     if (attrs.hasAttribute(KXMLQLCUniverseName))
         setName(attrs.value(KXMLQLCUniverseName).toString());
 
-    if (attrs.hasAttribute(KXMLQLCUniversePassthrough))
-    {
-        if (attrs.value(KXMLQLCUniversePassthrough).toString() == KXMLQLCTrue ||
-            attrs.value(KXMLQLCUniversePassthrough).toString() == "1")
-            setPassthrough(true);
-        else
-            setPassthrough(false);
-    }
+    // Passthrough is either missing (off) or the merge mode.
+    // For backward compatibility, True/1 mean HTP and False/0 mean off
+    const QString ptValue = attrs.value(KXMLQLCUniversePassthrough).toString();
+    if (ptValue == KXMLQLCUniversePassthroughLTP)
+        setPassthroughMode(PassthroughLTP);
+    else if (ptValue == KXMLQLCUniversePassthroughOverwrite)
+        setPassthroughMode(PassthroughOverwrite);
+    else if (ptValue == KXMLQLCUniversePassthroughHTP || ptValue == KXMLQLCTrue || ptValue == "1")
+        setPassthroughMode(PassthroughHTP);
     else
-    {
-        setPassthrough(false);
-    }
+        setPassthroughMode(PassthroughOFF);
 
     while (root.readNextStartElement())
     {
@@ -1296,7 +1350,14 @@ bool Universe::saveXML(QXmlStreamWriter *doc) const
     doc->writeAttribute(KXMLQLCUniverseID, QString::number(id()));
 
     if (passthrough() == true)
-        doc->writeAttribute(KXMLQLCUniversePassthrough, KXMLQLCTrue);
+    {
+        if (passthroughMode() == PassthroughLTP)
+            doc->writeAttribute(KXMLQLCUniversePassthrough, KXMLQLCUniversePassthroughLTP);
+        else if (passthroughMode() == PassthroughOverwrite)
+            doc->writeAttribute(KXMLQLCUniversePassthrough, KXMLQLCUniversePassthroughOverwrite);
+        else
+            doc->writeAttribute(KXMLQLCUniversePassthrough, KXMLQLCUniversePassthroughHTP);
+    }
 
     if (inputPatch() != NULL)
     {
