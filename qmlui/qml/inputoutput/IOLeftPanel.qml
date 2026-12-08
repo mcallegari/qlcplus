@@ -136,6 +136,21 @@ SidePanel
 
             IconButton
             {
+                id: inputMonitorButton
+                z: 2
+                visible: showPluginsButton && ioMgrContainer.inputPatched
+                width: iconSize
+                height: iconSize
+                faSource: FontAwesome.fa_wave_square
+                faColor: UISettings.fgMain
+                checkable: true
+                checked: ioMgrContainer.inputMonitorVisible
+                tooltip: qsTr("Monitor the universe input values")
+                onToggled: ioMgrContainer.inputMonitorVisible = checked
+            }
+
+            IconButton
+            {
                 id: inputConfigureButton
                 z: 2
                 visible: ioManager.inputCanConfigure

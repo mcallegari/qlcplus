@@ -29,6 +29,11 @@ Rectangle
     color: "transparent"
 
     property string contextName: "IOMGR"
+    property bool inputMonitorVisible: false
+    property var selectedUniverse: null
+    property bool inputPatched: selectedUniverse && selectedUniverse.inputPatch ? true : false
+
+    onInputPatchedChanged: if (!inputPatched) inputMonitorVisible = false
 
     function showAudioConfiguration(input)
     {
@@ -82,6 +87,7 @@ Rectangle
                     leftPanel.showAudioButton = true
                     rightPanel.showPluginsButton = false
                     rightPanel.showAudioButton = true
+                    ioMgrContainer.selectedUniverse = null
                 }
             }
             Repeater
@@ -101,6 +107,7 @@ Rectangle
                                 rightPanel.universeIndex = index
                                 rightPanel.showPluginsButton = true
                                 rightPanel.showAudioButton = false
+                                ioMgrContainer.selectedUniverse = universe
 
                                 audioItem.isSelected = false
                             }
@@ -113,6 +120,18 @@ Rectangle
             }
         }
         ScrollBar.vertical: CustomScrollBar { }
+    }
+
+    /* Input monitor covering the output side */
+    InputMonitor
+    {
+        x: parent.width - width
+        z: 6
+        height: parent.height
+        defaultWidth: parent.width - leftPanel.width - (mainFlickable.width / 2)
+        maximumWidth: parent.width - leftPanel.width
+        visible: ioMgrContainer.inputMonitorVisible
+        onCloseRequest: ioMgrContainer.inputMonitorVisible = false
     }
 
     /* Bottom container to drag a patch and delete it */

@@ -248,6 +248,7 @@
     <file alias="OutputPatchItem.qml">qml/inputoutput/OutputPatchItem.qml</file>
     <file alias="InputPatchItem.qml">qml/inputoutput/InputPatchItem.qml</file>
     <file alias="PatchWireBox.qml">qml/inputoutput/PatchWireBox.qml</file>
+    <file alias="InputMonitor.qml">qml/inputoutput/InputMonitor.qml</file>
 
     <!-- Virtual Console -->
     <file alias="VirtualConsole.qml">qml/virtualconsole/VirtualConsole.qml</file>

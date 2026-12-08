@@ -22,6 +22,7 @@
 
 #include <QStringList>
 #include <QQuickItem>
+#include <QMutex>
 #include <QVariant>
 
 #include "previewcontext.h"
@@ -177,13 +178,23 @@ public:
     bool inputCanConfigure() const;
     bool outputCanConfigure() const;
 
+    /** Return the input values received on the selected universe */
+    Q_INVOKABLE QVariantList inputMonitorValues();
+
 signals:
     void inputCanConfigureChanged();
     void outputCanConfigureChanged();
 
+protected slots:
+    void slotInputMonitorValueChanged(quint32 universe, quint32 channel, uchar value, const QString& key);
+
 private:
     void clearInputList();
     void clearOutputList();
+
+    /** The last input values received, per universe */
+    QHash<quint32, QByteArray> m_inputMonitorValues;
+    QMutex m_inputMonitorMutex;
 
     /*********************************************************************
      * Input Profiles
