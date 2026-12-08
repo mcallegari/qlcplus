@@ -836,6 +836,8 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
                 }
                 else
                 {
+                    // never go beyond the slider range (e.g. a low limit protecting a lamp)
+                    value = qBound(int(slider->rangeLowLimit()), value, int(slider->rangeHighLimit()));
                     slider->setValue(value, true, true);
                 }
             }

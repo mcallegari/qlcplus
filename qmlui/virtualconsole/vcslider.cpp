@@ -593,7 +593,7 @@ void VCSlider::setIsOverriding(bool enable)
         if (m_isOverriding)
         {
             removeActiveFaders();
-            setValue(m_monitorValue, false, false);
+            setValue(qBound(int(rangeLowLimit()), int(m_monitorValue), int(rangeHighLimit())), false, false);
         }
         else
         {
@@ -1371,7 +1371,9 @@ void VCSlider::writeDMXLevel(MasterTimer* timer, QList<Universe *> universes)
 
             if (m_isOverriding == false)
             {
-                setValue(m_monitorValue, false, true);
+                // keep the raw DMX value for the monitor bar,
+                // but never move the slider beyond its range
+                setValue(qBound(int(rangeLowLimit()), int(m_monitorValue), int(rangeHighLimit())), false, true);
                 return;
             }
         }
