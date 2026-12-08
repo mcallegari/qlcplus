@@ -1171,7 +1171,8 @@ void ContextManager::setFixturesDistribution(int direction)
         Fixture *fixture = m_doc->fixture(fxID);
         QPointF fxPos = FixtureUtils::item2DPosition(m_monProps, m_monProps->pointOfView(),
                                                      m_monProps->fixturePosition(fxID, headIndex, linkedIndex));
-        QSizeF fxRect = FixtureUtils::item2DDimension(fixture->fixtureMode(), m_monProps->pointOfView());
+        QSizeF fxRect = FixtureUtils::item2DDimension(fixture->type() == QLCFixtureDef::Dimmer ? nullptr : fixture->fixtureMode(),
+                                                      m_monProps->pointOfView());
         qreal pos = direction == Qt::Horizontal ? fxPos.x() : fxPos.y();
         qreal size = direction == Qt::Horizontal ? fxRect.width() : fxRect.height();
         int i = 0;
@@ -1216,7 +1217,8 @@ void ContextManager::setFixturesDistribution(int direction)
         quint16 headIndex = FixtureUtils::itemHeadIndex(itemID);
         quint16 linkedIndex = FixtureUtils::itemLinkedIndex(itemID);
         Fixture *fixture = m_doc->fixture(fxID);
-        QSizeF fxRect = FixtureUtils::item2DDimension(fixture->fixtureMode(), m_monProps->pointOfView());
+        QSizeF fxRect = FixtureUtils::item2DDimension(fixture->type() == QLCFixtureDef::Dimmer ? nullptr : fixture->fixtureMode(),
+                                                      m_monProps->pointOfView());
         qreal size = direction == Qt::Horizontal ? fxRect.width() : fxRect.height();
         QVector3D fxPos = m_monProps->fixturePosition(fxID, headIndex, linkedIndex);
 
