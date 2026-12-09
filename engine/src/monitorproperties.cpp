@@ -70,6 +70,8 @@
 
 #define KXMLQLCMonitorFixtureGelColor   QStringLiteral("GelColor")
 #define KXMLQLCMonitorFixtureFixedZoom  QStringLiteral("FixedZoom")
+#define KXMLQLCMonitorFixtureIcon2D     QStringLiteral("Icon2D")
+#define KXMLQLCMonitorFixtureIconScale  QStringLiteral("Icon2DScale")
 
 #define KXMLQLCMonitorFixtureHiddenFlag     QStringLiteral("Hidden")
 #define KXMLQLCMonitorFixtureInvPanFlag     QStringLiteral("InvertedPan")
@@ -304,6 +306,48 @@ QColor MonitorProperties::fixtureGelColor(quint32 fid, quint16 head, quint16 lin
         quint32 subID = fixtureSubID(head, linked);
         return m_fixtureItems[fid].m_subItems[subID].m_color;
     }
+}
+
+void MonitorProperties::setFixtureIcon(quint32 fid, quint16 head, quint16 linked, QString path)
+{
+    if (head == 0 && linked == 0)
+    {
+        m_fixtureItems[fid].m_baseItem.m_resource = path;
+    }
+    else
+    {
+        quint32 subID = fixtureSubID(head, linked);
+        m_fixtureItems[fid].m_subItems[subID].m_resource = path;
+    }
+}
+
+QString MonitorProperties::fixtureIcon(quint32 fid, quint16 head, quint16 linked) const
+{
+    if (head == 0 && linked == 0)
+    {
+        return m_fixtureItems[fid].m_baseItem.m_resource;
+    }
+    else
+    {
+        quint32 subID = fixtureSubID(head, linked);
+        return m_fixtureItems[fid].m_subItems[subID].m_resource;
+    }
+}
+
+void MonitorProperties::setFixtureIconScale(quint32 fid, quint16 head, quint16 linked, int percent)
+{
+    if (head == 0 && linked == 0)
+        m_fixtureItems[fid].m_baseItem.m_iconScale = percent;
+    else
+        m_fixtureItems[fid].m_subItems[fixtureSubID(head, linked)].m_iconScale = percent;
+}
+
+int MonitorProperties::fixtureIconScale(quint32 fid, quint16 head, quint16 linked) const
+{
+    if (head == 0 && linked == 0)
+        return m_fixtureItems[fid].m_baseItem.m_iconScale;
+
+    return m_fixtureItems[fid].m_subItems[fixtureSubID(head, linked)].m_iconScale;
 }
 
 void MonitorProperties::setFixtureFixedZoom(quint32 fid, quint16 head, quint16 linked, int degrees)
@@ -774,6 +818,13 @@ bool MonitorProperties::loadXML(QXmlStreamReader &root, const Doc *mainDocument)
             if (tAttrs.hasAttribute(KXMLQLCMonitorFixtureFixedZoom))
                 item.m_zoom = tAttrs.value(KXMLQLCMonitorFixtureFixedZoom).toString().toInt();
 
+            if (tAttrs.hasAttribute(KXMLQLCMonitorFixtureIconScale))
+                item.m_iconScale = tAttrs.value(KXMLQLCMonitorFixtureIconScale).toString().toInt();
+
+            if (tAttrs.hasAttribute(KXMLQLCMonitorFixtureIcon2D))
+                item.m_resource = mainDocument->denormalizeComponentPath(
+                                    tAttrs.value(KXMLQLCMonitorFixtureIcon2D).toString());
+
             if (tAttrs.hasAttribute(KXMLQLCMonitorFixtureHiddenFlag))
                 item.m_flags |= HiddenFlag;
             if (tAttrs.hasAttribute(KXMLQLCMonitorFixtureInvPanFlag))
@@ -989,6 +1040,13 @@ bool MonitorProperties::saveXML(QXmlStreamWriter *doc, const Doc *mainDocument) 
 
             if (item.m_zoom > 0)
                 doc->writeAttribute(KXMLQLCMonitorFixtureFixedZoom, QString::number(item.m_zoom));
+
+            if (item.m_iconScale != 100)
+                doc->writeAttribute(KXMLQLCMonitorFixtureIconScale, QString::number(item.m_iconScale));
+
+            if (item.m_resource.isEmpty() == false)
+                doc->writeAttribute(KXMLQLCMonitorFixtureIcon2D,
+                                    mainDocument->normalizeComponentPath(item.m_resource));
 
             doc->writeEndElement();
         }

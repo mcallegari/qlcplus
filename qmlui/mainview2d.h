@@ -21,6 +21,8 @@
 #define MAINVIEW2D_H
 
 #include <QObject>
+#include <QVariantMap>
+#include <QHash>
 #include <QQuickView>
 
 #include "previewcontext.h"
@@ -41,6 +43,8 @@ class MainView2D final : public PreviewContext
     Q_PROPERTY(qreal cellPixels READ cellPixels WRITE setCellPixels NOTIFY cellPixelsChanged)
     Q_PROPERTY(int pointOfView READ pointOfView WRITE setPointOfView NOTIFY pointOfViewChanged)
     Q_PROPERTY(QString backgroundImage READ backgroundImage WRITE setBackgroundImage NOTIFY backgroundImageChanged)
+    Q_PROPERTY(int iconColorMode READ iconColorMode WRITE setIconColorMode NOTIFY iconColorModeChanged)
+    Q_PROPERTY(QString iconFolder READ iconFolder WRITE setIconFolder NOTIFY iconFolderChanged)
 
 public:
     explicit MainView2D(QQuickView *view, Doc *doc, QObject *parent = 0);
@@ -61,6 +65,13 @@ public:
 
     /** Set/update the flags of a fixture item */
     void setFixtureFlags(quint32 itemID, quint32 flags);
+
+    /** Set a custom image to render the fixture item with ID $itemID.
+     *  An empty $path restores the default rendering */
+    void setFixtureIcon(quint32 itemID, QString path);
+
+    /** Set the scale (percent) of the custom icon of the fixture item with ID $itemID */
+    void setFixtureIconScale(quint32 itemID, int percent);
 
     /** Select some Fixtures included in the provided $rect area */
     QList<quint32> selectFixturesRect(QRectF rect) const;
@@ -104,6 +115,20 @@ public:
     int gridUnits() const;
     void setGridUnits(int units);
 
+    /** How custom icons display the light color: 0 = fill the icon, 1 = a dot.
+     *  This is a user preference, saved in the application settings */
+    int iconColorMode() const;
+    void setIconColorMode(int mode);
+
+    /** Folder (URL) where custom icons were last picked from.
+     *  This is a user preference, saved in the application settings */
+    QString iconFolder() const;
+    void setIconFolder(QString folder);
+
+    /** Return the dot to draw on the icon $url when iconColorMode is "dot":
+     *  { valid, x, y (normalized center), r (radius relative to the icon width) } */
+    Q_INVOKABLE QVariantMap iconDot(QString url);
+
     /** Get/Set a temporary value of scaling */
     qreal gridScale() const;
     void setGridScale(qreal gridScale);
@@ -126,6 +151,9 @@ protected:
     /** Update the Quick item selection and reparent for dragging if needed */
     void selectFixture(QQuickItem *fxItem, bool enable) const;
 
+    /** Convert a local path into an URL usable by a QML Image */
+    QString iconUrl(const QString &path) const;
+
     /** For LED bars and RGB panels, set the geometry of $fxItem projecting
      *  its 3D box with position $pos and rotation $rot onto the 2D plane.
      *  Returns false if $fixture is not projected (geometry left untouched) */
@@ -135,6 +163,8 @@ signals:
     void gridSizeChanged();
     void gridPositionChanged();
     void gridUnitsChanged();
+    void iconColorModeChanged();
+    void iconFolderChanged();
     void gridScaleChanged(qreal gridScale);
     void cellPixelsChanged(qreal cellPixels);
     void pointOfViewChanged(int pointOfView);
@@ -145,6 +175,10 @@ public slots:
     void slotRefreshView() override;
 
 private:
+    int m_iconColorMode;
+    QString m_iconFolder;
+    /** Cache of the computed icon dots, by icon URL */
+    QHash<QString, QVariantMap> m_iconDots;
     /** References to the 2D grid item for positioning.
      *  Owned by the QML view, so it must be guarded */
     QPointer<QQuickItem> m_gridItem;

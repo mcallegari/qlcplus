@@ -40,11 +40,26 @@ Rectangle
     property vector3d fxRotation: selFixturesCount === 1 ? contextManager.fixturesRotation : lastRotation
     property vector3d lastRotation
     property int previousGridUnits: MonitorProperties.Meters
+    property string selFixturesIcon: ""
+    property int selFixturesIconScale: 100
+
+    function refreshFixturesIcon()
+    {
+        selFixturesIcon = (contextManager && selFixturesCount) ? contextManager.fixturesIcon() : ""
+        selFixturesIconScale = (contextManager && selFixturesCount) ? contextManager.fixturesIconScale() : 100
+    }
+
+    Connections
+    {
+        target: contextManager
+        function onSelectedFixturesChanged() { settingsRoot.refreshFixturesIcon() }
+    }
 
     Component.onCompleted:
     {
         if (View2D)
             previousGridUnits = View2D.gridUnits
+        refreshFixturesIcon()
     }
 
     onSelFixturesCountChanged:
@@ -214,6 +229,24 @@ Rectangle
                         }
                     }
 
+                    // how custom icons show the light color
+                    RobotoText { height: UISettings.listItemHeight; label: qsTr("Icons color") }
+                    CustomComboBox
+                    {
+                        Layout.fillWidth: true
+                        height: UISettings.listItemHeight
+                        model: [
+                            { mLabel: qsTr("Fill"), mValue: 0 },
+                            { mLabel: qsTr("Dot"), mValue: 1 }
+                        ]
+                        currentIndex: View2D ? View2D.iconColorMode : 0
+                        onCurrentIndexChanged:
+                        {
+                            if (View2D && View2D.iconColorMode !== currentIndex)
+                                View2D.iconColorMode = currentIndex
+                        }
+                    }
+
                     // row 5
                     RobotoText { height: UISettings.listItemHeight; label: qsTr("Point of view") }
                     CustomComboBox
@@ -350,6 +383,114 @@ Rectangle
                         to: 180
                         suffix: "°"
                         onValueModified: contextManager.setFixedZoom(value)
+                    }
+
+                    // custom 2D icon
+                    RobotoText
+                    {
+                        height: UISettings.listItemHeight
+                        label: qsTr("2D icon")
+                    }
+                    RowLayout
+                    {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Rectangle
+                        {
+                            width: UISettings.iconSizeMedium
+                            height: width
+                            color: UISettings.bgMedium
+                            border.width: 1
+                            border.color: UISettings.fgLight
+
+                            Image
+                            {
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                source: settingsRoot.selFixturesIcon
+                                fillMode: Image.PreserveAspectFit
+                                sourceSize: Qt.size(width * 2, height * 2)
+                                asynchronous: true
+                            }
+                        }
+
+                        IconButton
+                        {
+                            width: UISettings.iconSizeMedium
+                            height: width
+                            faSource: FontAwesome.fa_image
+                            faColor: "lightyellow"
+                            tooltip: qsTr("Choose an image for the selected fixtures")
+                            onClicked:
+                            {
+                                // open the dialog in the folder of the current icon,
+                                // or else where an icon was last picked from
+                                var url = settingsRoot.selFixturesIcon
+                                if (url !== "" && url.startsWith("file:"))
+                                    iconFileDialog.currentFolder = url.substring(0, url.lastIndexOf("/"))
+                                else if (View2D && View2D.iconFolder !== "")
+                                    iconFileDialog.currentFolder = View2D.iconFolder
+                                iconFileDialog.open()
+                            }
+
+                            FileDialog
+                            {
+                                id: iconFileDialog
+                                visible: false
+                                title: qsTr("Select a fixture icon")
+                                nameFilters: [ "Image files (*.svg *.png *.jpg *.jpeg *.bmp *.gif)", "All files (*)" ]
+
+                                onAccepted:
+                                {
+                                    var url = iconFileDialog.selectedFile.toString()
+                                    if (View2D)
+                                        View2D.iconFolder = url.substring(0, url.lastIndexOf("/"))
+                                    contextManager.setFixturesIcon(url)
+                                    settingsRoot.refreshFixturesIcon()
+                                }
+                            }
+                        }
+
+                        IconButton
+                        {
+                            width: UISettings.iconSizeMedium
+                            height: width
+                            enabled: settingsRoot.selFixturesIcon !== ""
+                            faSource: FontAwesome.fa_xmark
+                            tooltip: qsTr("Restore the default look")
+                            onClicked:
+                            {
+                                contextManager.setFixturesIcon("")
+                                settingsRoot.refreshFixturesIcon()
+                            }
+                        }
+
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    // custom 2D icon scale
+                    RobotoText
+                    {
+                        height: UISettings.listItemHeight
+                        label: qsTr("Icon size")
+                    }
+                    CustomSpinBox
+                    {
+                        id: fxIconScaleSpin
+                        Layout.fillWidth: true
+                        height: UISettings.listItemHeight
+                        enabled: settingsRoot.selFixturesIcon !== ""
+                        from: 20
+                        to: 400
+                        stepSize: 10
+                        suffix: "%"
+                        value: settingsRoot.selFixturesIconScale
+                        onValueModified:
+                        {
+                            contextManager.setFixturesIconScale(value)
+                            settingsRoot.selFixturesIconScale = value
+                        }
                     }
 
                     // row 3
