@@ -262,6 +262,17 @@ public:
     /** Set the gelatine color for the selected fixtures */
     Q_INVOKABLE void setFixturesGelColor(QColor color);
 
+    /** Set a custom 2D icon (image path or URL) for the selected fixtures.
+     *  An empty string restores the default rendering */
+    Q_INVOKABLE void setFixturesIcon(QString path);
+
+    /** Return the custom 2D icon URL of the first selected fixture, or an empty string */
+    Q_INVOKABLE QString fixturesIcon() const;
+
+    /** Set/Get the scale (percent) of the custom 2D icon of the selected fixtures */
+    Q_INVOKABLE void setFixturesIconScale(int percent);
+    Q_INVOKABLE int fixturesIconScale() const;
+
     /** Set a fixed zoom value for the selected fixtures */
     Q_INVOKABLE void setFixedZoom(int degrees);
 

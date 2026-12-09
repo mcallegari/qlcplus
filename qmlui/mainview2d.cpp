@@ -21,26 +21,38 @@
 #include <QQuickItem>
 #include <QQmlContext>
 #include <QQmlComponent>
+#include <QUrl>
+#include <QSettings>
 
 #include "doc.h"
 #include "tardis.h"
 #include "mainview2d.h"
+#include "iconmaskprovider.h"
 #include "fixtureutils.h"
 #include "qlccapability.h"
 #include "qlcfixturemode.h"
 #include "monitorproperties.h"
+
+#define SETTINGS_ICON_COLOR_MODE "view2d/iconcolormode"
 
 MainView2D::MainView2D(QQuickView *view, Doc *doc, QObject *parent)
     : PreviewContext(view, doc, "2D", parent)
     , m_gridItem(nullptr)
     , m_monProps(doc->monitorProperties())
 {
+    QSettings settings;
+    m_iconColorMode = settings.value(SETTINGS_ICON_COLOR_MODE, 0).toInt();
+
     setGridSize(m_monProps->gridSize());
     setGridScale(1.0);
     setCellPixels(100);
 
     setContextResource("qrc:/2DView.qml");
     setContextTitle(tr("2D View"));
+
+    // silhouettes of the custom fixture icons, used to fill them with the light color
+    if (m_view->engine()->imageProvider(QLatin1String("iconmask")) == nullptr)
+        m_view->engine()->addImageProvider(QLatin1String("iconmask"), new IconMaskProvider());
 
     fixtureComponent = new QQmlComponent(m_view->engine(), QUrl("qrc:/Fixture2DItem.qml"));
     if (fixtureComponent->isError())
@@ -183,9 +195,17 @@ void MainView2D::createFixtureItem(quint32 fxID, quint16 headIndex, quint16 link
     newFixtureItem->setParentItem(m_gridItem);
     newFixtureItem->setProperty("itemID", itemID);
     newFixtureItem->setProperty("fixtureName", fixture->name());
+    // DMX address (1-based) of the item, shown on custom icons
+    newFixtureItem->setProperty("fixtureAddress",
+                                QString::number(fixture->address() + 1));
     bool isVisible = !(itemFlags & MonitorProperties::HiddenFlag) &&
                      (m_universeFilter == Universe::invalid() || fixture->universe() == m_universeFilter);
     newFixtureItem->setProperty("visible", isVisible);
+
+    QString iconPath = m_monProps->fixtureIcon(fxID, headIndex, linkedIndex);
+    if (iconPath.isEmpty() == false)
+        newFixtureItem->setProperty("iconSource", iconUrl(iconPath));
+    newFixtureItem->setProperty("iconScale", m_monProps->fixtureIconScale(fxID, headIndex, linkedIndex));
 
     if (fxMode != nullptr && fixture->type() != QLCFixtureDef::Dimmer)
     {
@@ -272,6 +292,70 @@ void MainView2D::createFixtureItem(quint32 fxID, quint16 headIndex, quint16 link
 
     QByteArray values;
     updateFixture(fixture, values);
+}
+
+QString MainView2D::iconUrl(const QString &path) const
+{
+    if (path.isEmpty())
+        return QString();
+    if (path.startsWith("qrc:") || path.startsWith("file:"))
+        return path;
+    return QUrl::fromLocalFile(path).toString();
+}
+
+void MainView2D::setFixtureIcon(quint32 itemID, QString path)
+{
+    QQuickItem *fxItem = m_itemsMap.value(itemID);
+
+    if (fxItem == nullptr)
+        return;
+
+    fxItem->setProperty("iconSource", iconUrl(path));
+}
+
+int MainView2D::iconColorMode() const
+{
+    return m_iconColorMode;
+}
+
+void MainView2D::setIconColorMode(int mode)
+{
+    if (mode == m_iconColorMode)
+        return;
+
+    m_iconColorMode = mode;
+    QSettings settings;
+    settings.setValue(SETTINGS_ICON_COLOR_MODE, mode);
+    emit iconColorModeChanged();
+}
+
+QVariantMap MainView2D::iconDot(QString url)
+{
+    if (m_iconDots.contains(url))
+        return m_iconDots.value(url);
+
+    QVariantMap dot;
+    QPointF center;
+    qreal radius = 0;
+    bool valid = IconMaskProvider::dotGeometry(url, center, radius);
+
+    dot.insert("valid", valid);
+    dot.insert("x", center.x());
+    dot.insert("y", center.y());
+    dot.insert("r", radius);
+    m_iconDots.insert(url, dot);
+
+    return dot;
+}
+
+void MainView2D::setFixtureIconScale(quint32 itemID, int percent)
+{
+    QQuickItem *fxItem = m_itemsMap.value(itemID);
+
+    if (fxItem == nullptr)
+        return;
+
+    fxItem->setProperty("iconScale", percent);
 }
 
 void MainView2D::setFixtureFlags(quint32 itemID, quint32 flags)

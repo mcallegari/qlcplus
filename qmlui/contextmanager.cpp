@@ -20,6 +20,7 @@
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QDebug>
+#include <QUrl>
 #include <QtMath>
 #include <limits>
 
@@ -1090,6 +1091,64 @@ void ContextManager::setFixturesGelColor(QColor color)
             m_3DView->updateFixtureItem(fixture, headIndex, linkedIndex, ba);
     }
     m_doc->setModified();
+}
+
+void ContextManager::setFixturesIcon(QString path)
+{
+    // QML file dialogs return URLs: store a plain local path in the project
+    if (path.startsWith("file:"))
+        path = QUrl(path).toLocalFile();
+
+    for (quint32 &itemID : m_selectedFixtures)
+    {
+        quint32 fxID = FixtureUtils::itemFixtureID(itemID);
+        quint16 headIndex = FixtureUtils::itemHeadIndex(itemID);
+        quint16 linkedIndex = FixtureUtils::itemLinkedIndex(itemID);
+
+        m_monProps->setFixtureIcon(fxID, headIndex, linkedIndex, path);
+        if (m_2DView->isEnabled())
+            m_2DView->setFixtureIcon(itemID, path);
+    }
+    m_doc->setModified();
+}
+
+QString ContextManager::fixturesIcon() const
+{
+    if (m_selectedFixtures.isEmpty())
+        return QString();
+
+    quint32 itemID = m_selectedFixtures.first();
+    QString path = m_monProps->fixtureIcon(FixtureUtils::itemFixtureID(itemID),
+                                           FixtureUtils::itemHeadIndex(itemID),
+                                           FixtureUtils::itemLinkedIndex(itemID));
+    if (path.isEmpty() || path.startsWith("qrc:"))
+        return path;
+
+    return QUrl::fromLocalFile(path).toString();
+}
+
+void ContextManager::setFixturesIconScale(int percent)
+{
+    for (quint32 &itemID : m_selectedFixtures)
+    {
+        m_monProps->setFixtureIconScale(FixtureUtils::itemFixtureID(itemID),
+                                        FixtureUtils::itemHeadIndex(itemID),
+                                        FixtureUtils::itemLinkedIndex(itemID), percent);
+        if (m_2DView->isEnabled())
+            m_2DView->setFixtureIconScale(itemID, percent);
+    }
+    m_doc->setModified();
+}
+
+int ContextManager::fixturesIconScale() const
+{
+    if (m_selectedFixtures.isEmpty())
+        return 100;
+
+    quint32 itemID = m_selectedFixtures.first();
+    return m_monProps->fixtureIconScale(FixtureUtils::itemFixtureID(itemID),
+                                        FixtureUtils::itemHeadIndex(itemID),
+                                        FixtureUtils::itemLinkedIndex(itemID));
 }
 
 void ContextManager::setFixedZoom(int degrees)
