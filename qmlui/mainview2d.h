@@ -44,6 +44,7 @@ class MainView2D final : public PreviewContext
     Q_PROPERTY(int pointOfView READ pointOfView WRITE setPointOfView NOTIFY pointOfViewChanged)
     Q_PROPERTY(QString backgroundImage READ backgroundImage WRITE setBackgroundImage NOTIFY backgroundImageChanged)
     Q_PROPERTY(int iconColorMode READ iconColorMode WRITE setIconColorMode NOTIFY iconColorModeChanged)
+    Q_PROPERTY(QString iconFolder READ iconFolder WRITE setIconFolder NOTIFY iconFolderChanged)
 
 public:
     explicit MainView2D(QQuickView *view, Doc *doc, QObject *parent = 0);
@@ -119,6 +120,11 @@ public:
     int iconColorMode() const;
     void setIconColorMode(int mode);
 
+    /** Folder (URL) where custom icons were last picked from.
+     *  This is a user preference, saved in the application settings */
+    QString iconFolder() const;
+    void setIconFolder(QString folder);
+
     /** Return the dot to draw on the icon $url when iconColorMode is "dot":
      *  { valid, x, y (normalized center), r (radius relative to the icon width) } */
     Q_INVOKABLE QVariantMap iconDot(QString url);
@@ -158,6 +164,7 @@ signals:
     void gridPositionChanged();
     void gridUnitsChanged();
     void iconColorModeChanged();
+    void iconFolderChanged();
     void gridScaleChanged(qreal gridScale);
     void cellPixelsChanged(qreal cellPixels);
     void pointOfViewChanged(int pointOfView);
@@ -169,6 +176,7 @@ public slots:
 
 private:
     int m_iconColorMode;
+    QString m_iconFolder;
     /** Cache of the computed icon dots, by icon URL */
     QHash<QString, QVariantMap> m_iconDots;
     /** References to the 2D grid item for positioning.

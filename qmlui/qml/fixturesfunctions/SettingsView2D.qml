@@ -422,7 +422,17 @@ Rectangle
                             faSource: FontAwesome.fa_image
                             faColor: "lightyellow"
                             tooltip: qsTr("Choose an image for the selected fixtures")
-                            onClicked: iconFileDialog.open()
+                            onClicked:
+                            {
+                                // open the dialog in the folder of the current icon,
+                                // or else where an icon was last picked from
+                                var url = settingsRoot.selFixturesIcon
+                                if (url !== "" && url.startsWith("file:"))
+                                    iconFileDialog.currentFolder = url.substring(0, url.lastIndexOf("/"))
+                                else if (View2D && View2D.iconFolder !== "")
+                                    iconFileDialog.currentFolder = View2D.iconFolder
+                                iconFileDialog.open()
+                            }
 
                             FileDialog
                             {
@@ -433,7 +443,10 @@ Rectangle
 
                                 onAccepted:
                                 {
-                                    contextManager.setFixturesIcon(iconFileDialog.selectedFile.toString())
+                                    var url = iconFileDialog.selectedFile.toString()
+                                    if (View2D)
+                                        View2D.iconFolder = url.substring(0, url.lastIndexOf("/"))
+                                    contextManager.setFixturesIcon(url)
                                     settingsRoot.refreshFixturesIcon()
                                 }
                             }

@@ -34,6 +34,7 @@
 #include "monitorproperties.h"
 
 #define SETTINGS_ICON_COLOR_MODE "view2d/iconcolormode"
+#define SETTINGS_ICON_FOLDER     "view2d/iconfolder"
 
 MainView2D::MainView2D(QQuickView *view, Doc *doc, QObject *parent)
     : PreviewContext(view, doc, "2D", parent)
@@ -42,6 +43,7 @@ MainView2D::MainView2D(QQuickView *view, Doc *doc, QObject *parent)
 {
     QSettings settings;
     m_iconColorMode = settings.value(SETTINGS_ICON_COLOR_MODE, 0).toInt();
+    m_iconFolder = settings.value(SETTINGS_ICON_FOLDER).toString();
 
     setGridSize(m_monProps->gridSize());
     setGridScale(1.0);
@@ -327,6 +329,22 @@ void MainView2D::setIconColorMode(int mode)
     QSettings settings;
     settings.setValue(SETTINGS_ICON_COLOR_MODE, mode);
     emit iconColorModeChanged();
+}
+
+QString MainView2D::iconFolder() const
+{
+    return m_iconFolder;
+}
+
+void MainView2D::setIconFolder(QString folder)
+{
+    if (folder == m_iconFolder)
+        return;
+
+    m_iconFolder = folder;
+    QSettings settings;
+    settings.setValue(SETTINGS_ICON_FOLDER, folder);
+    emit iconFolderChanged();
 }
 
 QVariantMap MainView2D::iconDot(QString url)
