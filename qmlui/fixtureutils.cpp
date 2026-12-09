@@ -454,18 +454,19 @@ QColor FixtureUtils::headColor(Fixture *fixture, int headIndex)
     if (white != QLCChannel::invalid() && fixture->channelValueAt(white))
     {
         float whiteIntensity = (float)fixture->channelValueAt(white) / 255.0;
-        // Additive mixing: white brightens all channels equally
-        finalColor.setRedF(qMin(1.0, finalColor.redF() + whiteIntensity));
-        finalColor.setGreenF(qMin(1.0, finalColor.greenF() + whiteIntensity));
-        finalColor.setBlueF(qMin(1.0, finalColor.blueF() + whiteIntensity));
+        // At 100% white, the base color still influences the result (like Amber/UV)
+        float whiteRatio = whiteIntensity * 0.8;  // Scale to prevent full override
+        finalColor.setRedF(qMin(1.0, finalColor.redF() + whiteRatio * (1.0 - finalColor.redF())));
+        finalColor.setGreenF(qMin(1.0, finalColor.greenF() + whiteRatio * (1.0 - finalColor.greenF())));
+        finalColor.setBlueF(qMin(1.0, finalColor.blueF() + whiteRatio * (1.0 - finalColor.blueF())));
     }
 
     if (amber != QLCChannel::invalid() && fixture->channelValueAt(amber))
     {
         float amberIntensity = (float)fixture->channelValueAt(amber) / 255.0;
-        // Additive mixing: amber uses upstream's color 0xFFFF7E00 (R=1.0, G=0.49, B=0.0)
+        // Additive mixing: amber uses color 0xFFFF7F00 (R=1.0, G=0.5, B=0.0)
         finalColor.setRedF(qMin(1.0, finalColor.redF() + amberIntensity * 1.0));
-        finalColor.setGreenF(qMin(1.0, finalColor.greenF() + amberIntensity * 0.49));
+        finalColor.setGreenF(qMin(1.0, finalColor.greenF() + amberIntensity * 0.5));
         finalColor.setBlueF(qMin(1.0, finalColor.blueF() + amberIntensity * 0.0));
     }
 
