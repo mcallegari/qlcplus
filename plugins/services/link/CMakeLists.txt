@@ -31,12 +31,20 @@ target_link_libraries(${module_name} PRIVATE
 )
 
 if(WIN32)
-    # Link must see the same _WIN32_WINNT everywhere in the target
-    link_pin_win32_winnt(${module_name})
+    # Link needs one _WIN32_WINNT value across the whole target. Qt already
+    # defines _WIN32_WINNT=0x0A00 for every target that links it, so don't call
+    # link_pin_win32_winnt() here: its 0x0601 would redefine the macro.
     target_compile_definitions(${module_name} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+    if(NOT MSVC)
+        # asio enables threads only when _MT is defined, which llvm-mingw
+        # clang doesn't do: without this, Link's threads throw at startup
+        target_compile_definitions(${module_name} PRIVATE ASIO_HAS_THREADS=1)
+    endif()
     # MinGW ignores the #pragma comment(lib) used by the Link headers
     target_link_libraries(${module_name} PRIVATE ws2_32 mswsock iphlpapi avrt)
-elseif(NOT MSVC)
+endif()
+
+if(NOT MSVC)
     # The Link SDK uses multi-character constants
     target_compile_options(${module_name} PRIVATE -Wno-multichar)
 endif()
