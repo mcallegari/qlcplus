@@ -522,6 +522,22 @@ void FunctionManager::setPreviewEnabled(bool enable)
     if (m_currentEditor != nullptr)
     {
         m_currentEditor->setPreviewEnabled(enable);
+
+        /* Functions started by the list preview before opening the editor
+         * keep running otherwise: the Scene editor, for example, previews
+         * with its own DMX source and doesn't stop the running Scene */
+        if (enable == false && m_previewEnabled)
+        {
+            for (QVariant &fID : m_selectedIDList)
+            {
+                Function *f = m_doc->function(fID.toUInt());
+                if (f != nullptr && f->isRunning())
+                {
+                    Tardis::instance()->enqueueAction(Tardis::FunctionStop, f->id(), true, false);
+                    f->stop(FunctionParent::master());
+                }
+            }
+        }
     }
     else
     {
@@ -678,6 +694,11 @@ void FunctionManager::setEditorFunction(quint32 fID, bool requestUI, bool back)
 
         if (!back)
             previousID = m_currentEditor->functionID();
+
+        /* leaving an editor with the preview still on: stop it, so that the
+         * edited Function doesn't keep running and add up to the next one */
+        if (m_previewEnabled)
+            setPreviewEnabled(false);
 
         delete m_currentEditor;
         m_currentEditor = nullptr;
