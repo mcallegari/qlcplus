@@ -206,6 +206,10 @@ int Chaser::stepsCount() const
 
 ChaserStep *Chaser::stepAt(int idx)
 {
+    // m_steps[idx] detaches the list when it is shared. Doing that while the
+    // MasterTimer thread copies the list in write() corrupts the heap, so
+    // hold the step list lock like the other step accessors do.
+    QMutexLocker stepListLocker(&m_stepListMutex);
     if (idx >= 0 && idx < m_steps.count())
         return &(m_steps[idx]);
 
