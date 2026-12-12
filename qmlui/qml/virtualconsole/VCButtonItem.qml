@@ -48,6 +48,8 @@ VCWidgetItem
             buttonIcon.source = "qrc:/stopall.svg"
         else if (btnAction === VCButton.Blackout)
             buttonIcon.source = "qrc:/blackout.svg"
+        else if (btnAction === VCButton.Fallback)
+            buttonIcon.source = "qrc:/undo.svg"
         else
             buttonIcon.source = ""
     }
@@ -140,7 +142,8 @@ VCWidgetItem
             if (virtualConsole.editMode)
                 return;
 
-            if (buttonObj.actionType === VCButton.Toggle || buttonObj.actionType === VCButton.Blackout)
+            if (buttonObj.actionType === VCButton.Toggle || buttonObj.actionType === VCButton.Blackout ||
+                buttonObj.actionType === VCButton.Fallback)
             {
                 buttonObj.requestStateChange(btnState === VCButton.Active ? false : true)
             }
@@ -190,7 +193,8 @@ VCWidgetItem
 
             if (buttonObj.actionType === VCButton.Flash)
                 buttonObj.requestStateChange(false)
-            else if (buttonObj.actionType === VCButton.Toggle || buttonObj.actionType === VCButton.Blackout)
+            else if (buttonObj.actionType === VCButton.Toggle || buttonObj.actionType === VCButton.Blackout ||
+                     buttonObj.actionType === VCButton.Fallback)
                 buttonObj.requestStateChange(btnState === VCButton.Active ? false : true)
             else
             {

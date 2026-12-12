@@ -21,8 +21,10 @@
 #include <QXmlStreamWriter>
 
 #include "chaseraction.h"
+#include "mastertimer.h"
 #include "qlcmacros.h"
 #include "vcbutton.h"
+#include "vcframe.h"
 #include "chaser.h"
 #include "tardis.h"
 #include "doc.h"
@@ -37,6 +39,7 @@
 #define KXMLQLCVCButtonActionToggle     QStringLiteral("Toggle")
 #define KXMLQLCVCButtonActionBlackout   QStringLiteral("Blackout")
 #define KXMLQLCVCButtonActionStopAll    QStringLiteral("StopAll")
+#define KXMLQLCVCButtonActionFallback   QStringLiteral("Fallback")
 
 #define KXMLQLCVCButtonFlashOverride    QStringLiteral("Override")
 #define KXMLQLCVCButtonFlashForceLTP    QStringLiteral("ForceLTP")
@@ -311,9 +314,90 @@ void VCButton::slotFunctionFlashing(quint32 fid, bool state)
     setState(state ? Active : Inactive);
 }
 
+void VCButton::slotCheckFallback()
+{
+    // Inactive means the user has not armed the fallback
+    if (actionType() != Fallback || state() == Inactive)
+        return;
+
+    Function *f = m_doc->function(m_functionID);
+    VCFrame *frame = qobject_cast<VCFrame *>(parent());
+    if (f == nullptr || frame == nullptr)
+        return;
+
+    // the Function was stopped by something else (e.g. a Stop All button): disarm
+    if (state() == Active && f->sources().contains(functionParent()) == false)
+    {
+        resetIntensityOverrideAttribute();
+        setState(Inactive);
+        return;
+    }
+
+    // the frame is active when a running Function was started by another frame widget.
+    // Sources are updated synchronously on start/stop, so they're reliable here
+    QList<quint32> widgetIDs;
+    for (VCWidget *widget : frame->children(true))
+    {
+        if (widget != this)
+            widgetIDs.append(widget->id());
+    }
+
+    bool frameActive = false;
+    for (Function *func : m_doc->functions())
+    {
+        for (const FunctionParent &source : func->sources())
+        {
+            if ((source.type() == FunctionParent::ManualVCWidget || source.type() == FunctionParent::AutoVCWidget) &&
+                widgetIDs.contains(source.id()))
+            {
+                frameActive = true;
+                break;
+            }
+        }
+        if (frameActive)
+            break;
+    }
+
+    if (frameActive && state() == Active)
+    {
+        // stop but stay armed
+        f->stop(functionParent());
+        resetIntensityOverrideAttribute();
+        setState(Monitoring);
+    }
+    else if (frameActive == false && state() == Monitoring)
+    {
+        startFunction(f);
+        setState(Active);
+    }
+}
+
 FunctionParent VCButton::functionParent() const
 {
     return FunctionParent(FunctionParent::ManualVCWidget, id());
+}
+
+void VCButton::startFunction(Function *f)
+{
+    adjustFunctionIntensity(f, intensity());
+
+    // starting a Chaser is a special case, since it is necessary
+    // to use Chaser Actions to properly start the first
+    // Chaser step with the right intensity
+    if (f->type() == Function::ChaserType || f->type() == Function::SequenceType)
+    {
+        ChaserAction action;
+        action.m_action = ChaserSetStepIndex;
+        action.m_stepIndex = 0;
+        action.m_masterIntensity = intensity();
+        action.m_stepIntensity = 1.0;
+        action.m_fadeMode = Chaser::FromFunction;
+
+        Chaser *chaser = qobject_cast<Chaser*>(f);
+        chaser->setAction(action);
+    }
+
+    f->start(m_doc->masterTimer(), functionParent());
 }
 
 /*****************************************************************************
@@ -403,25 +487,7 @@ void VCButton::requestStateChange(bool pressed)
             }
             else
             {
-                adjustFunctionIntensity(f, intensity());
-
-                // starting a Chaser is a special case, since it is necessary
-                // to use Chaser Actions to properly start the first
-                // Chaser step with the right intensity
-                if (f->type() == Function::ChaserType || f->type() == Function::SequenceType)
-                {
-                    ChaserAction action;
-                    action.m_action = ChaserSetStepIndex;
-                    action.m_stepIndex = 0;
-                    action.m_masterIntensity = intensity();
-                    action.m_stepIntensity = 1.0;
-                    action.m_fadeMode = Chaser::FromFunction;
-
-                    Chaser *chaser = qobject_cast<Chaser*>(f);
-                    chaser->setAction(action);
-                }
-
-                f->start(m_doc->masterTimer(), functionParent());
+                startFunction(f);
                 setState(Active);
                 emit functionStarting(this, m_functionID);
             }
@@ -461,6 +527,32 @@ void VCButton::requestStateChange(bool pressed)
                 m_doc->masterTimer()->fadeAndStopAll(stopAllFadeOutTime());
         }
         break;
+        case Fallback:
+        {
+            Function *f = m_doc->function(m_functionID);
+            if (f == nullptr)
+                return;
+
+            if (state() == Inactive)
+            {
+                // arm: in a Solo Frame this stops the other widgets,
+                // then start the Function only if the frame is idle
+                setState(Monitoring);
+                emit functionStarting(this, m_functionID);
+                slotCheckFallback();
+            }
+            else
+            {
+                // disarm
+                if (state() == Active)
+                {
+                    f->stop(functionParent());
+                    resetIntensityOverrideAttribute();
+                }
+                setState(Inactive);
+            }
+        }
+        break;
         default:
         break;
     }
@@ -485,6 +577,19 @@ void VCButton::setActionType(ButtonAction actionType)
 
     Tardis::instance()->enqueueAction(Tardis::VCButtonSetActionType, id(), m_actionType, actionType);
 
+    // a Fallback button re-evaluates its frame every time a Function starts or stops
+    MasterTimer *timer = m_doc->masterTimer();
+    if (m_actionType == Fallback)
+    {
+        disconnect(timer, &MasterTimer::functionStarted, this, &VCButton::slotCheckFallback);
+        disconnect(timer, &MasterTimer::functionStopped, this, &VCButton::slotCheckFallback);
+    }
+    else if (actionType == Fallback)
+    {
+        connect(timer, &MasterTimer::functionStarted, this, &VCButton::slotCheckFallback);
+        connect(timer, &MasterTimer::functionStopped, this, &VCButton::slotCheckFallback);
+    }
+
     m_actionType = actionType;
     emit actionTypeChanged(actionType);
 }
@@ -497,6 +602,8 @@ QString VCButton::actionToString(VCButton::ButtonAction action)
         return QString(KXMLQLCVCButtonActionBlackout);
     else if (action == StopAll)
         return QString(KXMLQLCVCButtonActionStopAll);
+    else if (action == Fallback)
+        return QString(KXMLQLCVCButtonActionFallback);
     else
         return QString(KXMLQLCVCButtonActionToggle);
 }
@@ -509,6 +616,8 @@ VCButton::ButtonAction VCButton::stringToAction(const QString& str)
         return Blackout;
     else if (str == KXMLQLCVCButtonActionStopAll)
         return StopAll;
+    else if (str == KXMLQLCVCButtonActionFallback)
+        return Fallback;
     else
         return Toggle;
 }
@@ -595,7 +704,7 @@ void VCButton::slotInputValueChanged(quint8 id, uchar value)
     {
         if (value > 0 && state() == Inactive)
             requestStateChange(true);
-        else if (value > 0 && state() == Active)
+        else if (value > 0 && (state() == Active || actionType() == Fallback))
             requestStateChange(false);
     }
 }

@@ -182,13 +182,31 @@ Rectangle
                     onClicked: if (checked && widgetRef) widgetRef.actionType = VCButton.StopAll
                 }
 
+                // row 5
+                RobotoText
+                {
+                    height: gridItemsHeight
+                    Layout.fillWidth: true
+                    label: qsTr("Fallback (run when the frame is idle)")
+                }
+
+                CustomCheckBox
+                {
+                    implicitWidth: UISettings.iconSizeMedium
+                    implicitHeight: implicitWidth
+                    ButtonGroup.group: pressBehaviourGroup
+                    checked: widgetRef ? widgetRef.actionType === VCButton.Fallback : false
+                    onClicked: if (checked && widgetRef) widgetRef.actionType = VCButton.Fallback
+                }
+
               } // GridLayout
         } // SectionBox
 
         SectionBox
         {
             id: startupIntensityProps
-            visible: widgetRef ? (widgetRef.actionType === VCButton.Toggle || widgetRef.actionType === VCButton.Flash) : false
+            visible: widgetRef ? (widgetRef.actionType === VCButton.Toggle || widgetRef.actionType === VCButton.Flash ||
+                                  widgetRef.actionType === VCButton.Fallback) : false
             sectionLabel: qsTr("Adjust Function intensity")
 
             sectionContents:

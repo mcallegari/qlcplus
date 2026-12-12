@@ -443,6 +443,7 @@ function renderButton(widget) {
     1: "flash",
     2: "blackout",
     3: "stopall",
+    4: "undo",
   };
   if (iconMap[actionType]) {
     const icon = document.createElement("img");

@@ -118,8 +118,15 @@ protected slots:
     /** Basically the same as slotFunctionStopped() but for flash signal */
     void slotFunctionFlashing(quint32 fid, bool state);
 
+    /** In Fallback mode, start or stop the attached Function depending
+     *  on the other widgets of the parent frame being active or not */
+    void slotCheckFallback();
+
 private:
     FunctionParent functionParent() const;
+
+    /** Start the attached Function with the button intensity */
+    void startFunction(Function *f);
 
 protected:
     /** The ID of the Function that this button is controlling */
@@ -150,6 +157,8 @@ signals:
      * Button state
      *********************************************************************/
 public:
+    /** In Fallback mode: Inactive = not armed, Monitoring = armed
+     *  and waiting for the frame to be idle, Active = running */
     enum ButtonState
     {
         Inactive,
@@ -178,8 +187,10 @@ public:
      * Flash: Keep the function running as long as the button is kept down.
      * Blackout: Toggle blackout on/off.
      * StopAll: Stop all functions (panic button).
+     * Fallback: once armed, run the function while no other widget
+     *           of the parent frame is active.
      */
-    enum ButtonAction { Toggle, Flash, Blackout, StopAll };
+    enum ButtonAction { Toggle, Flash, Blackout, StopAll, Fallback };
     Q_ENUM(ButtonAction)
 
     ButtonAction actionType() const;

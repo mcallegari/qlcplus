@@ -844,6 +844,9 @@ public:
 
     bool startedAsChild() const;
 
+    /** Return a copy of the list of parents currently keeping this Function running */
+    QList<FunctionParent> sources() const;
+
 private:
     /** Running state flags. The rules are:
      *  - m_stop resets also m_paused

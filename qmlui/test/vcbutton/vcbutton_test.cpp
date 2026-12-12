@@ -77,11 +77,13 @@ void VCButton_Test::actionStrings()
     QCOMPARE(VCButton::actionToString(VCButton::Flash), QString("Flash"));
     QCOMPARE(VCButton::actionToString(VCButton::Blackout), QString("Blackout"));
     QCOMPARE(VCButton::actionToString(VCButton::StopAll), QString("StopAll"));
+    QCOMPARE(VCButton::actionToString(VCButton::Fallback), QString("Fallback"));
 
     QCOMPARE(VCButton::stringToAction("Toggle"), VCButton::Toggle);
     QCOMPARE(VCButton::stringToAction("Flash"), VCButton::Flash);
     QCOMPARE(VCButton::stringToAction("Blackout"), VCButton::Blackout);
     QCOMPARE(VCButton::stringToAction("StopAll"), VCButton::StopAll);
+    QCOMPARE(VCButton::stringToAction("Fallback"), VCButton::Fallback);
     QCOMPARE(VCButton::stringToAction("Foobar"), VCButton::Toggle);
 }
 
