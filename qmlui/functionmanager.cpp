@@ -20,6 +20,7 @@
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QDebug>
+#include <QCollator>
 #include <algorithm>
 
 #include "audioplugincache.h"
@@ -678,9 +679,41 @@ QString FunctionManager::getEditorResource(int funcID)
     }
 }
 
+int FunctionManager::adjacentFunctionID(quint32 fID, int direction)
+{
+    Function *current = m_doc->function(fID);
+    if (current == nullptr || direction == 0)
+        return -1;
+
+    QString folder = current->path(true);
+    QList<Function *> siblings;
+
+    for (Function *f : m_doc->functionsByType(current->type()))
+    {
+        if (f->isVisible() && f->path(true) == folder)
+            siblings.append(f);
+    }
+
+    // same order as the Functions list: by name, numbers in natural order
+    QCollator collator;
+    collator.setNumericMode(true);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    std::sort(siblings.begin(), siblings.end(), [&collator](Function *a, Function *b)
+    {
+        return collator.compare(a->name(), b->name()) < 0;
+    });
+
+    int index = siblings.indexOf(current) + (direction > 0 ? 1 : -1);
+    if (index < 0 || index >= siblings.count())
+        return -1;
+
+    return int(siblings.at(index)->id());
+}
+
 void FunctionManager::setEditorFunction(quint32 fID, bool requestUI, bool back)
 {
     int previousID = -1;
+    bool restorePreview = false;
 
     // make sure the live preview is stopped when leaving the editor
     if (m_scenePreviewEnabled)
@@ -696,9 +729,13 @@ void FunctionManager::setEditorFunction(quint32 fID, bool requestUI, bool back)
             previousID = m_currentEditor->functionID();
 
         /* leaving an editor with the preview still on: stop it, so that the
-         * edited Function doesn't keep running and add up to the next one */
+         * edited Function doesn't keep running and add up to the next one.
+         * When going straight to another editor, the preview follows */
         if (m_previewEnabled)
+        {
+            restorePreview = true;
             setPreviewEnabled(false);
+        }
 
         delete m_currentEditor;
         m_currentEditor = nullptr;
@@ -796,6 +833,8 @@ void FunctionManager::setEditorFunction(quint32 fID, bool requestUI, bool back)
         m_currentEditor->setFunctionID(fID);
         m_currentEditor->setPreviousID(previousID);
         m_currentEditor->setPreviewEnabled(m_previewEnabled);
+        if (restorePreview)
+            setPreviewEnabled(true);
     }
 
     if (requestUI == true)
