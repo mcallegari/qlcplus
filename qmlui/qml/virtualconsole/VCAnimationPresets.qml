@@ -320,6 +320,7 @@ Rectangle
         z: 10000
         visible: false
         closeOnSelect: true
+        useFixtureColors: false
 
         // the "Full" color picker emits toolColorChanged continuously while
         // dragging, so just remember the latest color here and create a single

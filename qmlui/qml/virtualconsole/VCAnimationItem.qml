@@ -179,8 +179,9 @@ VCWidgetItem
                         z: 10000
                         visible: false
                         closeOnSelect: true
-                        currentRGB: colorButton.color
+                        useFixtureColors: false
 
+                        onVisibleChanged: if (visible) currentRGB = colorButton.color
                         onToolColorChanged:
                             function(r, g, b, w, a, uv)
                             {

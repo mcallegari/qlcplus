@@ -34,6 +34,7 @@ Rectangle
     color: UISettings.bgStrong
 
     property bool closeOnSelect: false
+    property bool useFixtureColors: true
     property var dragTarget: null
     property int colorsMask: 0
     property color currentRGB
@@ -47,7 +48,7 @@ Rectangle
 
     onVisibleChanged:
     {
-        if (visible)
+        if (visible && useFixtureColors)
         {
             // invoke a method that will invoke
             // the updateColors function below
