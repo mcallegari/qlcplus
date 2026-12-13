@@ -45,6 +45,7 @@ class MainView2D final : public PreviewContext
     Q_PROPERTY(QString backgroundImage READ backgroundImage WRITE setBackgroundImage NOTIFY backgroundImageChanged)
     Q_PROPERTY(int iconColorMode READ iconColorMode WRITE setIconColorMode NOTIFY iconColorModeChanged)
     Q_PROPERTY(QString iconFolder READ iconFolder WRITE setIconFolder NOTIFY iconFolderChanged)
+    Q_PROPERTY(int groupsBarScale READ groupsBarScale WRITE setGroupsBarScale NOTIFY groupsBarScaleChanged)
 
 public:
     explicit MainView2D(QQuickView *view, Doc *doc, QObject *parent = 0);
@@ -125,6 +126,11 @@ public:
     QString iconFolder() const;
     void setIconFolder(QString folder);
 
+    /** Size (in percent) of the fixture groups bar of the 2D/3D views.
+     *  This is a user preference, saved in the application settings */
+    int groupsBarScale() const;
+    void setGroupsBarScale(int percent);
+
     /** Return the dot to draw on the icon $url when iconColorMode is "dot":
      *  { valid, x, y (normalized center), r (radius relative to the icon width) } */
     Q_INVOKABLE QVariantMap iconDot(QString url);
@@ -165,6 +171,7 @@ signals:
     void gridUnitsChanged();
     void iconColorModeChanged();
     void iconFolderChanged();
+    void groupsBarScaleChanged();
     void gridScaleChanged(qreal gridScale);
     void cellPixelsChanged(qreal cellPixels);
     void pointOfViewChanged(int pointOfView);
@@ -177,6 +184,7 @@ public slots:
 private:
     int m_iconColorMode;
     QString m_iconFolder;
+    int m_groupsBarScale;
     /** Cache of the computed icon dots, by icon URL */
     QHash<QString, QVariantMap> m_iconDots;
     /** References to the 2D grid item for positioning.

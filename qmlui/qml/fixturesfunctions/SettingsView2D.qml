@@ -276,6 +276,21 @@ Rectangle
                         checked: contextManager ? contextManager.showFixtureGroups : false
                         onToggled: contextManager.showFixtureGroups = checked
                     }
+
+                    // size of the fixture groups bar
+                    RobotoText { height: UISettings.listItemHeight; label: qsTr("Groups bar size") }
+                    CustomSpinBox
+                    {
+                        Layout.fillWidth: true
+                        height: UISettings.listItemHeight
+                        enabled: contextManager ? contextManager.showFixtureGroups : false
+                        from: 40
+                        to: 150
+                        stepSize: 10
+                        suffix: "%"
+                        value: View2D ? View2D.groupsBarScale : 100
+                        onValueModified: if (View2D) View2D.groupsBarScale = value
+                    }
                 } // GridLayout
         } // SectionBox
 

@@ -35,6 +35,7 @@
 
 #define SETTINGS_ICON_COLOR_MODE "view2d/iconcolormode"
 #define SETTINGS_ICON_FOLDER     "view2d/iconfolder"
+#define SETTINGS_GROUPS_BAR_SCALE "view2d/groupsbarscale"
 
 MainView2D::MainView2D(QQuickView *view, Doc *doc, QObject *parent)
     : PreviewContext(view, doc, "2D", parent)
@@ -44,6 +45,7 @@ MainView2D::MainView2D(QQuickView *view, Doc *doc, QObject *parent)
     QSettings settings;
     m_iconColorMode = settings.value(SETTINGS_ICON_COLOR_MODE, 0).toInt();
     m_iconFolder = settings.value(SETTINGS_ICON_FOLDER).toString();
+    m_groupsBarScale = settings.value(SETTINGS_GROUPS_BAR_SCALE, 100).toInt();
 
     setGridSize(m_monProps->gridSize());
     setGridScale(1.0);
@@ -345,6 +347,23 @@ void MainView2D::setIconFolder(QString folder)
     QSettings settings;
     settings.setValue(SETTINGS_ICON_FOLDER, folder);
     emit iconFolderChanged();
+}
+
+int MainView2D::groupsBarScale() const
+{
+    return m_groupsBarScale;
+}
+
+void MainView2D::setGroupsBarScale(int percent)
+{
+    percent = qBound(40, percent, 150);
+    if (percent == m_groupsBarScale)
+        return;
+
+    m_groupsBarScale = percent;
+    QSettings settings;
+    settings.setValue(SETTINGS_GROUPS_BAR_SCALE, percent);
+    emit groupsBarScaleChanged();
 }
 
 QVariantMap MainView2D::iconDot(QString url)
