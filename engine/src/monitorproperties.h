@@ -94,7 +94,23 @@ public:
     /** Reset all the Monitor properties */
     void reset();
 
+    struct Rendering
+    {
+        int quality = 2; // MainView3D::HighQuality
+        float ambientLight = 0.6f;
+        float smokeAmount = 0.8f;
+        bool showFPS = false;
+        bool showFixtureGroups = false;
+    };
+
+    const Rendering &rendering() const { return m_rendering; }
+    void setRendering(const Rendering &settings) { m_rendering = settings; }
+
+signals:
+    void renderingRestored();
+
 private:
+    Rendering m_rendering;
     QFont m_font;
     DisplayMode m_displayMode;
     ChannelStyle m_channelStyle;

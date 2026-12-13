@@ -95,6 +95,8 @@ MonitorProperties::MonitorProperties()
 
 void MonitorProperties::reset()
 {
+    m_rendering = Rendering{};
+    emit renderingRestored();
     m_gridSize = QVector3D(GRID_DEFAULT_WIDTH, GRID_DEFAULT_HEIGHT, GRID_DEFAULT_DEPTH);
     m_gridUnits = Meters;
     m_pointOfView = Undefined;
@@ -656,6 +658,7 @@ bool MonitorProperties::loadXML(QXmlStreamReader &root, const Doc *mainDocument)
         return false;
     }
 
+    m_rendering = Rendering{};
     setDisplayMode(DisplayMode(attrs.value(KXMLQLCMonitorDisplay).toString().toInt()));
     if (attrs.hasAttribute(KXMLQLCMonitorShowLabels))
     {
@@ -668,7 +671,23 @@ bool MonitorProperties::loadXML(QXmlStreamReader &root, const Doc *mainDocument)
     while (root.readNextStartElement())
     {
         QXmlStreamAttributes tAttrs = root.attributes();
-        if (root.name() == KXMLQLCMonitorFont)
+        if (root.name() == QStringLiteral("Rendering"))
+        {
+            bool ok;
+            const int quality = tAttrs.value("Quality").toInt(&ok);
+            if (ok && quality >= 0 && quality <= 3)
+                m_rendering.quality = quality;
+            const float ambient = tAttrs.value("AmbientLight").toFloat(&ok);
+            if (ok && ambient >= 0 && ambient <= 1)
+                m_rendering.ambientLight = ambient;
+            const float smoke = tAttrs.value("SmokeAmount").toFloat(&ok);
+            if (ok && smoke >= 0 && smoke <= 1)
+                m_rendering.smokeAmount = smoke;
+            m_rendering.showFPS = tAttrs.value("ShowFPS") == QStringLiteral("1");
+            m_rendering.showFixtureGroups = tAttrs.value("ShowFixtureGroups") == QStringLiteral("1");
+            root.skipCurrentElement();
+        }
+        else if (root.name() == KXMLQLCMonitorFont)
         {
             QFont fn;
             fn.fromString(root.readElementText());
@@ -878,6 +897,7 @@ bool MonitorProperties::loadXML(QXmlStreamReader &root, const Doc *mainDocument)
             root.skipCurrentElement();
         }
     }
+    emit renderingRestored();
     return true;
 }
 
@@ -889,6 +909,13 @@ bool MonitorProperties::saveXML(QXmlStreamWriter *doc, const Doc *mainDocument) 
     doc->writeStartElement(KXMLQLCMonitorProperties);
     doc->writeAttribute(KXMLQLCMonitorDisplay, QString::number(displayMode()));
     doc->writeAttribute(KXMLQLCMonitorShowLabels, QString::number(labelsVisible()));
+
+    doc->writeEmptyElement("Rendering");
+    doc->writeAttribute("Quality", QString::number(m_rendering.quality));
+    doc->writeAttribute("AmbientLight", QString::number(m_rendering.ambientLight));
+    doc->writeAttribute("SmokeAmount", QString::number(m_rendering.smokeAmount));
+    doc->writeAttribute("ShowFPS", QString::number(m_rendering.showFPS));
+    doc->writeAttribute("ShowFixtureGroups", QString::number(m_rendering.showFixtureGroups));
 
     /* Font */
     doc->writeTextElement(KXMLQLCMonitorFont, font().toString());

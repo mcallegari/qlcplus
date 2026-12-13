@@ -31,6 +31,7 @@ private slots:
     void fixtureItems();
     void lightItems();
     void lightItemsXML();
+    void renderingXML();
     void genericItems();
     void reset();
 };

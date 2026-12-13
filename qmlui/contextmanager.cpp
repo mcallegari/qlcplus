@@ -87,6 +87,13 @@ ContextManager::ContextManager(QQuickView *view, Doc *doc,
 
     m_3DView = new MainView3D(m_view, m_doc);
     registerContext(m_3DView);
+    const auto restoreRendering = [this]()
+    {
+        setShowFixtureGroups(m_monProps->rendering().showFixtureGroups);
+    };
+    connect(m_monProps, &MonitorProperties::renderingRestored, this, restoreRendering);
+    restoreRendering();
+
     m_view->rootContext()->setContextProperty("View3D", m_3DView);
 
     qmlRegisterUncreatableType<QLCChannel>("org.qlcplus.classes", 1, 0, "QLCChannel", "Can't create a QLCChannel!");
@@ -496,6 +503,13 @@ void ContextManager::setShowFixtureGroups(bool show)
         return;
 
     m_showFixtureGroups = show;
+    auto settings = m_monProps->rendering();
+    if (settings.showFixtureGroups != show)
+    {
+        settings.showFixtureGroups = show;
+        m_monProps->setRendering(settings);
+        m_doc->setModified();
+    }
 
     emit showFixtureGroupsChanged();
 }

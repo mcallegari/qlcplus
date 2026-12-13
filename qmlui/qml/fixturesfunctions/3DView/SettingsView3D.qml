@@ -288,12 +288,6 @@ Rectangle
                         columnSpacing: 5
                         rowSpacing: 2
 
-                        Component.onCompleted:
-                        {
-                            ambIntSpin.value = View3D.ambientIntensity * 100
-                            smokeSpin.value = View3D.smokeAmount * 100
-                        }
-
                         // row 1
                         RobotoText { height: UISettings.listItemHeight; label: qsTr("Quality") }
                         CustomComboBox
@@ -306,15 +300,33 @@ Rectangle
                                 { mLabel: qsTr("High"), mValue: MainView3D.HighQuality },
                                 { mLabel: qsTr("Ultra"), mValue: MainView3D.UltraQuality }
                             ]
-                            currentIndex: View3D.renderQuality
-                            onCurrentIndexChanged: View3D.renderQuality = currentIndex
+                            id: qualityCombo
+                            property bool initialized: false
+                            Component.onCompleted:
+                            {
+                                currentIndex = View3D.renderQuality
+                                initialized = true
+                            }
+                            onCurrentIndexChanged:
+                            {
+                                if (initialized && currentIndex >= 0)
+                                    View3D.renderQuality = currentIndex
+                            }
+                            Connections
+                            {
+                                target: View3D
+                                function onRenderQualityChanged()
+                                {
+                                    qualityCombo.currentIndex = View3D.renderQuality
+                                }
+                            }
                         }
 
                         // row 2
                         RobotoText { height: UISettings.listItemHeight; label: qsTr("Ambient light") }
                         CustomSpinBox
                         {
-                            id: ambIntSpin
+                            value: Math.round(View3D.ambientIntensity * 100)
                             Layout.fillWidth: true
                             height: UISettings.listItemHeight
                             from: 0
@@ -327,7 +339,7 @@ Rectangle
                         RobotoText { height: UISettings.listItemHeight; label: qsTr("Smoke amount") }
                         CustomSpinBox
                         {
-                            id: smokeSpin
+                            value: Math.round(View3D.smokeAmount * 100)
                             Layout.fillWidth: true
                             height: UISettings.listItemHeight
                             from: 0

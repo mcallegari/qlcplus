@@ -109,6 +109,40 @@ void MonitorProperties_Test::lightItemsXML()
     QCOMPARE(loaded.lightPosition("moving_head.dae", 0), QVector3D(1.5f, 2.5f, 3.5f));
 }
 
+void MonitorProperties_Test::renderingXML()
+{
+    Doc doc(this);
+    MonitorProperties mp;
+    mp.setRendering({ 3, 0.25f, 0.45f, true, true });
+    QByteArray data;
+    QXmlStreamWriter writer(&data);
+    QVERIFY(mp.saveXML(&writer, &doc));
+
+    MonitorProperties loaded;
+    QXmlStreamReader reader(data);
+    QVERIFY(reader.readNextStartElement());
+    QVERIFY(loaded.loadXML(reader, &doc));
+    const auto &settings = loaded.rendering();
+    QCOMPARE(settings.quality, 3);
+    QCOMPARE(settings.ambientLight, 0.25f);
+    QCOMPARE(settings.smokeAmount, 0.45f);
+    QVERIFY(settings.showFPS);
+    QVERIFY(settings.showFixtureGroups);
+
+    QXmlStreamReader legacy(QStringLiteral("<Monitor DisplayMode='0'/>"));
+    QVERIFY(legacy.readNextStartElement());
+    QVERIFY(loaded.loadXML(legacy, &doc));
+    QCOMPARE(settings.quality, 2);
+    QCOMPARE(settings.ambientLight, 0.6f);
+    QCOMPARE(settings.smokeAmount, 0.8f);
+    QVERIFY(!settings.showFPS);
+    QVERIFY(!settings.showFixtureGroups);
+
+    mp.reset();
+    QCOMPARE(mp.rendering().quality, 2);
+    QVERIFY(!mp.rendering().showFixtureGroups);
+}
+
 void MonitorProperties_Test::genericItems()
 {
     MonitorProperties mp;

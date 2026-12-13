@@ -106,6 +106,17 @@ MainView3D::MainView3D(QQuickView *view, Doc *doc, QObject *parent)
     , m_smokeAmount(0.8)
 {
     setContextResource("qrc:/3DView.qml");
+    const auto restoreRendering = [this]()
+    {
+        const auto settings = m_monProps->rendering();
+        setRenderQuality(static_cast<RenderQuality>(settings.quality));
+        setAmbientIntensity(settings.ambientLight);
+        setSmokeAmount(settings.smokeAmount);
+        setFrameCountEnabled(settings.showFPS);
+    };
+    connect(m_monProps, &MonitorProperties::renderingRestored, this, restoreRendering);
+    restoreRendering();
+
     setContextTitle(tr("3D View"));
 
     qRegisterMetaType<Qt3DCore::QEntity*>();
@@ -399,6 +410,13 @@ void MainView3D::setFrameCountEnabled(bool enable)
         return;
 
     m_frameCountEnabled = enable;
+    auto settings = m_monProps->rendering();
+    if (settings.showFPS != enable)
+    {
+        settings.showFPS = enable;
+        m_monProps->setRendering(settings);
+        m_doc->setModified();
+    }
 
     if (enable)
     {
@@ -2816,6 +2834,13 @@ void MainView3D::setRenderQuality(MainView3D::RenderQuality renderQuality)
         return;
 
     m_renderQuality = renderQuality;
+    auto settings = m_monProps->rendering();
+    if (settings.quality != renderQuality)
+    {
+        settings.quality = renderQuality;
+        m_monProps->setRendering(settings);
+        m_doc->setModified();
+    }
     emit renderQualityChanged(m_renderQuality);
 
     // The frame graph is built once, and it reads the flags on each fixture item
@@ -2887,6 +2912,13 @@ void MainView3D::setAmbientIntensity(float ambientIntensity)
         return;
 
     m_ambientIntensity = ambientIntensity;
+    auto settings = m_monProps->rendering();
+    if (settings.ambientLight != ambientIntensity)
+    {
+        settings.ambientLight = ambientIntensity;
+        m_monProps->setRendering(settings);
+        m_doc->setModified();
+    }
     emit ambientIntensityChanged(m_ambientIntensity);
 }
 
@@ -2901,6 +2933,13 @@ void MainView3D::setSmokeAmount(float smokeAmount)
         return;
 
     m_smokeAmount = smokeAmount;
+    auto settings = m_monProps->rendering();
+    if (settings.smokeAmount != smokeAmount)
+    {
+        settings.smokeAmount = smokeAmount;
+        m_monProps->setRendering(settings);
+        m_doc->setModified();
+    }
     emit smokeAmountChanged(m_smokeAmount);
 }
 
