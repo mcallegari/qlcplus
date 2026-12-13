@@ -111,6 +111,30 @@ Rectangle
                         }
                     }
 
+                    // name and addresses of the fixture selected in the fixture list
+                    Rectangle
+                    {
+                        visible: channelView.selFixture !== null
+                        Layout.leftMargin: 10
+                        implicitWidth: selLabel.implicitWidth + 16
+                        implicitHeight: parent.height * 0.7
+                        radius: 3
+                        color: UISettings.selection
+
+                        Text
+                        {
+                            id: selLabel
+                            anchors.centerIn: parent
+                            font.family: UISettings.robotoFontName
+                            font.pixelSize: UISettings.textSizeDefault * 0.85
+                            font.bold: true
+                            color: "black"
+                            text: channelView.selFixture ? channelView.selFixture.name + "   \u00b7   " +
+                                  (channelView.selFixture.address + 1) + " - " +
+                                  (channelView.selFixture.address + channelView.selFixture.channels) : ""
+                        }
+                    }
+
                     Rectangle { Layout.fillWidth: true; color: "transparent" }
 
                     // DMX/Percentage button
@@ -168,6 +192,8 @@ Rectangle
                 // coming back to the Simple Desk context
                 onContentXChanged:
                 {
+                    if (selFixture !== null)
+                        Qt.callLater(updateSelFrame)
                     if (scrollRestored)
                     {
                         let firstIdx = indexAt(contentX, 0)
@@ -181,6 +207,51 @@ Rectangle
                     console.log("[scrollToItem] chIdx: " + chIdx)
                     positionViewAtIndex(chIdx, ListView.Beginning)
                     currentIndex = chIdx
+                    Qt.callLater(updateSelFrame)
+                }
+
+                /** The fixture selected in the fixture list, highlighted with a frame */
+                property var selFixture: fixtureList.currentIndex >= 0 && fixtureList.currentItem ?
+                                             fixtureList.currentItem.fixtureObj : null
+
+                onSelFixtureChanged: Qt.callLater(updateSelFrame)
+                onWidthChanged: Qt.callLater(updateSelFrame)
+                onCountChanged: Qt.callLater(updateSelFrame)
+
+                // place the frame on the actual delegates, so that it matches
+                // their positions exactly (they may be fractional pixels wide)
+                function updateSelFrame()
+                {
+                    if (selFixture === null)
+                        return
+
+                    var first = itemAtIndex(selFixture.address)
+                    var last = itemAtIndex(selFixture.address + selFixture.channels - 1)
+                    var cellW = first ? first.width : UISettings.iconSizeDefault
+
+                    if (first)
+                        selFrame.x = first.x
+                    else if (last)
+                        selFrame.x = last.x + last.width - selFixture.channels * cellW
+                    else
+                        selFrame.x = selFixture.address * cellW
+
+                    selFrame.width = (first && last) ? last.x + last.width - first.x
+                                                     : selFixture.channels * cellW
+                }
+
+                // frame around the channels of the selected fixture
+                Rectangle
+                {
+                    id: selFrame
+                    parent: channelView.contentItem
+                    z: 5
+                    visible: channelView.selFixture !== null
+                    y: 0
+                    height: channelView.height - sbar.height
+                    color: "transparent"
+                    border.width: 3
+                    border.color: UISettings.selection
                 }
 
                 delegate:
@@ -348,6 +419,9 @@ Rectangle
                     boundsBehavior: Flickable.StopAtBounds
                     model: simpleDesk.fixtureList
                     currentIndex: -1
+
+                    // another universe: no fixture is selected any more
+                    onModelChanged: currentIndex = -1
 
                     delegate:
                         Rectangle
