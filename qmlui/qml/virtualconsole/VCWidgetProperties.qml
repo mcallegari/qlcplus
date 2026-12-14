@@ -69,9 +69,10 @@ Rectangle
         x: rightSidePanel.x - width
         y: 100
         visible: false
-        currentRGB: wObj ? wObj.backgroundColor : "black"
+        useFixtureColors: false
         showPalette: false
 
+        onVisibleChanged: if (visible) currentRGB = wObj ? wObj.backgroundColor : "black"
         onToolColorChanged:
             function(r, g, b, w, a, uv)
             {
@@ -90,9 +91,10 @@ Rectangle
         x: rightSidePanel.x - width
         y: 100
         visible: false
-        currentRGB: wObj ? wObj.foregroundColor : "black"
+        useFixtureColors: false
         showPalette: false
 
+        onVisibleChanged: if (visible) currentRGB = wObj ? wObj.foregroundColor : "black"
         onToolColorChanged:
             function(r, g, b, w, a, uv)
             {
