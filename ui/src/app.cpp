@@ -136,6 +136,7 @@ App::App()
     QCoreApplication::setOrganizationName("qlcplus");
     QCoreApplication::setOrganizationDomain("qlcplus.org");
     QCoreApplication::setApplicationName(APPNAME);
+    QGuiApplication::setDesktopFileName("qlcplus");
 }
 
 App::~App()

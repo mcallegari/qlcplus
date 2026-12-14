@@ -73,6 +73,7 @@ App::App(QWidget *parent) : QMainWindow(parent)
     QCoreApplication::setOrganizationName("qlcplus");
     QCoreApplication::setOrganizationDomain("qlcplus.org");
     QCoreApplication::setApplicationName(FXEDNAME);
+    QGuiApplication::setDesktopFileName("qlcplus-fixtureeditor");
 
     initActions();
     //initMenuBar();
