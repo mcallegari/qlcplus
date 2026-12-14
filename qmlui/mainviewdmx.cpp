@@ -111,6 +111,23 @@ void MainViewDMX::createFixtureItem(quint32 fxID)
         monProps->setFixturePosition(fxID, 0, 0, QVector3D(0, 0, 0));
 
     newFixtureItem->setParentItem(contextItem());
+
+    // keep the items sorted by universe and DMX address
+    quint64 newKey = (quint64(fixture->universe()) << 32) | fixture->address();
+    for (QQuickItem *child : contextItem()->childItems())
+    {
+        if (child == newFixtureItem)
+            continue;
+        Fixture *other = child->property("fixtureObj").value<Fixture *>();
+        if (other == nullptr)
+            continue;
+        quint64 otherKey = (quint64(other->universe()) << 32) | other->address();
+        if (otherKey > newKey)
+        {
+            newFixtureItem->stackBefore(child);
+            break;
+        }
+    }
     newFixtureItem->setProperty("fixtureObj", QVariant::fromValue(fixture));
     bool isVisible = !(itemFlags & MonitorProperties::HiddenFlag) &&
                      (m_universeFilter == Universe::invalid() || fixture->universe() == m_universeFilter);
