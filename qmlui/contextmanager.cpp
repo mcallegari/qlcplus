@@ -53,7 +53,6 @@ ContextManager::ContextManager(QQuickView *view, Doc *doc,
     , m_currentSubContext("2D")
     , m_multipleSelection(false)
     , m_positionPicking(false)
-    , m_showFixtureGroups(false)
     , m_lastPickedPoint(QVector3D())
     , m_lastClickedType(App::NoDragItem)
     , m_universeFilter(Universe::invalid())
@@ -487,15 +486,16 @@ void ContextManager::setLastClickedType(const int &newLastClickedType)
 
 bool ContextManager::showFixtureGroups() const
 {
-    return m_showFixtureGroups;
+    return m_monProps->showFixtureGroups();
 }
 
 void ContextManager::setShowFixtureGroups(bool show)
 {
-    if (m_showFixtureGroups == show)
+    if (showFixtureGroups() == show)
         return;
 
-    m_showFixtureGroups = show;
+    m_monProps->setShowFixtureGroups(show);
+    m_doc->setModified();
 
     emit showFixtureGroupsChanged();
 }
@@ -514,6 +514,7 @@ void ContextManager::resetContexts()
     m_editingEnabled = false;
 
     emit environmentSizeChanged();
+    emit showFixtureGroupsChanged();
 
     if (m_DMXView->isEnabled())
         m_DMXView->slotRefreshView();

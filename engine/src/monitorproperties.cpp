@@ -42,6 +42,7 @@
 #define KXMLQLCMonitorPointOfView   QStringLiteral("POV")
 #define KXMLQLCMonitorItemID        QStringLiteral("ID")
 #define KXMLQLCMonitorShowLabels    QStringLiteral("ShowLabels")
+#define KXMLQLCMonitorShowFixtureGroups QStringLiteral("ShowFixtureGroups")
 
 #define KXMLQLCMonitorCommonBackground  QStringLiteral("Background")
 #define KXMLQLCMonitorCustomBgItem      QStringLiteral("BackgroundItem")
@@ -114,6 +115,7 @@ MonitorProperties::MonitorProperties()
     , m_showFPS(false)
     , m_scaleLocked(SCALE_DEFAULT_LOCKED)
     , m_showLabels(false)
+    , m_showFixtureGroups(false)
 {
 }
 
@@ -129,6 +131,7 @@ void MonitorProperties::reset()
     m_smokeAmount = RENDER_DEFAULT_SMOKE;
     m_showFPS = false;
     m_scaleLocked = SCALE_DEFAULT_LOCKED;
+    m_showFixtureGroups = false;
     m_fixtureItems.clear();
     m_lightItems.clear();
     m_genericItems.clear();
@@ -707,6 +710,8 @@ bool MonitorProperties::loadXML(QXmlStreamReader &root, const Doc *mainDocument)
             setChannelStyle(ChannelStyle(root.readElementText().toInt()));
         else if (root.name() == KXMLQLCMonitorValues)
             setValueStyle(ValueStyle(root.readElementText().toInt()));
+        else if (root.name() == KXMLQLCMonitorShowFixtureGroups)
+            setShowFixtureGroups(root.readElementText().toInt() != 0);
         else if (root.name() == KXMLQLCMonitorCommonBackground)
             setCommonBackgroundImage(mainDocument->denormalizeComponentPath(root.readElementText()));
         else if (root.name() == KXMLQLCMonitorCustomBgItem)
@@ -974,6 +979,7 @@ bool MonitorProperties::saveXML(QXmlStreamWriter *doc, const Doc *mainDocument) 
 
 #ifdef QMLUI
     doc->writeTextElement(KXMLQLCMonitorStageItem, QString::number(stageType()));
+    doc->writeTextElement(KXMLQLCMonitorShowFixtureGroups, QString::number(showFixtureGroups() ? 1 : 0));
 
     /* 3D view rendering settings */
     doc->writeStartElement(KXMLQLCMonitorRendering);

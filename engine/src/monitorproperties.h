@@ -200,6 +200,10 @@ public:
     inline void setLabelsVisible(bool visible) { m_showLabels = visible; }
     inline bool labelsVisible() const { return m_showLabels; }
 
+    /** Visibility of the fixture groups bar in both the 2D and 3D views */
+    inline void setShowFixtureGroups(bool show) { m_showFixtureGroups = show; }
+    inline bool showFixtureGroups() const { return m_showFixtureGroups; }
+
     /** Remove a Fixture entry from the Monitor map by Fixture ID */
     void removeFixture(quint32 fid);
 
@@ -256,6 +260,7 @@ public:
 
 private:
     bool m_showLabels;
+    bool m_showFixtureGroups;
     QMap <quint32, FixturePreviewItem> m_fixtureItems;
 
     /********************************************************************
