@@ -530,7 +530,7 @@ void ChaserEditor::slotShuffleClicked()
     }
 
     QList <QTreeWidgetItem*> selectedItems(m_tree->selectedItems());
-    QList <int> indicesToShuffle(selectedCount);
+    QVector <int> indicesToShuffle(selectedCount);
 
     // save the selected scenes and their indices into a sorted array
     QListIterator <QTreeWidgetItem*> it(selectedItems);
