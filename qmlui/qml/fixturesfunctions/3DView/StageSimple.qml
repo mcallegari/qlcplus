@@ -29,18 +29,7 @@ Entity
     property vector3d size: contextManager ? contextManager.environmentSize : Qt.vector3d(5, 3, 5)
     property Layer sceneLayer
     property Effect effect
-
-    property Material material:
-        Material
-        {
-            effect: stage.effect
-            parameters: [
-                Parameter { name: "diffuse"; value: Qt.color("lightgray") },
-                Parameter { name: "specular"; value: Qt.color("black") },
-                Parameter { name: "shininess"; value: 1.0 },
-                Parameter { name: "bloom"; value: 0 }
-            ]
-        }
+    property Material floorMaterial: FloorMaterial { effect: stage.effect }
 
     CuboidMesh
     {
@@ -61,7 +50,7 @@ Entity
 
     components: [
         stageMesh,
-        stage.material,
+        stage.floorMaterial,
         stage.transform,
         stagePicker,
         stage.sceneLayer

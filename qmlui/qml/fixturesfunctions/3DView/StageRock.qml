@@ -38,6 +38,7 @@ Entity
 
     property Layer sceneLayer
     property Effect effect
+    property Material floorMaterial: FloorMaterial { effect: stage.effect }
 
     // if the model changes, this has to be changed accordingly
     property real trussHalfSize: 0.15
@@ -220,7 +221,7 @@ Entity
 
         components: [
             groundMesh,
-            stage.material,
+            stage.floorMaterial,
             transform,
             stagePicker,
             stage.sceneLayer

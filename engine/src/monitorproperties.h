@@ -157,11 +157,16 @@ public:
     inline void setShowFPS(bool show) { m_showFPS = show; }
     inline bool showFPS() const { return m_showFPS; }
 
+    /** Show a grid on the 3D stage floor */
+    inline void setShowFloorGrid(bool show) { m_showFloorGrid = show; }
+    inline bool showFloorGrid() const { return m_showFloorGrid; }
+
 private:
     int m_renderQuality;
     qreal m_ambientLightIntensity;
     qreal m_smokeAmount;
     bool m_showFPS;
+    bool m_showFloorGrid;
 
     /********************************************************************
      * 3D View editing

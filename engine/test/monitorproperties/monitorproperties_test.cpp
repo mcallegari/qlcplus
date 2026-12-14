@@ -43,6 +43,7 @@ void MonitorProperties_Test::defaults()
     QCOMPARE(mp.ambientLightIntensity(), 0.6);
     QCOMPARE(mp.smokeAmount(), 0.8);
     QCOMPARE(mp.showFPS(), false);
+    QCOMPARE(mp.showFloorGrid(), false);
     QCOMPARE(mp.scaleLocked(), true);
     QVERIFY(mp.commonBackgroundImage().isEmpty());
 }
@@ -125,6 +126,7 @@ void MonitorProperties_Test::view3DSettingsXML()
     mp.setAmbientLightIntensity(0.25);
     mp.setSmokeAmount(0.9);
     mp.setShowFPS(true);
+    mp.setShowFloorGrid(true);
     mp.setScaleLocked(false);
 
     QByteArray xmlData;
@@ -153,6 +155,7 @@ void MonitorProperties_Test::view3DSettingsXML()
     QCOMPARE(loaded.ambientLightIntensity(), 0.25);
     QCOMPARE(loaded.smokeAmount(), 0.9);
     QCOMPARE(loaded.showFPS(), true);
+    QCOMPARE(loaded.showFloorGrid(), true);
     QCOMPARE(loaded.scaleLocked(), false);
 #endif
 }
@@ -195,6 +198,7 @@ void MonitorProperties_Test::reset()
     mp.setAmbientLightIntensity(0.1);
     mp.setSmokeAmount(0.2);
     mp.setShowFPS(true);
+    mp.setShowFloorGrid(true);
     mp.setScaleLocked(false);
     mp.setFixturePosition(1,0,0,QVector3D(1,2,3));
     mp.setItemName(2,"foo");
@@ -211,6 +215,7 @@ void MonitorProperties_Test::reset()
     QCOMPARE(mp.ambientLightIntensity(), 0.6);
     QCOMPARE(mp.smokeAmount(), 0.8);
     QCOMPARE(mp.showFPS(), false);
+    QCOMPARE(mp.showFloorGrid(), false);
     QCOMPARE(mp.scaleLocked(), true);
     QCOMPARE(mp.fixtureItemsID().count(), 0);
     QCOMPARE(mp.lightResources().count(), 0);

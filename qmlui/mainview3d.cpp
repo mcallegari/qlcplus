@@ -2940,6 +2940,21 @@ void MainView3D::setSmokeAmount(float smokeAmount)
     emit smokeAmountChanged(smokeAmount);
 }
 
+bool MainView3D::showFloorGrid() const
+{
+    return m_monProps->showFloorGrid();
+}
+
+void MainView3D::setShowFloorGrid(bool show)
+{
+    if (showFloorGrid() == show)
+        return;
+
+    m_monProps->setShowFloorGrid(show);
+    m_doc->setModified();
+    emit showFloorGridChanged();
+}
+
 void MainView3D::applyRenderSettings()
 {
     // The values already live in m_monProps (set defaults, or loaded from the
@@ -2947,6 +2962,7 @@ void MainView3D::applyRenderSettings()
     emit renderQualityChanged(renderQuality());
     emit ambientIntensityChanged(ambientIntensity());
     emit smokeAmountChanged(smokeAmount());
+    emit showFloorGridChanged();
     applyFrameCountEnabled(m_monProps->showFPS());
 }
 

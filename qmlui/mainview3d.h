@@ -127,6 +127,7 @@ class MainView3D final : public PreviewContext
     Q_PROPERTY(QVector3D genericItemsRotation READ genericItemsRotation WRITE setGenericItemsRotation NOTIFY genericItemsRotationChanged)
     Q_PROPERTY(QVector3D genericItemsScale READ genericItemsScale WRITE setGenericItemsScale NOTIFY genericItemsScaleChanged)
     Q_PROPERTY(bool scaleLocked READ scaleLocked WRITE setScaleLocked NOTIFY scaleLockedChanged)
+    Q_PROPERTY(bool showFloorGrid READ showFloorGrid WRITE setShowFloorGrid NOTIFY showFloorGridChanged)
     Q_PROPERTY(QString genericItemsName READ genericItemsName WRITE setGenericItemsName NOTIFY genericItemsNameChanged)
     Q_PROPERTY(QColor genericItemsColor READ genericItemsColor WRITE setGenericItemsColor NOTIFY genericItemsColorChanged)
 
@@ -456,6 +457,9 @@ public:
     bool scaleLocked() const;
     void setScaleLocked(bool locked);
 
+    bool showFloorGrid() const;
+    void setShowFloorGrid(bool show);
+
     /** Get/Set the custom name of the selected generic item.
      *  Only meaningful when exactly one item is selected */
     void updateGenericItemName(quint32 itemID, QString name);
@@ -492,6 +496,7 @@ signals:
     void genericItemsRotationChanged();
     void genericItemsScaleChanged();
     void scaleLockedChanged();
+    void showFloorGridChanged();
     void genericItemsNameChanged();
     void genericItemsColorChanged();
     void position3DMarkerChanged();

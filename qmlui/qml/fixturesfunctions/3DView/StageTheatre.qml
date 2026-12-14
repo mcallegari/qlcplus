@@ -39,6 +39,7 @@ Entity
 
     property Layer sceneLayer
     property Effect effect
+    property Material floorMaterial: FloorMaterial { effect: stage.effect }
 
     property Material material:
         Material
@@ -172,7 +173,7 @@ Entity
 
         components: [
             groundMesh,
-            stage.material,
+            stage.floorMaterial,
             transform,
             stagePicker,
             stage.sceneLayer

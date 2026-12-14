@@ -356,6 +356,16 @@ Rectangle
                             onToggled: contextManager.showFixtureGroups = checked
                         }
 
+                        // row 6
+                        RobotoText { height: UISettings.listItemHeight; label: qsTr("Show floor grid") }
+                        CustomCheckBox
+                        {
+                            implicitHeight: UISettings.listItemHeight
+                            implicitWidth: implicitHeight
+                            checked: View3D ? View3D.showFloorGrid : false
+                            onToggled: View3D.showFloorGrid = checked
+                        }
+
                     } // GridLayout
             } // SectionBox - Rendering
 

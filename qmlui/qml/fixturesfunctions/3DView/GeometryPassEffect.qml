@@ -27,6 +27,8 @@ Effect
         return View3D.makeShader(s)
     }
 
+    parameters: Parameter { name: "floorGrid"; value: Qt.vector3d(0, 0, 0) }
+
     techniques: [
         Technique
         {
