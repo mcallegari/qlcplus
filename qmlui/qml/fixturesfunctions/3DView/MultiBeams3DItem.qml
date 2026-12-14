@@ -316,12 +316,12 @@ Entity
     // slew time) rather than a continuous effect (pace to the interval).
     readonly property real continuousUpdateGap: 1000
 
-    function setPosition(pan, tilt)
+    function setPosition(pan, tilt, initialPosition)
     {
         var now = Date.now()
         var elapsed = (lastPositionTime > 0) ? (now - lastPositionTime) : continuousUpdateGap + 1
         var oneShot = (elapsed <= 0 || elapsed >= continuousUpdateGap)
-        lastPositionTime = now
+        lastPositionTime = initialPosition ? 0 : now
 
         if (tiltMaxDegrees)
         {
@@ -329,12 +329,18 @@ Entity
             // the same tilt value (and the same Inverted tilt flag) point alike
             var baseTiltPos = tiltMaxDegrees / 2
             var tiltDeg = (tiltMaxDegrees / 0xFFFF) * tilt
+            var tiltTgtDeg = tiltRestOffset + (invertedTilt ? -baseTiltPos + tiltDeg : baseTiltPos - tiltDeg)
             tiltAnim.stop()
-            tiltAnim.from = tiltRotation
-            tiltAnim.to = tiltRestOffset + (invertedTilt ? -baseTiltPos + tiltDeg : baseTiltPos - tiltDeg)
-            var tiltPhysical = (tiltSpeed / tiltMaxDegrees) * Math.abs(tiltAnim.to - tiltAnim.from)
-            tiltAnim.duration = animationDuration(elapsed, tiltPhysical, oneShot)
-            tiltAnim.start()
+            if (initialPosition)
+                tiltRotation = tiltTgtDeg
+            else
+            {
+                tiltAnim.from = tiltRotation
+                tiltAnim.to = tiltTgtDeg
+                var tiltPhysical = (tiltSpeed / tiltMaxDegrees) * Math.abs(tiltAnim.to - tiltAnim.from)
+                tiltAnim.duration = animationDuration(elapsed, tiltPhysical, oneShot)
+                tiltAnim.start()
+            }
         }
     }
 
