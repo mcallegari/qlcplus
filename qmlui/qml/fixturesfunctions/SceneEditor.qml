@@ -56,6 +56,16 @@ Rectangle
         }
     }
 
+    // a Fixture clicked in the 2D/3D view selects it in the editor too
+    Connections
+    {
+        target: contextManager
+        function onFixtureItemClicked(fixtureID)
+        {
+            sceneEditor.highlightFixture(fixtureID)
+        }
+    }
+
     ModelSelector
     {
         id: seSelector
