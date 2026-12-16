@@ -436,4 +436,204 @@ void RGBMatrix_Test::groupRemovedWhileRunning()
     m_doc->deleteFunction(mtx->id());
 }
 
+/****************************************************************************
+ * Beats tempo
+ *
+ * A beat lasts 50 ticks, so the matrix beat timeline (1000 = 1 beat)
+ * advances by 20 every tick, whatever the tick duration is.
+ * The test group is 5x5 and the Stripes algorithm has 5 steps.
+ ****************************************************************************/
+
+#define BEAT_TICKS 50
+#define BEATS_STEPS 5
+
+static void setupBeatsTimer(MasterTimer &timer)
+{
+    timer.m_beatTimeDuration = MasterTimer::tick() * BEAT_TICKS;
+    timer.m_beatRequested = false;
+}
+
+static void setupBeatsMatrix(RGBMatrix &mtx, MasterTimer &timer, uint duration)
+{
+    mtx.setFixtureGroup(0);
+    mtx.setDirection(Function::Forward);
+    mtx.setRunOrder(Function::Loop);
+    mtx.setTempoType(Function::Beats);
+    mtx.setDuration(duration);
+    mtx.preRun(&timer);
+}
+
+/* Return the list of ticks, from $first to $last included, every $period ticks */
+static QList<int> beatTicks(int first, int last, int period = BEAT_TICKS)
+{
+    QList<int> ticks;
+    for (int i = first; i <= last; i += period)
+        ticks << i;
+    return ticks;
+}
+
+/* Write $mtx for $ticks times, firing a beat on the writes listed in $beats.
+ * Return the index of the current step after each write. If $unwritten is
+ * given, count the writes after which the written map isn't the map of the
+ * current step (the map of a new step is written by the following write) */
+static QVector<int> runBeats(RGBMatrix &mtx, MasterTimer &timer, int ticks,
+                             const QList<int> &beats, int *unwritten = NULL)
+{
+    QVector<int> steps;
+    for (int i = 0; i < ticks; i++)
+    {
+        int stepBefore = mtx.m_stepHandler->currentStepIndex();
+        timer.m_beatRequested = beats.contains(i);
+        mtx.write(&timer, QList<Universe*>());
+        int step = mtx.m_stepHandler->currentStepIndex();
+        steps.append(step);
+
+        if (unwritten != NULL && i > 0 && step == stepBefore)
+        {
+            RGBMap expected;
+            mtx.m_runAlgorithm->rgbMap(mtx.m_group->size(), mtx.m_stepHandler->stepColor().rgb(),
+                                       step, expected);
+            if (mtx.m_stepHandler->m_map != expected)
+                (*unwritten)++;
+        }
+    }
+    timer.m_beatRequested = false;
+    return steps;
+}
+
+/* Build the expected step index for each tick: step 0 from tick 0,
+ * then the next step (looping) at each tick of $changes */
+static QVector<int> expectedSteps(int ticks, const QList<int> &changes)
+{
+    QVector<int> steps(ticks, 0);
+    for (int c = 0; c < changes.count(); c++)
+    {
+        for (int i = changes.at(c); i < ticks; i++)
+            steps[i] = (c + 1) % BEATS_STEPS;
+    }
+    return steps;
+}
+
+/* Return a description of the first tick where the steps differ, or an empty string */
+static QString stepsMismatch(const QVector<int> &actual, const QVector<int> &expected)
+{
+    for (int i = 0; i < expected.count(); i++)
+    {
+        if (i >= actual.count() || actual.at(i) != expected.at(i))
+            return QString("tick %1: step %2, expected %3").arg(i)
+                .arg(i < actual.count() ? actual.at(i) : -1).arg(expected.at(i));
+    }
+    return QString();
+}
+
+void RGBMatrix_Test::writeBeatsWhole()
+{
+    MasterTimer timer(m_doc);
+    setupBeatsTimer(timer);
+    RGBMatrix mtx(m_doc);
+    setupBeatsMatrix(mtx, timer, 1000);
+
+    // steps change only on beats. With no beats after tick 150,
+    // the step started on that beat holds
+    QVector<int> steps = runBeats(mtx, timer, 230, beatTicks(0, 150));
+
+    QCOMPARE(stepsMismatch(steps, expectedSteps(230, QList<int>() << 50 << 100 << 150)), QString());
+    mtx.postRun(&timer, QList<Universe*>());
+}
+
+void RGBMatrix_Test::writeBeatsTwoAndQuarter()
+{
+    MasterTimer timer(m_doc);
+    setupBeatsTimer(timer);
+    RGBMatrix mtx(m_doc);
+    setupBeatsMatrix(mtx, timer, 2250);
+
+    // steps change at 2250, 4500, 6750 (a quarter, half and three quarters
+    // of a beat after beats 2, 4 and 6) and on beat 9, and every step map is written
+    int unwritten = 0;
+    QVector<int> steps = runBeats(mtx, timer, 470, beatTicks(0, 450), &unwritten);
+
+    QCOMPARE(stepsMismatch(steps, expectedSteps(470, QList<int>() << 113 << 225 << 338 << 450)), QString());
+    QCOMPARE(unwritten, 0);
+    mtx.postRun(&timer, QList<Universe*>());
+}
+
+void RGBMatrix_Test::writeBeatsQuarter()
+{
+    MasterTimer timer(m_doc);
+    setupBeatsTimer(timer);
+    RGBMatrix mtx(m_doc);
+    setupBeatsMatrix(mtx, timer, 250);
+
+    // 4 steps per beat: at 250, 500 and 750 (ticks 13, 25 and 38)
+    // and on the beat, and every step map is written
+    int unwritten = 0;
+    QVector<int> steps = runBeats(mtx, timer, 200, beatTicks(0, 150), &unwritten);
+
+    QList<int> changes;
+    for (int beat = 0; beat <= 150; beat += BEAT_TICKS)
+    {
+        if (beat > 0)
+            changes << beat;
+        changes << beat + 13 << beat + 25 << beat + 38;
+    }
+
+    QCOMPARE(stepsMismatch(steps, expectedSteps(200, changes)), QString());
+    QCOMPARE(unwritten, 0);
+    mtx.postRun(&timer, QList<Universe*>());
+}
+
+void RGBMatrix_Test::writeBeatsLateBeat()
+{
+    MasterTimer timer(m_doc);
+    setupBeatsTimer(timer);
+    RGBMatrix mtx(m_doc);
+    setupBeatsMatrix(mtx, timer, 1000);
+
+    // the second and third beats are 5 ticks late: the steps wait for them,
+    // without an extra step on time before the beat
+    QVector<int> steps = runBeats(mtx, timer, 120, QList<int>() << 0 << 55 << 105);
+
+    QCOMPARE(stepsMismatch(steps, expectedSteps(120, QList<int>() << 55 << 105)), QString());
+    mtx.postRun(&timer, QList<Universe*>());
+}
+
+void RGBMatrix_Test::writeBeatsEarlyBeat()
+{
+    MasterTimer timer(m_doc);
+    setupBeatsTimer(timer);
+    RGBMatrix mtx(m_doc);
+    setupBeatsMatrix(mtx, timer, 250);
+
+    // the second beat is 5 ticks early: the last step of the beat
+    // is cut short (but not skipped), and the next one starts on the beat
+    int unwritten = 0;
+    QVector<int> steps = runBeats(mtx, timer, 110, QList<int>() << 0 << 45 << 95, &unwritten);
+
+    QCOMPARE(stepsMismatch(steps, expectedSteps(110, QList<int>()
+        << 13 << 25 << 38 << 45 << 58 << 70 << 83 << 95 << 108)), QString());
+    QCOMPARE(steps.at(44), 3);
+    QCOMPARE(unwritten, 0);
+    mtx.postRun(&timer, QList<Universe*>());
+}
+
+void RGBMatrix_Test::writeBeatsStartLateInBeat()
+{
+    MasterTimer timer(m_doc);
+    setupBeatsTimer(timer);
+    RGBMatrix mtx(m_doc);
+    setupBeatsMatrix(mtx, timer, 250);
+
+    // start 30 ticks after a beat (position 600): the first step lasts until
+    // the next beat plus its own duration, then the steps follow the beat grid
+    mtx.m_beatClockStarted = true;
+    mtx.m_msSinceBeat = MasterTimer::tick() * 29;
+
+    QVector<int> steps = runBeats(mtx, timer, 110, QList<int>() << 20 << 70);
+
+    QCOMPARE(stepsMismatch(steps, expectedSteps(110, QList<int>()
+        << 33 << 45 << 58 << 70 << 83 << 95 << 108)), QString());
+    mtx.postRun(&timer, QList<Universe*>());
+}
+
 QTEST_MAIN(RGBMatrix_Test)
