@@ -139,6 +139,13 @@ void MasterTimer::timerTick()
         }
         break;
         case External:
+            if (m_beatRequested)
+            {
+                // keep the beat clock in phase with the external beats,
+                // so that timeToNextBeat() is measured from the last beat
+                m_lastBeatOffset = 0;
+                m_beatTimer.restart();
+            }
         break;
 
         case None:
@@ -366,6 +373,7 @@ void MasterTimer::setBeatSourceType(MasterTimer::BeatsSourceType type)
     // alright, this causes a time drift of maximum 1ms per beat
     // but at the moment I am not looking for a better solution
     m_beatTimeDuration = 60000 / m_currentBPM;
+    m_lastBeatOffset = 0;
     m_beatTimer.restart();
 
     m_beatSourceType = type;
@@ -383,6 +391,7 @@ void MasterTimer::requestBpmNumber(int bpm)
 
     m_currentBPM = bpm;
     m_beatTimeDuration = 60000 / m_currentBPM;
+    m_lastBeatOffset = 0;
     m_beatTimer.restart();
 
     emit bpmNumberChanged(bpm);
@@ -400,7 +409,10 @@ int MasterTimer::beatTimeDuration() const
 
 int MasterTimer::timeToNextBeat() const
 {
-    return m_beatTimeDuration - m_beatTimer.elapsed();
+    // the next beat fires when elapsed + m_lastBeatOffset reaches the beat
+    // duration. A beat that is due but not processed yet (or an external
+    // beat that is late) is 0 ms away, never a negative time
+    return qMax(0, m_beatTimeDuration - int(m_beatTimer.elapsed()) - m_lastBeatOffset);
 }
 
 int MasterTimer::nextBeatTimeOffset() const
