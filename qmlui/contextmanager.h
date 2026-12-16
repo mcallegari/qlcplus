@@ -183,8 +183,6 @@ private:
     bool m_multipleSelection;
     /** Flag that indicates if a position picking is active */
     bool m_positionPicking;
-    /** Flag that indicates if the fixture groups bar is visible in the 2D/3D views */
-    bool m_showFixtureGroups;
     /** Last 3D point picked in the scene (in monitor coordinates) */
     QVector3D m_lastPickedPoint;
 

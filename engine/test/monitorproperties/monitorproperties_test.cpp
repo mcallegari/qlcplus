@@ -44,6 +44,7 @@ void MonitorProperties_Test::defaults()
     QCOMPARE(mp.smokeAmount(), 0.8);
     QCOMPARE(mp.showFPS(), false);
     QCOMPARE(mp.scaleLocked(), true);
+    QCOMPARE(mp.showFixtureGroups(), false);
     QVERIFY(mp.commonBackgroundImage().isEmpty());
 }
 
@@ -157,6 +158,30 @@ void MonitorProperties_Test::view3DSettingsXML()
 #endif
 }
 
+void MonitorProperties_Test::showFixtureGroupsXML()
+{
+#ifdef QMLUI
+    Doc doc(this);
+    for (bool show : {false, true})
+    {
+        MonitorProperties mp;
+        mp.setShowFixtureGroups(show);
+        QByteArray xml;
+        QXmlStreamWriter writer(&xml);
+        QVERIFY(mp.saveXML(&writer, &doc));
+
+        MonitorProperties loaded;
+        loaded.setShowFixtureGroups(!show);
+        QXmlStreamReader reader(xml);
+        QVERIFY(reader.readNextStartElement());
+        QVERIFY(loaded.loadXML(reader, &doc));
+        QCOMPARE(loaded.showFixtureGroups(), show);
+    }
+#else
+    QSKIP("Fixture group visibility is saved only by the QML UI build");
+#endif
+}
+
 void MonitorProperties_Test::genericItems()
 {
     MonitorProperties mp;
@@ -196,6 +221,7 @@ void MonitorProperties_Test::reset()
     mp.setSmokeAmount(0.2);
     mp.setShowFPS(true);
     mp.setScaleLocked(false);
+    mp.setShowFixtureGroups(true);
     mp.setFixturePosition(1,0,0,QVector3D(1,2,3));
     mp.setItemName(2,"foo");
     mp.setCommonBackgroundImage("img.png");
@@ -212,6 +238,7 @@ void MonitorProperties_Test::reset()
     QCOMPARE(mp.smokeAmount(), 0.8);
     QCOMPARE(mp.showFPS(), false);
     QCOMPARE(mp.scaleLocked(), true);
+    QCOMPARE(mp.showFixtureGroups(), false);
     QCOMPARE(mp.fixtureItemsID().count(), 0);
     QCOMPARE(mp.lightResources().count(), 0);
     QCOMPARE(mp.genericItemsID().count(), 0);

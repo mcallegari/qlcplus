@@ -32,6 +32,7 @@ private slots:
     void lightItems();
     void lightItemsXML();
     void view3DSettingsXML();
+    void showFixtureGroupsXML();
     void genericItems();
     void reset();
 };
