@@ -65,6 +65,7 @@ MasterTimer::MasterTimer(Doc* doc)
     , m_currentBPM(120)
     , m_beatTimeDuration(500)
     , m_beatRequested(false)
+    , m_beatPending(false)
     , m_lastBeatOffset(0)
 {
     Q_ASSERT(doc != NULL);
@@ -116,10 +117,20 @@ void MasterTimer::timerTick()
     qDebug() << "[MasterTimer] *********** tick:" << ticksCount++ << "**********";
 #endif
 
+    // Consume a beat requested since the last tick only once, here at the start
+    // of the tick. A request arriving while the functions are processed below
+    // is then kept for the next tick, instead of being cleared and lost
+    bool beatPending = m_beatPending.exchange(false);
+    m_beatRequested = false;
+
     switch (m_beatSourceType)
     {
         case Internal:
         {
+            // a forced beat request
+            if (beatPending)
+                m_beatRequested = true;
+
             int elapsedTime = qRound((double)m_beatTimer.nsecsElapsed() / 1000000) + m_lastBeatOffset;
             //qDebug() << "Elapsed beat:" << elapsedTime;
             if (elapsedTime >= m_beatTimeDuration)
@@ -139,8 +150,10 @@ void MasterTimer::timerTick()
         }
         break;
         case External:
-            if (m_beatRequested)
+            if (beatPending)
             {
+                m_beatRequested = true;
+
                 // keep the beat clock in phase with the external beats,
                 // so that timeToNextBeat() is measured from the last beat
                 m_lastBeatOffset = 0;
@@ -150,7 +163,6 @@ void MasterTimer::timerTick()
 
         case None:
         default:
-            m_beatRequested = false;
         break;
     }
 
@@ -442,5 +454,5 @@ void MasterTimer::requestBeat()
 {
     // forceful request of a beat, processed at
     // the next timerTick call
-    m_beatRequested = true;
+    m_beatPending = true;
 }
