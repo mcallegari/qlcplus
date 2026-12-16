@@ -38,12 +38,17 @@ RGBMatrixEditor::RGBMatrixEditor(QQuickView *view, Doc *doc, QObject *parent)
     , m_previewTimer(new QTimer(this))
     , m_previewElapsed(0)
     , m_previewStepHandler(new RGBMatrixStep())
+    , m_gotBeat(false)
+    , m_previewLastBeatPosition(0)
+    , m_previewMsSinceBeat(0)
+    , m_previewStepBeatStart(0)
 {
     m_view->rootContext()->setContextProperty("rgbMatrixEditor", this);
 
-    m_gotBeat = false;
     connect(m_previewTimer, SIGNAL(timeout()), this, SLOT(slotPreviewTimeout()));
-    connect(m_doc->masterTimer(), SIGNAL(beat()), this, SLOT(slotBeatReceived()));
+    // InputOutputMap emits beat() for every beat generator (internal, plugin, audio),
+    // while MasterTimer emits it only for the internal one
+    connect(m_doc->inputOutputMap(), SIGNAL(beat()), this, SLOT(slotBeatReceived()));
 }
 
 RGBMatrixEditor::~RGBMatrixEditor()
@@ -854,17 +859,49 @@ void RGBMatrixEditor::slotPreviewTimeout()
     if (m_matrix == nullptr || m_group == nullptr || m_matrix->duration() <= 0)
         return;
 
+    bool stepDone = false;
+
     if (m_matrix->tempoType() == Function::Time)
     {
         m_previewElapsed += MasterTimer::tick();
+        if (m_previewElapsed >= m_matrix->duration())
+        {
+            stepDone = true;
+            m_previewElapsed = 0;
+        }
     }
-    else if (m_matrix->tempoType() == Function::Beats && m_gotBeat)
+    else if (m_matrix->tempoType() == Function::Beats)
     {
-        m_gotBeat = false;
-        m_previewElapsed += 1000;
+        // same beat timeline as RGBMatrix: whole beats move on the received
+        // beats, fractions of a beat on the time elapsed since the last one
+        int beatDuration = qMax(1, m_doc->masterTimer()->beatTimeDuration());
+        if (m_gotBeat)
+        {
+            m_gotBeat = false;
+            m_previewLastBeatPosition += 1000;
+            m_previewMsSinceBeat = 0;
+        }
+        else if (m_previewMsSinceBeat < beatDuration)
+        {
+            m_previewMsSinceBeat += MasterTimer::tick();
+        }
+
+        qint64 phase = qMin(qint64(999), (qint64(m_previewMsSinceBeat) * 1000) / beatDuration);
+        qint64 position = m_previewLastBeatPosition + phase;
+        qint64 stepDuration = qint64(m_matrix->duration());
+
+        if (position - m_previewStepBeatStart >= stepDuration)
+        {
+            stepDone = true;
+            // keep the remainder, so that fractional beat steps stay on the beat grid
+            m_previewStepBeatStart += stepDuration;
+            qint64 behind = position - m_previewStepBeatStart;
+            if (behind >= stepDuration)
+                m_previewStepBeatStart = position - (behind % stepDuration);
+        }
     }
 
-    if (m_previewElapsed >= m_matrix->duration())
+    if (stepDone)
     {
         QMutexLocker locker(&m_previewMutex);
 
@@ -875,7 +912,6 @@ void RGBMatrixEditor::slotPreviewTimeout()
 
         //qDebug() << "Step changing. Index:" << m_previewStepHandler->currentStepIndex() << ", map size:" << map.size();
 
-        m_previewElapsed = 0;
 /*
         for (int y = 0; y < map.size(); y++)
         {
@@ -924,6 +960,10 @@ void RGBMatrixEditor::initPreviewData()
 {
     m_previewTimer->stop();
     m_previewElapsed = 0;
+    m_gotBeat = false;
+    m_previewLastBeatPosition = 0;
+    m_previewMsSinceBeat = 0;
+    m_previewStepBeatStart = 0;
     m_previewData.clear();
     QSize pSize = previewSize();
 
