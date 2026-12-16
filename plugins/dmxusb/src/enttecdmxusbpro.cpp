@@ -56,7 +56,7 @@
 #define DMXKING_SEND_DMX_PORT2          char(0x65)
 
 // DMX Core defines
-#define DMXCORE_ESTA_ID          0x0744  // DMX Pro Sales, maker of DMX Core
+#define DMXCORE_ESTA_ID          0x0744
 
 #define MAX_READ_ATTEMPTS   5
 #define MAX_INPUT_PACKETS   32

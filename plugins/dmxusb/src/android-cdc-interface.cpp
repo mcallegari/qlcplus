@@ -45,9 +45,9 @@
 
 static const QVector<int> s_cdcIds =
 {
-    DMXInterface::NXPVID,       DMXInterface::DMXKINGMAXPID,
-    DMXInterface::MICROCHIPVID, DMXInterface::EUROLITEPID,
-    DMXInterface::ATMELVID,     DMXInterface::NANODMXPID,
+    DMXInterface::NXPVID,         DMXInterface::DMXKINGMAXPID,
+    DMXInterface::MICROCHIPVID,   DMXInterface::EUROLITEPID,
+    DMXInterface::ATMELVID,       DMXInterface::NANODMXPID,
     DMXInterface::RASPBERRYPIVID, DMXInterface::DMXCOREPID
 };
 
