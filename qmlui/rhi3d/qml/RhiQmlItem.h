@@ -49,6 +49,7 @@ class RhiQmlItem : public QQuickRhiItem
     Q_PROPERTY(float bloomRadius READ bloomRadius WRITE setBloomRadius NOTIFY bloomRadiusChanged)
     Q_PROPERTY(bool volumetricEnabled READ volumetricEnabled WRITE setVolumetricEnabled NOTIFY volumetricEnabledChanged)
     Q_PROPERTY(bool shadowsEnabled READ shadowsEnabled WRITE setShadowsEnabled NOTIFY shadowsEnabledChanged)
+    Q_PROPERTY(bool wireframe READ wireframe WRITE setWireframe NOTIFY wireframeChanged)
     Q_PROPERTY(bool smokeNoiseEnabled READ smokeNoiseEnabled WRITE setSmokeNoiseEnabled NOTIFY smokeNoiseEnabledChanged)
     Q_PROPERTY(bool freeCameraEnabled READ freeCameraEnabled WRITE setFreeCameraEnabled NOTIFY freeCameraEnabledChanged)
     Q_PROPERTY(bool positionPicking READ positionPicking WRITE setPositionPicking NOTIFY positionPickingChanged)
@@ -90,6 +91,8 @@ public:
     void setVolumetricEnabled(bool enabled);
     bool shadowsEnabled() const { return m_shadowsEnabled; }
     void setShadowsEnabled(bool enabled);
+    bool wireframe() const { return m_wireframe; }
+    void setWireframe(bool enabled);
     bool smokeNoiseEnabled() const { return m_smokeNoiseEnabled; }
     void setSmokeNoiseEnabled(bool enabled);
     bool freeCameraEnabled() const { return m_freeCameraEnabled; }
@@ -179,6 +182,7 @@ Q_SIGNALS:
     void bloomRadiusChanged();
     void volumetricEnabledChanged();
     void shadowsEnabledChanged();
+    void wireframeChanged();
     void smokeNoiseEnabledChanged();
     void freeCameraEnabledChanged();
     void positionPickingChanged();
@@ -218,6 +222,7 @@ private:
     float m_bloomRadius = 6.0f;
     bool m_volumetricEnabled = true;
     bool m_shadowsEnabled = true;
+    bool m_wireframe = false;
     bool m_smokeNoiseEnabled = true;
     bool m_freeCameraEnabled = false;
     bool m_positionPicking = false;

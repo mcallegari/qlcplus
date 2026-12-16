@@ -53,6 +53,7 @@ class MainView3D final : public PreviewContext
     Q_PROPERTY(float smokeAmount READ smokeAmount WRITE setSmokeAmount NOTIFY smokeAmountChanged)
 
     Q_PROPERTY(bool frameCountEnabled READ frameCountEnabled WRITE setFrameCountEnabled NOTIFY frameCountEnabledChanged)
+    Q_PROPERTY(bool wireframe READ wireframe WRITE setWireframe NOTIFY wireframeChanged)
     Q_PROPERTY(int FPS READ FPS NOTIFY FPSChanged)
     Q_PROPERTY(int minFPS READ minFPS NOTIFY minFPSChanged)
     Q_PROPERTY(int maxFPS READ maxFPS NOTIFY maxFPSChanged)
@@ -85,6 +86,9 @@ public:
 
     bool frameCountEnabled() const;
     void setFrameCountEnabled(bool enable);
+
+    bool wireframe() const;
+    void setWireframe(bool enable);
 
     int FPS() const { return m_frameCount; }
     int minFPS() const { return m_minFrameCount; }
@@ -196,6 +200,7 @@ signals:
     void cameraViewCenterChanged();
 
     void frameCountEnabledChanged();
+    void wireframeChanged();
     void FPSChanged(int fps);
     void minFPSChanged(int fps);
     void maxFPSChanged(int fps);
@@ -240,6 +245,7 @@ private:
     QVector3D m_cameraViewCenter;
 
     bool m_frameCountEnabled;
+    bool m_wireframe;
     QTimer *m_fpsTimer;
     QElapsedTimer m_fpsElapsed;
     int m_frameCount;

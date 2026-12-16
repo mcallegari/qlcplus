@@ -1893,6 +1893,7 @@ public:
         m_scene.setTimeSeconds(qmlItem->smokeTimeSeconds());
         m_scene.setVolumetricEnabled(qmlItem->volumetricEnabled());
         m_scene.setShadowsEnabled(qmlItem->shadowsEnabled());
+        m_scene.setWireframe(qmlItem->wireframe());
         m_scene.setSmokeNoiseEnabled(qmlItem->smokeNoiseEnabled());
 
         const HazerItem *hazer = qmlItem->findChild<HazerItem *>(QString(), Qt::FindChildrenRecursively);
@@ -2667,6 +2668,15 @@ void RhiQmlItem::setShadowsEnabled(bool enabled)
         return;
     m_shadowsEnabled = enabled;
     emit shadowsEnabledChanged();
+    update();
+}
+
+void RhiQmlItem::setWireframe(bool enabled)
+{
+    if (m_wireframe == enabled)
+        return;
+    m_wireframe = enabled;
+    emit wireframeChanged();
     update();
 }
 

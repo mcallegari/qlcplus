@@ -206,7 +206,9 @@ public:
     }
     float bloomIntensity() const
     {
-        return m_bloomIntensity;
+        // Bloom feeds on the emissive buffer, which carries the wireframe
+        // line color: disable it so lines stay flat.
+        return m_wireframe ? 0.0f : m_bloomIntensity;
     }
     void setBloomIntensity(float intensity)
     {
@@ -239,7 +241,19 @@ public:
     }
     bool shadowsEnabled() const
     {
-        return m_shadowsEnabled;
+        return m_shadowsEnabled && !m_wireframe;
+    }
+    bool wireframe() const
+    {
+        return m_wireframe;
+    }
+    void setWireframe(bool enabled)
+    {
+        if (m_wireframe == enabled)
+            return;
+        m_wireframe = enabled;
+        m_lightParamsDirty = true; // shadow flag in light UBOs
+        m_cameraDirty = true;      // wireframe flag in G-buffer camera UBO
     }
     void setShadowsEnabled(bool enabled)
     {
@@ -306,6 +320,7 @@ private:
     float m_timeSeconds = 0.0f;
     bool m_volumetricEnabled = true;
     bool m_shadowsEnabled = true;
+    bool m_wireframe = false;
     bool m_smokeNoiseEnabled = true;
     QVector3D m_hazePosition = QVector3D(0.0f, 0.0f, 0.0f);
     QVector3D m_hazeDirection = QVector3D(0.0f, 1.0f, 0.0f);

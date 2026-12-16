@@ -456,6 +456,7 @@ MainView3D::MainView3D(QQuickView *view, Doc *doc, QObject *parent)
     : PreviewContext(view, doc, "3D", parent)
     , m_monProps(doc->monitorProperties())
     , m_frameCountEnabled(false)
+    , m_wireframe(false)
     , m_fpsTimer(nullptr)
     , m_frameCount(0)
     , m_minFrameCount(0)
@@ -685,6 +686,20 @@ void MainView3D::setUniverseFilter(quint32 universeFilter)
 bool MainView3D::frameCountEnabled() const
 {
     return m_frameCountEnabled;
+}
+
+bool MainView3D::wireframe() const
+{
+    return m_wireframe;
+}
+
+void MainView3D::setWireframe(bool enable)
+{
+    if (m_wireframe == enable)
+        return;
+
+    m_wireframe = enable;
+    emit wireframeChanged();
 }
 
 void MainView3D::setFrameCountEnabled(bool enable)

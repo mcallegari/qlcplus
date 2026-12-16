@@ -57,9 +57,11 @@ void PassGBuffer::execute(FrameContext &ctx)
     {
         float viewProj[16];
         QVector4D cameraPos;
+        QVector4D renderFlags; // x: wireframe (flat, unlit lines)
     } camData;
 
-    const bool cameraDirty = ctx.scene && ctx.scene->cameraDirty();
+    const bool wireframe = ctx.scene->wireframe();
+    const bool cameraDirty = ctx.scene->cameraDirty();
     if (cameraDirty)
     {
         const QMatrix4x4 viewProj = ctx.rhi->rhi()->clipSpaceCorrMatrix()
@@ -67,6 +69,14 @@ void PassGBuffer::execute(FrameContext &ctx)
                 * ctx.scene->camera().viewMatrix();
         std::memcpy(camData.viewProj, viewProj.constData(), sizeof(camData.viewProj));
         camData.cameraPos = QVector4D(ctx.scene->camera().position(), 1.0f);
+        camData.renderFlags = QVector4D(wireframe ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f);
+    }
+
+    const bool useLinePipelines = wireframe && m_pipelineWire && m_pipelineWireTwoSided;
+    if (wireframe && !useLinePipelines && !m_wireframeWarned)
+    {
+        qWarning() << "PassGBuffer: line polygon mode not supported by this backend, wireframe falls back to flat fill";
+        m_wireframeWarned = true;
     }
 
     static bool s_dumped = false;
@@ -146,7 +156,11 @@ void PassGBuffer::execute(FrameContext &ctx)
             continue;
         if (!mesh.srb)
             continue;
-        QRhiGraphicsPipeline *pipeline = mesh.material.doubleSided ? m_pipelineTwoSided : m_pipeline;
+        QRhiGraphicsPipeline *pipeline;
+        if (useLinePipelines)
+            pipeline = mesh.material.doubleSided ? m_pipelineWireTwoSided : m_pipelineWire;
+        else
+            pipeline = mesh.material.doubleSided ? m_pipelineTwoSided : m_pipeline;
         if (!pipeline)
             continue;
         cb->setGraphicsPipeline(pipeline);
@@ -170,6 +184,10 @@ void PassGBuffer::ensurePipeline(FrameContext &ctx)
     m_pipeline = nullptr;
     delete m_pipelineTwoSided;
     m_pipelineTwoSided = nullptr;
+    delete m_pipelineWire;
+    m_pipelineWire = nullptr;
+    delete m_pipelineWireTwoSided;
+    m_pipelineWireTwoSided = nullptr;
     delete m_srb;
     m_srb = nullptr;
     delete m_cameraUbo;
@@ -189,7 +207,7 @@ void PassGBuffer::ensurePipeline(FrameContext &ctx)
     }
 
     const quint32 mat4Size = 16 * sizeof(float);
-    m_cameraUbo = ctx.rhi->rhi()->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, mat4Size + sizeof(QVector4D));
+    m_cameraUbo = ctx.rhi->rhi()->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, mat4Size + 2 * sizeof(QVector4D));
     m_modelUbo = ctx.rhi->rhi()->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, mat4Size * 2);
     m_materialUbo = ctx.rhi->rhi()->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, sizeof(QVector4D) * 4);
 
@@ -254,7 +272,7 @@ void PassGBuffer::ensurePipeline(FrameContext &ctx)
 
     m_srb = ctx.rhi->rhi()->newShaderResourceBindings();
     m_srb->setBindings({
-        QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage, m_cameraUbo),
+        QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage | QRhiShaderResourceBinding::FragmentStage, m_cameraUbo),
         QRhiShaderResourceBinding::uniformBuffer(1, QRhiShaderResourceBinding::VertexStage, m_modelUbo),
         QRhiShaderResourceBinding::uniformBuffer(2, QRhiShaderResourceBinding::FragmentStage, m_materialUbo),
         QRhiShaderResourceBinding::sampledTexture(3, QRhiShaderResourceBinding::FragmentStage, m_defaultBaseColor, m_linearSampler),
@@ -273,11 +291,18 @@ void PassGBuffer::ensurePipeline(FrameContext &ctx)
         qWarning() << "PassGBuffer: failed to create pipeline";
         return;
     }
+    if (ctx.rhi->rhi()->isFeatureSupported(QRhi::NonFillPolygonMode))
+    {
+        // Wireframe draws every edge, so no back-face culling either way.
+        m_pipelineWire = createPipeline(ctx, QRhiGraphicsPipeline::None, QRhiGraphicsPipeline::Line);
+        m_pipelineWireTwoSided = createPipeline(ctx, QRhiGraphicsPipeline::None, QRhiGraphicsPipeline::Line);
+    }
 
     m_rpDesc = m_gbuffer.rpDesc;
 }
 
-QRhiGraphicsPipeline *PassGBuffer::createPipeline(FrameContext &ctx, QRhiGraphicsPipeline::CullMode cullMode)
+QRhiGraphicsPipeline *PassGBuffer::createPipeline(FrameContext &ctx, QRhiGraphicsPipeline::CullMode cullMode,
+                                                  QRhiGraphicsPipeline::PolygonMode polygonMode)
 {
     if (!ctx.rhi || !m_gbuffer.rpDesc || !m_srb)
         return nullptr;
@@ -302,6 +327,7 @@ QRhiGraphicsPipeline *PassGBuffer::createPipeline(FrameContext &ctx, QRhiGraphic
     pipeline->setVertexInputLayout(inputLayout);
     pipeline->setSampleCount(1);
     pipeline->setCullMode(cullMode);
+    pipeline->setPolygonMode(polygonMode);
     pipeline->setDepthTest(true);
     pipeline->setDepthWrite(true);
     pipeline->setTargetBlends({
@@ -537,7 +563,7 @@ void PassGBuffer::ensureMeshBuffers(FrameContext &ctx, Mesh &mesh, QRhiResourceU
     {
         mesh.srb = ctx.rhi->rhi()->newShaderResourceBindings();
         mesh.srb->setBindings({
-            QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage, m_cameraUbo),
+            QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage | QRhiShaderResourceBinding::FragmentStage, m_cameraUbo),
             QRhiShaderResourceBinding::uniformBuffer(1, QRhiShaderResourceBinding::VertexStage, mesh.modelUbo),
             QRhiShaderResourceBinding::uniformBuffer(2, QRhiShaderResourceBinding::FragmentStage, mesh.materialUbo),
             QRhiShaderResourceBinding::sampledTexture(3, QRhiShaderResourceBinding::FragmentStage,

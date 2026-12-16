@@ -53,6 +53,7 @@ Rectangle {
         beamModel: Scene.SoftHaze
         volumetricEnabled: true
         shadowsEnabled: true
+        wireframe: View3D.wireframe
         smokeNoiseEnabled: true
         bloomIntensity: 2.0
         bloomRadius: 2.0

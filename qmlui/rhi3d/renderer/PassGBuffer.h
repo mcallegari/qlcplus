@@ -33,11 +33,17 @@ public:
 private:
     void ensurePipeline(FrameContext &ctx);
     void ensureMeshBuffers(FrameContext &ctx, Mesh &mesh, QRhiResourceUpdateBatch *u);
-    QRhiGraphicsPipeline *createPipeline(FrameContext &ctx, QRhiGraphicsPipeline::CullMode cullMode);
+    QRhiGraphicsPipeline *createPipeline(FrameContext &ctx, QRhiGraphicsPipeline::CullMode cullMode,
+                                         QRhiGraphicsPipeline::PolygonMode polygonMode = QRhiGraphicsPipeline::Fill);
 
     RenderTargetCache::GBufferTargets m_gbuffer;
     QRhiGraphicsPipeline *m_pipeline = nullptr;
     QRhiGraphicsPipeline *m_pipelineTwoSided = nullptr;
+    // Line-mode pipelines for wireframe rendering. Null when the backend
+    // does not support QRhi::NonFillPolygonMode (e.g. OpenGL ES).
+    QRhiGraphicsPipeline *m_pipelineWire = nullptr;
+    QRhiGraphicsPipeline *m_pipelineWireTwoSided = nullptr;
+    bool m_wireframeWarned = false;
     QRhiShaderResourceBindings *m_srb = nullptr;
     QRhiBuffer *m_cameraUbo = nullptr;
     QRhiBuffer *m_modelUbo = nullptr;

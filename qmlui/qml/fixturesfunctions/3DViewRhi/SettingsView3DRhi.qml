@@ -322,6 +322,14 @@ Rectangle {
                         onToggled: View3D.frameCountEnabled = checked
                     }
 
+                    RobotoText { height: UISettings.listItemHeight; label: qsTr("Wireframe") }
+                    CustomCheckBox {
+                        implicitHeight: UISettings.listItemHeight
+                        implicitWidth: implicitHeight
+                        checked: View3D.wireframe
+                        onToggled: View3D.wireframe = checked
+                    }
+
                     RobotoText { height: UISettings.listItemHeight; label: qsTr("Show fixture groups") }
                     CustomCheckBox {
                         implicitHeight: UISettings.listItemHeight
