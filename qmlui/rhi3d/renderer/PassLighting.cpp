@@ -282,6 +282,7 @@ void PassLighting::execute(FrameContext &ctx)
         QVector4D colorIntensity[kMaxLights];
         QVector4D dirInner[kMaxLights];
         QVector4D other[kMaxLights];
+        QVector4D prism[kMaxLights];
     } lightData{};
     if (lightDataDirty)
     {
@@ -320,6 +321,10 @@ void PassLighting::execute(FrameContext &ctx)
                                            float(l.type),
                                            extraZ,
                                            extraW);
+            // x = facets, y = rotation (radians), z = tan(facet deflection)
+            if (l.type == Light::Type::Spot && l.prismFacets >= 2)
+                lightData.prism[i] = QVector4D(float(l.prismFacets), l.prismRotation,
+                                               qTan(l.prismSpread), 0.0f);
         }
     }
 
@@ -853,6 +858,7 @@ void PassLighting::ensurePipeline(FrameContext &ctx)
         QVector4D colorIntensity[kMaxLights];
         QVector4D dirInner[kMaxLights];
         QVector4D other[kMaxLights];
+        QVector4D prism[kMaxLights];
     };
     m_lightsUbo = ctx.rhi->rhi()->newBuffer(d3d11 ? QRhiBuffer::Dynamic : QRhiBuffer::Static,
                                             d3d11 ? QRhiBuffer::UniformBuffer : QRhiBuffer::StorageBuffer,

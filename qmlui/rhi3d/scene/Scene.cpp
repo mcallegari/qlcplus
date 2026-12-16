@@ -37,6 +37,9 @@ bool lightEquals(const Light &a, const Light &b)
             && a.goboPath == b.goboPath
             && a.goboRotation == b.goboRotation
             && a.goboShake == b.goboShake
+            && a.prismFacets == b.prismFacets
+            && a.prismRotation == b.prismRotation
+            && a.prismSpread == b.prismSpread
             && a.beamRadius == b.beamRadius
             && a.beamShape == b.beamShape;
 }

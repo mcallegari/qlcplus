@@ -56,6 +56,9 @@ struct Light
     QString goboPath;
     float goboRotation = 0.0f; // radians, around the beam axis
     float goboShake = 0.0f;    // radians, lateral image deviation
+    int prismFacets = 0;       // number of prism faces. < 2 means no prism
+    float prismRotation = 0.0f; // radians, around the beam axis
+    float prismSpread = 0.0f;  // radians, deflection of each facet image from the beam axis
     float beamRadius = 0.15f;
     BeamShapeType beamShape = BeamShapeType::ConeShape;
 };

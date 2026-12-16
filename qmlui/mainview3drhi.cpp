@@ -338,6 +338,99 @@ static QQuaternion rotationFromAxesOrderXYZ(const QVector3D &rotationDegrees)
             * QQuaternion::fromAxisAndAngle(1.0f, 0.0f, 0.0f, rotationDegrees.x());
 }
 
+/** Returns true if the channel at $chIndex rotates a prism, either because
+ *  it has a prism rotation preset or because it ActsOn a Prism group channel */
+static bool prismRotationChannel(Fixture *fixture, quint32 chIndex)
+{
+    const QLCChannel *ch = fixture->channel(chIndex);
+    if (ch == nullptr)
+        return false;
+    if (ch->preset() == QLCChannel::PrismRotationSlowFast ||
+        ch->preset() == QLCChannel::PrismRotationFastSlow)
+        return true;
+
+    const QLCFixtureMode *fxMode = fixture->fixtureMode();
+    if (fxMode == nullptr)
+        return false;
+    const quint32 target = fxMode->channelActsOn(chIndex);
+    if (target == QLCChannel::invalid() || target == chIndex)
+        return false;
+    const QLCChannel *targetCh = fixture->channel(target);
+    return targetCh != nullptr && targetCh->group() == QLCChannel::Prism;
+}
+
+/** Drives the prism rotation of $fixtureItem from the rotation channels
+ *  acting on $prismChannel (or with a prism rotation preset).
+ *  Rotation animations are (re)started only when a related value changes,
+ *  so a running rotation is not restarted on every DMX update. */
+static void updatePrismRotation(Fixture *fixture, QObject *fixtureItem,
+                                quint32 prismChannel, const QByteArray &previous,
+                                bool prismChanged)
+{
+    if (prismChannel == QLCChannel::invalid())
+    {
+        // prism out of the beam: stop any running rotation
+        if (prismChanged)
+            QMetaObject::invokeMethod(fixtureItem, "setPrismSpeed",
+                                      Q_ARG(QVariant, true), Q_ARG(QVariant, 0));
+        return;
+    }
+
+    const QLCFixtureMode *fxMode = fixture->fixtureMode();
+
+    for (quint32 i = 0; i < fixture->channels(); i++)
+    {
+        const QLCChannel *ch = fixture->channel(i);
+        if (ch == nullptr || ch->controlByte() == QLCChannel::LSB)
+            continue;
+
+        const bool presetRotation = (ch->preset() == QLCChannel::PrismRotationSlowFast ||
+                                     ch->preset() == QLCChannel::PrismRotationFastSlow);
+        const bool actsOnPrism = (fxMode != nullptr && fxMode->channelActsOn(i) == prismChannel);
+        if (!presetRotation && !actsOnPrism)
+            continue;
+
+        const uchar value = fixture->channelValueAt(int(i));
+        if (!prismChanged && previous.length() > int(i) && value == uchar(previous.at(int(i))))
+            continue;
+
+        if (presetRotation)
+        {
+            // whole channel range is a clockwise rotation, 0 means stopped
+            QLCCapability rotCap(1, UCHAR_MAX);
+            rotCap.setPreset(ch->preset() == QLCChannel::PrismRotationSlowFast
+                                 ? QLCCapability::RotationClockwiseSlowToFast
+                                 : QLCCapability::RotationClockwiseFastToSlow);
+            int speed = 0;
+            bool clockwise = true;
+            if (value > 0)
+                clockwise = FixtureUtils::goboTiming(&rotCap, value, speed);
+            QMetaObject::invokeMethod(fixtureItem, "setPrismSpeed",
+                                      Q_ARG(QVariant, clockwise), Q_ARG(QVariant, speed));
+            continue;
+        }
+
+        const QLCCapability *cap = ch->searchCapability(value);
+        if (cap == nullptr)
+            continue;
+
+        if (cap->preset() == QLCCapability::RotationIndexed)
+        {
+            const float span = float(cap->max() - cap->min()) + 1.0f;
+            const float degrees = float(value - cap->min()) * 360.0f / span;
+            QMetaObject::invokeMethod(fixtureItem, "setPrismIndex", Q_ARG(QVariant, degrees));
+        }
+        else
+        {
+            int speed;
+            const bool clockwise = FixtureUtils::goboTiming(cap, value, speed);
+            if (speed != -1)
+                QMetaObject::invokeMethod(fixtureItem, "setPrismSpeed",
+                                          Q_ARG(QVariant, clockwise), Q_ARG(QVariant, speed));
+        }
+    }
+}
+
 static QString encodeDoubleColorGoboPath(const QColor &colorA, const QColor &colorB)
 {
     auto toHexRgb = [](const QColor &color) -> QString
@@ -1415,6 +1508,10 @@ void MainView3D::updateFixtureItem(Fixture *fixture, quint16 headIndex, quint16 
     QString goboMacroPath;
     bool goboMacroUpdated = false;
     int goboShakePeriod = 0;
+    const bool hasPrismSupport = hasProperty(fixtureItem, "prismFacets");
+    int prismFacets = 0;
+    quint32 activePrismChannel = QLCChannel::invalid();
+    bool prismChanged = previous.isEmpty();
     const quint32 itemFlags = m_monProps->fixtureFlags(fixture->id(), headIndex, linkedIndex);
     const bool invertedPan = (itemFlags & MonitorProperties::InvertedPanFlag);
     const bool invertedTilt = (itemFlags & MonitorProperties::InvertedTiltFlag);
@@ -1573,6 +1670,28 @@ void MainView3D::updateFixtureItem(Fixture *fixture, quint16 headIndex, quint16 
                 }
             }
             break;
+            case QLCChannel::Prism:
+            {
+                if (!hasPrismSupport)
+                    break;
+                if (previous.length() && value != uchar(previous.at(i)))
+                    prismChanged = true;
+
+                // the first prism inserted in the beam wins
+                if (prismFacets >= 2)
+                    break;
+
+                QLCCapability *cap = ch->searchCapability(value);
+                if (cap == nullptr || cap->preset() != QLCCapability::PrismEffectOn)
+                    break;
+
+                // Res1 holds the number of prism faces
+                prismFacets = cap->resource(0).toInt();
+                if (prismFacets < 2)
+                    prismFacets = 3;
+                activePrismChannel = quint32(i);
+            }
+            break;
             case QLCChannel::Shutter:
             {
                 if (previous.length() && value == uchar(previous.at(i)))
@@ -1589,6 +1708,9 @@ void MainView3D::updateFixtureItem(Fixture *fixture, quint16 headIndex, quint16 
             case QLCChannel::Speed:
             {
                 if (previous.length() && value == uchar(previous.at(i)))
+                    break;
+                // prism rotation speed channels are handled after the loop
+                if (prismRotationChannel(fixture, quint32(i)))
                     break;
 
                 int panSpeed = -1;
@@ -1712,6 +1834,12 @@ void MainView3D::updateFixtureItem(Fixture *fixture, quint16 headIndex, quint16 
     {
         QMetaObject::invokeMethod(fixtureItem, "setGoboShake",
                                   Q_ARG(QVariant, goboShakePeriod));
+    }
+
+    if (hasPrismSupport)
+    {
+        fixtureItem->setProperty("prismFacets", prismFacets);
+        updatePrismRotation(fixture, fixtureItem, activePrismChannel, previous, prismChanged);
     }
 
     if (zoomSet && hasProperty(fixtureItem, "zoom"))

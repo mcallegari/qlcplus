@@ -36,6 +36,9 @@ class MovingHeadItem : public MeshItem
     Q_PROPERTY(QString goboPath READ goboPath WRITE setGoboPath NOTIFY goboPathChanged)
     Q_PROPERTY(float goboRotation READ goboRotation WRITE setGoboRotation NOTIFY goboRotationChanged)
     Q_PROPERTY(float goboShake READ goboShake WRITE setGoboShake NOTIFY goboShakeChanged)
+    Q_PROPERTY(int prismFacets READ prismFacets WRITE setPrismFacets NOTIFY prismFacetsChanged)
+    Q_PROPERTY(float prismRotation READ prismRotation WRITE setPrismRotation NOTIFY prismRotationChanged)
+    Q_PROPERTY(float prismSpread READ prismSpread WRITE setPrismSpread NOTIFY prismSpreadChanged)
 
 public:
     explicit MovingHeadItem(QObject *parent = nullptr);
@@ -77,6 +80,18 @@ public:
     float goboShake() const { return m_goboShake; }
     void setGoboShake(float degrees);
 
+    /** Number of prism faces. Values < 2 disable the prism */
+    int prismFacets() const { return m_prismFacets; }
+    void setPrismFacets(int facets);
+
+    /** Prism rotation around the beam axis, in degrees */
+    float prismRotation() const { return m_prismRotation; }
+    void setPrismRotation(float degrees);
+
+    /** Deflection angle of each prism facet image from the beam axis, in degrees */
+    float prismSpread() const { return m_prismSpread; }
+    void setPrismSpread(float degrees);
+
     Light toLight() const;
 
 Q_SIGNALS:
@@ -91,6 +106,9 @@ Q_SIGNALS:
     void goboPathChanged();
     void goboRotationChanged();
     void goboShakeChanged();
+    void prismFacetsChanged();
+    void prismRotationChanged();
+    void prismSpreadChanged();
 
 private:
     QString m_path;
@@ -104,4 +122,7 @@ private:
     QString m_goboPath;
     float m_goboRotation = 0.0f;
     float m_goboShake = 0.0f;
+    int m_prismFacets = 0;
+    float m_prismRotation = 0.0f;
+    float m_prismSpread = 6.0f;
 };

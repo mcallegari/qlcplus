@@ -146,6 +146,34 @@ MovingHeadLight {
         NumberAnimation { id: shakeBackPhase; from: -root.goboShakeAmplitude; to: 0; easing.type: Easing.InSine }
     }
 
+    /* **************** Prism rotation **************** */
+
+    // speed: duration in ms of a full revolution. 0 stops the rotation
+    function setPrismSpeed(cw, speed) {
+        prismAnim.stop()
+        if (speed <= 0)
+            return
+
+        // continue from the current angle to avoid visible jumps
+        var start = prismRotation % 360
+        prismAnim.from = start
+        prismAnim.to = cw ? start + 360 : start - 360
+        prismAnim.duration = speed
+        prismAnim.start()
+    }
+
+    // static prism position, in degrees
+    function setPrismIndex(degrees) {
+        prismAnim.stop()
+        prismRotation = degrees
+    }
+
+    NumberAnimation on prismRotation {
+        id: prismAnim
+        running: false
+        loops: Animation.Infinite
+    }
+
     SequentialAnimation on shutterValue
     {
         id: shutterAnim

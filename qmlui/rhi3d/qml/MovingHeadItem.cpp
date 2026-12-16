@@ -153,6 +153,35 @@ void MovingHeadItem::setGoboShake(float degrees)
     notifyParent();
 }
 
+void MovingHeadItem::setPrismFacets(int facets)
+{
+    if (m_prismFacets == facets)
+        return;
+    m_prismFacets = facets;
+    emit prismFacetsChanged();
+    notifyParent();
+}
+
+void MovingHeadItem::setPrismRotation(float degrees)
+{
+    if (qFuzzyCompare(m_prismRotation, degrees))
+        return;
+    m_prismRotation = degrees;
+    emit prismRotationChanged();
+    // rotation has no visible effect while the prism is out of the beam
+    if (m_prismFacets >= 2)
+        notifyParent();
+}
+
+void MovingHeadItem::setPrismSpread(float degrees)
+{
+    if (qFuzzyCompare(m_prismSpread, degrees))
+        return;
+    m_prismSpread = degrees;
+    emit prismSpreadChanged();
+    notifyParent();
+}
+
 Light MovingHeadItem::toLight() const
 {
     Light light;
@@ -186,5 +215,11 @@ Light MovingHeadItem::toLight() const
     light.goboPath = m_goboPath;
     light.goboRotation = qDegreesToRadians(m_goboRotation);
     light.goboShake = qDegreesToRadians(m_goboShake);
+    if (m_prismFacets >= 2)
+    {
+        light.prismFacets = m_prismFacets;
+        light.prismRotation = qDegreesToRadians(m_prismRotation);
+        light.prismSpread = qDegreesToRadians(qBound(0.0f, m_prismSpread, 45.0f));
+    }
     return light;
 }
