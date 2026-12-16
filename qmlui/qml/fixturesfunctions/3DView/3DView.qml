@@ -36,7 +36,19 @@ Rectangle
     property string contextName: "3D"
     property alias contextItem: scene3d
 
-    Component.onDestruction: if(contextManager) contextManager.enableContext("3D", false, scene3d)
+    Component.onDestruction:
+    {
+        /* Detach the RenderSurfaceSelector from its surface while that surface
+         * still exists. Scene3D owns the surface (its offscreen/window surface)
+         * but destroys its aspect engine later (deleteLater): the selector would
+         * then remove its event filter from an already deleted surface and crash
+         * in QObject::removeEventFilter() (seen with Qt 6.4, when closing a
+         * detached 3D window). */
+        if (frameGraph && frameGraph.mySurfaceSelector)
+            frameGraph.mySurfaceSelector.surface = null
+        if (contextManager)
+            contextManager.enableContext("3D", false, scene3d)
+    }
 
     function hasSettings()
     {

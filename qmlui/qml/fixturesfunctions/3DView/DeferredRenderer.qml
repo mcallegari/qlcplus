@@ -29,6 +29,7 @@ RenderSettings
     property alias camera: sceneCameraSelector.camera
     property alias myCameraSelector: sceneCameraSelector
     property alias myShadowFrameGraphNode: shadowFrameGraphNode
+    property alias mySurfaceSelector: surfaceSelector
 
     property real windowWidth: 0
     property real windowHeight: 0
@@ -41,6 +42,7 @@ RenderSettings
 
             RenderSurfaceSelector
             {
+                id: surfaceSelector
                 FrameGraphNode { id: shadowFrameGraphNode }
                 CameraSelector { id: sceneCameraSelector }
             } // RenderSurfaceSelector
