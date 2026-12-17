@@ -162,7 +162,7 @@
   <Capability Min="128" Max="255" Preset="ResetAll">Complete Reset</Capability>
  </Channel>
  <Channel Name="Zoom" Preset="BeamZoomSmallBig"/>
- <Channel Name="Zoom Ratation">
+ <Channel Name="Zoom Rotation">
   <Group Byte="0">Beam</Group>
   <Capability Min="0" Max="127" Preset="RotationCounterClockwise">Linear rotation</Capability>
   <Capability Min="128" Max="190" Preset="RotationCounterClockwiseFastToSlow">CCW Rotation (fast to slow)</Capability>
@@ -398,7 +398,7 @@
   <Channel Number="17">Function</Channel>
   <Channel Number="18">Reset</Channel>
   <Channel Number="19">Zoom</Channel>
-  <Channel Number="20">Zoom Ratation</Channel>
+  <Channel Number="20">Zoom Rotation</Channel>
  </Mode>
  <Mode Name="Shapes">
   <Channel Number="0">Red</Channel>
@@ -421,7 +421,7 @@
   <Channel Number="17">Function</Channel>
   <Channel Number="18">Reset</Channel>
   <Channel Number="19">Zoom</Channel>
-  <Channel Number="20">Zoom Ratation</Channel>
+  <Channel Number="20">Zoom Rotation</Channel>
   <Channel Number="21">Shape Selection</Channel>
   <Channel Number="22">Shape Speed</Channel>
   <Channel Number="23">Shape Fade</Channel>

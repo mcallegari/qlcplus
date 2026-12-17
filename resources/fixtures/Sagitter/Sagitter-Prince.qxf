@@ -71,7 +71,7 @@
   <Capability Min="64" Max="67">Gobo 13</Capability>
   <Capability Min="68" Max="71">Gobo 14</Capability>
   <Capability Min="72" Max="113">Forwards rotation from fast to slow</Capability>
-  <Capability Min="114" Max="117">Ratation stop</Capability>
+  <Capability Min="114" Max="117">Rotation stop</Capability>
   <Capability Min="118" Max="159">Backwards rotation from slow to fast</Capability>
   <Capability Min="160" Max="166">Gobo 1 Shaking from slow to fast</Capability>
   <Capability Min="167" Max="173">Gobo 2 Shaking from slow to fast</Capability>
