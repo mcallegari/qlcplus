@@ -44,6 +44,13 @@ Rectangle
         deleteItemsPopup.open()
     }
 
+    /** Switch the preview to $mode, or back to the normal view
+     *  if $mode is already the current one */
+    function togglePreviewMode(mode)
+    {
+        efxEditor.previewMode = (efxEditor.previewMode === mode) ? previewBox.modeNormal : mode
+    }
+
     ModelSelector
     {
         id: eeSelector
@@ -212,6 +219,69 @@ Rectangle
                     var prevID = efxEditor.previousID
                     requestView(prevID, functionManager.getEditorResource(prevID), true)
                 }
+
+                // Preview view mode buttons. They are mutually exclusive and
+                // none of them selected means the normal 2D view.
+                // The highlight is bound to the EFX preview mode instead of
+                // using 'checked', so the editor stays the only source of truth.
+                IconButton
+                {
+                    id: sphereViewButton
+                    width: height
+                    height: UISettings.iconSizeMedium
+                    imgSource: "qrc:/3dview.svg"
+                    bgColor: previewBox.sphereView ? UISettings.highlight : UISettings.bgLight
+                    tooltip: qsTr("Show the EFX path on a 3D sphere")
+                    onClicked: efxeContainer.togglePreviewMode(previewBox.modeSphere)
+                }
+
+                IconButton
+                {
+                    id: rgbViewButton
+                    width: height
+                    height: UISettings.iconSizeMedium
+                    bgColor: previewBox.rgbView ? UISettings.highlight : UISettings.bgLight
+                    tooltip: qsTr("Show the colors used by the RGB mode")
+                    onClicked: efxeContainer.togglePreviewMode(previewBox.modeRGB)
+
+                    // a small sample of the RGB mode color gradient
+                    Rectangle
+                    {
+                        anchors.centerIn: parent
+                        width: parent.width - 14
+                        height: width
+                        radius: 3
+                        border.width: 1
+                        border.color: UISettings.bgStrong
+                        gradient:
+                            Gradient
+                            {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: "#FF0000" }
+                                GradientStop { position: 1.0 / 6; color: "#FFFF00" }
+                                GradientStop { position: 2.0 / 6; color: "#00FF00" }
+                                GradientStop { position: 3.0 / 6; color: "#00FFFF" }
+                                GradientStop { position: 4.0 / 6; color: "#0000FF" }
+                                GradientStop { position: 5.0 / 6; color: "#FF00FF" }
+                                GradientStop { position: 1.0; color: "#FF0000" }
+                            }
+
+                        Rectangle
+                        {
+                            anchors.fill: parent
+                            anchors.margins: parent.border.width
+                            radius: parent.radius
+                            gradient:
+                                Gradient
+                                {
+                                    GradientStop { position: 0.0; color: "#FF000000" }
+                                    GradientStop { position: 0.5; color: "#00000000" }
+                                    GradientStop { position: 0.5; color: "#00FFFFFF" }
+                                    GradientStop { position: 1.0; color: "#FFFFFFFF" }
+                                }
+                        }
+                    }
+                }
             }
 
             Flickable
@@ -263,6 +333,8 @@ Rectangle
                         // event loop pass, hanging the GUI thread (see EFXPreview)
                         animationInterval: efxData.length > 0 ? efxEditor.duration / (efxData.length / 2) : 0
                         isRelative: efxEditor.isRelative
+                        viewMode: efxEditor.previewMode
+                        onSphereToggleRequested: efxeContainer.togglePreviewMode(modeSphere)
                     }
 
                     SectionBox
