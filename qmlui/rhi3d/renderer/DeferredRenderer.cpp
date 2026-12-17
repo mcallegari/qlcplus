@@ -28,6 +28,7 @@
 #include "renderer/PassLighting.h"
 #include "renderer/PassPost.h"
 #include "renderer/PassShadow.h"
+#include "renderer/PassVolumetric.h"
 #include "scene/Scene.h"
 
 DeferredRenderer::DeferredRenderer() = default;
@@ -55,6 +56,7 @@ void DeferredRenderer::initialize(RhiContext *rhi, RenderTargetCache *targets, S
     else
     {
         m_graph.addPass(std::make_unique<PassLighting>());
+        m_graph.addPass(std::make_unique<PassVolumetric>());
     }
     if (skipPost)
     {

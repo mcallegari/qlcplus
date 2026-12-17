@@ -52,6 +52,10 @@ public:
 
     bool takeFrame(QImage &frame);
 
+    /** Mirror the frames of $sink, owned by somebody else, or show $picture
+     *  when $sink is null. With neither, the item shows black */
+    void setSource(QVideoSink *sink, const QImage &picture = QImage());
+
 Q_SIGNALS:
     void playerChanged();
     void ledColumnsChanged();
@@ -59,10 +63,13 @@ Q_SIGNALS:
 
 private:
     void onVideoFrameChanged(const QVideoFrame &frame);
+    void setStillFrame(const QImage &image);
     QImage applyLedEffect(const QImage &image, int columns, int rows) const;
 
     QVideoSink *m_videoSink = nullptr;
     QPointer<QMediaPlayer> m_player;
+    QPointer<QVideoSink> m_sourceSink;
+    qint64 m_sourcePictureKey = 0;
     mutable QMutex m_frameMutex;
     QImage m_latestFrame;
     bool m_frameDirty = false;

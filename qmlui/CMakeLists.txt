@@ -117,7 +117,7 @@ if(RHI3D)
         rhi3d/qml/ModelItem.cpp rhi3d/qml/ModelItem.h
         rhi3d/qml/PixelBarItem.cpp rhi3d/qml/PixelBarItem.h
         rhi3d/qml/PickingUtils.cpp rhi3d/qml/PickingUtils.h
-        rhi3d/qml/RhiQmlItem.cpp rhi3d/qml/RhiQmlItem.h
+        rhi3d/qml/RhiQmlSceneItem.cpp rhi3d/qml/RhiQmlSceneItem.h
         rhi3d/qml/SphereItem.cpp rhi3d/qml/SphereItem.h
         rhi3d/qml/StaticLightItem.cpp rhi3d/qml/StaticLightItem.h
         rhi3d/qml/VideoItem.cpp rhi3d/qml/VideoItem.h
@@ -128,6 +128,8 @@ if(RHI3D)
         rhi3d/renderer/PassLighting.cpp rhi3d/renderer/PassLighting.h
         rhi3d/renderer/PassShadow.cpp rhi3d/renderer/PassShadow.h
         rhi3d/renderer/PassPost.cpp rhi3d/renderer/PassPost.h
+        rhi3d/renderer/PassVolumetric.cpp rhi3d/renderer/PassVolumetric.h
+        rhi3d/renderer/SmokeNoise.cpp rhi3d/renderer/SmokeNoise.h
         rhi3d/scene/AssimpLoader.cpp rhi3d/scene/AssimpLoader.h
         rhi3d/scene/Camera.cpp rhi3d/scene/Camera.h
         rhi3d/scene/Material.cpp rhi3d/scene/Material.h
@@ -404,6 +406,8 @@ if(RHI3D)
             rhi3d/shaders/shadow.frag
             rhi3d/shaders/shadow_spot.frag
             rhi3d/shaders/tonemap.frag
+            rhi3d/shaders/volumetric_area.frag
+            rhi3d/shaders/volumetric_composite.frag
     )
     qt_add_shaders(${module_name} qlcplus_rhi_compute_shaders
         PREFIX "/shaders"
@@ -411,6 +415,7 @@ if(RHI3D)
         GLSL "310es,430"
         FILES
             rhi3d/shaders/light_cull.comp
+            rhi3d/shaders/light_volume.comp
     )
 endif()
 

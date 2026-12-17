@@ -4,7 +4,7 @@
 */
 
 import QtQuick
-import RhiQmlItem 1.0
+import QLCPlus.Rhi3D 1.0
 
 Item {
     id: stage

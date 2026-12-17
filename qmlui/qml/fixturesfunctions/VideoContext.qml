@@ -176,6 +176,16 @@ Rectangle
         {
             id: mediaRect
             objectName: "media-" + video.id
+
+            // published for the 3D preview video surfaces, that mirror the video
+            property var mediaContent: null
+            property var mediaToken: undefined
+            Component.onCompleted:
+            {
+                mediaContent = videoContent
+                mediaToken = videoContent.publishMedia(pVideoOutput.videoSink)
+            }
+            Component.onDestruction: if (mediaContent) mediaContent.withdrawMedia(mediaToken)
             color: "black"
             opacity: video ? effectiveIntensity * fadeMultiplier : 1.0
             z: video ? video.zIndex : 1
@@ -361,6 +371,16 @@ Rectangle
         {
             id: pictureItem
             objectName: "media-" + picture.id
+
+            // published for the 3D preview video surfaces, that mirror the picture
+            property var mediaContent: null
+            property var mediaToken: undefined
+            Component.onCompleted:
+            {
+                mediaContent = videoContent
+                mediaToken = videoContent.publishMedia(null)
+            }
+            Component.onDestruction: if (mediaContent) mediaContent.withdrawMedia(mediaToken)
             opacity: picture ? effectiveIntensity * fadeMultiplier : 1.0
             z: picture ? picture.zIndex : 1
 

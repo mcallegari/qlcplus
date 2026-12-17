@@ -72,6 +72,11 @@ private:
     QRhiTexture *m_spotGoboMap = nullptr;
     QString m_spotGoboPaths[kMaxLights];
     QSize m_spotGoboSize = QSize(256, 256);
+    // Smoke density noise (see SmokeNoise.h). Created and uploaded once,
+    // it survives the pipeline rebuilds
+    QRhiTexture *m_smokeNoiseMap = nullptr;
+    QRhiSampler *m_smokeNoiseSampler = nullptr;
+    bool m_smokeNoiseUploaded = false;
     QHash<QString, QImage> m_goboCache;
     bool m_reverseZ = false;
     bool m_useLightCulling = false;
@@ -93,6 +98,11 @@ private:
     int m_selectionVertexCount = 0;
     bool m_selectionCacheValid = false;
     bool m_selectionAnySelected = false;
+    // The smoke volume outline is drawn with the selection boxes pipeline.
+    // Its vertices follow the selection ones in m_selectionVbuf
+    QVector3D m_smokeBoxMin;
+    QVector3D m_smokeBoxMax;
+    bool m_smokeBoxCacheValid = false;
 
 
 };

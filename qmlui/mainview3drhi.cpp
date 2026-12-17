@@ -48,6 +48,7 @@
 #include "qlcfile.h"
 #include "qlcfixturemode.h"
 #include "qml/BeamBarItem.h"
+#include "videoprovider.h"
 #include "qml/CameraItem.h"
 #include "qml/CubeItem.h"
 #include "qml/HazerItem.h"
@@ -55,7 +56,7 @@
 #include "qml/ModelItem.h"
 #include "qml/MovingHeadItem.h"
 #include "qml/PixelBarItem.h"
-#include "qml/RhiQmlItem.h"
+#include "qml/RhiQmlSceneItem.h"
 #include "qml/SphereItem.h"
 #include "qml/StaticLightItem.h"
 #include "qml/VideoItem.h"
@@ -72,6 +73,9 @@ struct RhiItemState
     QVector3D placementExtents = QVector3D(0.0f, 0.0f, 0.0f);
     bool placementExtentsValid = false;
 };
+
+// resource of the generic items that are video surfaces. Saved as a relative path
+static const QString kVideoSurfaceResource = QStringLiteral("@videosurface");
 
 struct GenericModelBounds
 {
@@ -550,6 +554,7 @@ MainView3D::MainView3D(QQuickView *view, Doc *doc, QObject *parent)
     , m_monProps(doc->monitorProperties())
     , m_frameCountEnabled(false)
     , m_wireframe(false)
+    , m_smokeVolumeVisible(false)
     , m_fpsTimer(nullptr)
     , m_frameCount(0)
     , m_minFrameCount(0)
@@ -557,6 +562,7 @@ MainView3D::MainView3D(QQuickView *view, Doc *doc, QObject *parent)
     , m_avgFrameCount(1.0f)
     , m_ambientIntensity(0.6f)
     , m_smokeAmount(0.8f)
+    , m_smokeNoiseAmount(0.5f)
     , m_latestGenericID(0)
     , m_genericItemsList(nullptr)
 {
@@ -564,19 +570,19 @@ MainView3D::MainView3D(QQuickView *view, Doc *doc, QObject *parent)
     if (!qmlTypesRegistered)
     {
         qmlTypesRegistered = true;
-        qmlRegisterType<RhiQmlItem>("RhiQmlItem", 1, 0, "RhiQmlItem");
-        qmlRegisterUncreatableType<RhiQmlItem>("RhiQmlItem", 1, 0, "Scene", "Scene enums only");
-        qmlRegisterType<LightItem>("RhiQmlItem", 1, 0, "Light");
-        qmlRegisterType<HazerItem>("RhiQmlItem", 1, 0, "Hazer");
-        qmlRegisterType<CameraItem>("RhiQmlItem", 1, 0, "Camera");
-        qmlRegisterType<ModelItem>("RhiQmlItem", 1, 0, "Model");
-        qmlRegisterType<MovingHeadItem>("RhiQmlItem", 1, 0, "MovingHeadLight");
-        qmlRegisterType<CubeItem>("RhiQmlItem", 1, 0, "Cube");
-        qmlRegisterType<SphereItem>("RhiQmlItem", 1, 0, "Sphere");
-        qmlRegisterType<StaticLightItem>("RhiQmlItem", 1, 0, "StaticLight");
-        qmlRegisterType<PixelBarItem>("RhiQmlItem", 1, 0, "PixelBar");
-        qmlRegisterType<BeamBarItem>("RhiQmlItem", 1, 0, "BeamBar");
-        qmlRegisterType<VideoItem>("RhiQmlItem", 1, 0, "VideoItem");
+        qmlRegisterType<RhiQmlSceneItem>("QLCPlus.Rhi3D", 1, 0, "RhiQmlSceneItem");
+        qmlRegisterUncreatableType<RhiQmlSceneItem>("QLCPlus.Rhi3D", 1, 0, "Scene", "Scene enums only");
+        qmlRegisterType<LightItem>("QLCPlus.Rhi3D", 1, 0, "Light");
+        qmlRegisterType<HazerItem>("QLCPlus.Rhi3D", 1, 0, "Hazer");
+        qmlRegisterType<CameraItem>("QLCPlus.Rhi3D", 1, 0, "Camera");
+        qmlRegisterType<ModelItem>("QLCPlus.Rhi3D", 1, 0, "Model");
+        qmlRegisterType<MovingHeadItem>("QLCPlus.Rhi3D", 1, 0, "MovingHeadLight");
+        qmlRegisterType<CubeItem>("QLCPlus.Rhi3D", 1, 0, "Cube");
+        qmlRegisterType<SphereItem>("QLCPlus.Rhi3D", 1, 0, "Sphere");
+        qmlRegisterType<StaticLightItem>("QLCPlus.Rhi3D", 1, 0, "StaticLight");
+        qmlRegisterType<PixelBarItem>("QLCPlus.Rhi3D", 1, 0, "PixelBar");
+        qmlRegisterType<BeamBarItem>("QLCPlus.Rhi3D", 1, 0, "BeamBar");
+        qmlRegisterType<VideoItem>("QLCPlus.Rhi3D", 1, 0, "VideoItem");
         qmlRegisterUncreatableType<MainView3D>("org.qlcplus.classes", 1, 0, "MainView3D",
                                                "Can't create an MainView3D!");
     }
@@ -584,6 +590,10 @@ MainView3D::MainView3D(QQuickView *view, Doc *doc, QObject *parent)
     m_fpsTimer = new QTimer(this);
     m_fpsTimer->setInterval(1000);
     connect(m_fpsTimer, &QTimer::timeout, this, &MainView3D::slotSampleFrameCount);
+
+    connect(MediaSourceRegistry::instance(), &MediaSourceRegistry::sourcesChanged,
+            this, &MainView3D::slotRefreshVideoSurfaceSources);
+    connect(m_doc, &Doc::functionRemoved, this, &MainView3D::slotFunctionRemoved);
 
     setContextResource("qrc:/3DViewRhi/3DView.qml");
     setContextTitle(tr("3D View"));
@@ -632,6 +642,8 @@ void MainView3D::slotRefreshView()
 
     resetItems();
     initialize3DProperties();
+    // the monitor properties might come from a newly loaded project
+    emit smokeVolumeChanged();
 
     qDebug() << "Refreshing 3D view (RHI)..."
              << "fixtures in doc:" << m_doc->fixtures().size()
@@ -818,7 +830,7 @@ void MainView3D::setFrameCountEnabled(bool enable)
 
 void MainView3D::updateFrameCounter()
 {
-    RhiQmlItem *rhiRenderer = qobject_cast<RhiQmlItem *>(rhiState(this).renderer.data());
+    RhiQmlSceneItem *rhiRenderer = qobject_cast<RhiQmlSceneItem *>(rhiState(this).renderer.data());
     const bool run = m_frameCountEnabled && isEnabled() && rhiRenderer != nullptr;
 
     if (run == m_fpsTimer->isActive())
@@ -839,7 +851,7 @@ void MainView3D::updateFrameCounter()
 
 void MainView3D::slotSampleFrameCount()
 {
-    RhiQmlItem *rhiRenderer = qobject_cast<RhiQmlItem *>(rhiState(this).renderer.data());
+    RhiQmlSceneItem *rhiRenderer = qobject_cast<RhiQmlSceneItem *>(rhiState(this).renderer.data());
     if (rhiRenderer == nullptr)
     {
         updateFrameCounter();
@@ -898,11 +910,11 @@ void MainView3D::initialize3DProperties()
                  << "objectName" << state.renderer->objectName();
     }
 
-    if (RhiQmlItem *rhiRenderer = qobject_cast<RhiQmlItem *>(state.renderer.data()))
+    if (RhiQmlSceneItem *rhiRenderer = qobject_cast<RhiQmlSceneItem *>(state.renderer.data()))
     {
-        connect(rhiRenderer, &RhiQmlItem::objectPositionEdited,
+        connect(rhiRenderer, &RhiQmlSceneItem::objectPositionEdited,
                 this, &MainView3D::syncSceneItemPosition, Qt::UniqueConnection);
-        connect(rhiRenderer, &RhiQmlItem::objectRotationEdited,
+        connect(rhiRenderer, &RhiQmlSceneItem::objectRotationEdited,
                 this, &MainView3D::syncSceneItemRotation, Qt::UniqueConnection);
     }
 
@@ -1132,14 +1144,14 @@ void MainView3D::createFixtureItem(quint32 fxID, quint16 headIndex, quint16 link
     }
     else
     {
-        const QByteArray qmlData = QStringLiteral("import RhiQmlItem 1.0\n%1 {}").arg(typeName).toUtf8();
+        const QByteArray qmlData = QStringLiteral("import QLCPlus.Rhi3D 1.0\n%1 {}").arg(typeName).toUtf8();
         component.setData(qmlData, QUrl());
     }
 
     auto createInlineFixture = [this](const QString &inlineTypeName) -> QObject *
     {
         QQmlComponent fallbackComp(m_view->engine());
-        fallbackComp.setData(QStringLiteral("import RhiQmlItem 1.0\n%1 {}").arg(inlineTypeName).toUtf8(), QUrl());
+        fallbackComp.setData(QStringLiteral("import QLCPlus.Rhi3D 1.0\n%1 {}").arg(inlineTypeName).toUtf8(), QUrl());
         if (fallbackComp.isError())
         {
             qWarning() << fallbackComp.errors();
@@ -2189,6 +2201,16 @@ void MainView3D::createGenericItem(QString filename, int itemID)
         return;
     }
 
+    if (filename == kVideoSurfaceResource)
+    {
+        if (itemID >= 0)
+        {
+            m_latestGenericID = qMax(m_latestGenericID, itemID + 1);
+            createVideoSurfaceItem(quint32(itemID));
+        }
+        return;
+    }
+
     QString modelPath = filename;
     quint32 targetID = 0;
     auto preferGlbPath = [&](const QString &path) -> QString
@@ -2314,7 +2336,7 @@ void MainView3D::createGenericItem(QString filename, int itemID)
     }
 
     QQmlComponent component(m_view->engine());
-    component.setData(QByteArrayLiteral("import RhiQmlItem 1.0\nModel {}"), QUrl());
+    component.setData(QByteArrayLiteral("import QLCPlus.Rhi3D 1.0\nModel {}"), QUrl());
     if (component.isError())
     {
         qWarning() << "MainView3D(RHI): generic model component error:" << component.errors();
@@ -2557,6 +2579,8 @@ void MainView3D::removeSelectedGenericItems()
             state.genericItems.erase(it);
         }
 
+        if (isVideoSurface(quint32(id)))
+            clearVideoSurfaceMappings(quint32(id));
         m_monProps->removeItem(quint32(id));
     }
 
@@ -2569,6 +2593,7 @@ void MainView3D::removeSelectedGenericItems()
     emit genericItemsNameChanged();
     emit genericItemsColorChanged();
     updateGenericItemsList();
+    emit videoSurfacesChanged();
 }
 
 void MainView3D::normalizeSelectedGenericItems()
@@ -2809,6 +2834,9 @@ void MainView3D::updateGenericItemName(quint32 itemID, QString name)
     if (row >= 0 && m_genericItemsList)
         m_genericItemsList->setDataWithRole(m_genericItemsList->index(row, 0), "name", m_monProps->itemName(itemID));
 
+    if (isVideoSurface(itemID))
+        emit videoSurfacesChanged();
+
     if (m_genericSelectedItems.count() == 1 && m_genericSelectedItems.first() == int(itemID))
         emit genericItemsNameChanged();
 }
@@ -2923,4 +2951,328 @@ void MainView3D::setSmokeAmount(float smokeAmount)
 
     m_smokeAmount = smokeAmount;
     emit smokeAmountChanged(m_smokeAmount);
+}
+
+float MainView3D::smokeNoiseAmount() const
+{
+    return m_smokeNoiseAmount;
+}
+
+void MainView3D::setSmokeNoiseAmount(float amount)
+{
+    amount = qBound(0.0f, amount, 1.0f);
+    if (m_smokeNoiseAmount == amount)
+        return;
+
+    m_smokeNoiseAmount = amount;
+    emit smokeNoiseAmountChanged();
+}
+
+bool MainView3D::smokeVolumeCustom() const
+{
+    return m_monProps->smokeVolumeCustom();
+}
+
+void MainView3D::setSmokeVolumeCustom(bool custom)
+{
+    if (custom == m_monProps->smokeVolumeCustom())
+        return;
+
+    m_monProps->setSmokeVolumeCustom(custom);
+    m_doc->setModified();
+    emit smokeVolumeChanged();
+}
+
+QVector3D MainView3D::smokeVolumePosition() const
+{
+    return m_monProps->smokeVolumePosition();
+}
+
+void MainView3D::setSmokeVolumePosition(QVector3D position)
+{
+    if (position == m_monProps->smokeVolumePosition())
+        return;
+
+    m_monProps->setSmokeVolumePosition(position);
+    m_doc->setModified();
+    emit smokeVolumeChanged();
+}
+
+QVector3D MainView3D::smokeVolumeSize() const
+{
+    return m_monProps->smokeVolumeSize();
+}
+
+void MainView3D::setSmokeVolumeSize(QVector3D size)
+{
+    size = QVector3D(qMax(0.0f, size.x()), qMax(0.0f, size.y()), qMax(0.0f, size.z()));
+    if (size == m_monProps->smokeVolumeSize())
+        return;
+
+    m_monProps->setSmokeVolumeSize(size);
+    m_doc->setModified();
+    emit smokeVolumeChanged();
+}
+
+float MainView3D::smokeVolumeFalloff() const
+{
+    return m_monProps->smokeVolumeFalloff();
+}
+
+void MainView3D::setSmokeVolumeFalloff(float falloff)
+{
+    falloff = qMax(0.0f, falloff);
+    if (falloff == m_monProps->smokeVolumeFalloff())
+        return;
+
+    m_monProps->setSmokeVolumeFalloff(falloff);
+    m_doc->setModified();
+    emit smokeVolumeChanged();
+}
+
+bool MainView3D::smokeVolumeVisible() const
+{
+    return m_smokeVolumeVisible;
+}
+
+void MainView3D::setSmokeVolumeVisible(bool visible)
+{
+    if (m_smokeVolumeVisible == visible)
+        return;
+
+    m_smokeVolumeVisible = visible;
+    emit smokeVolumeVisibleChanged();
+}
+
+/*********************************************************************
+ * Video surfaces
+ *********************************************************************/
+
+bool MainView3D::isVideoSurface(quint32 itemID) const
+{
+    return m_monProps->containsItem(itemID)
+            && m_monProps->itemResource(itemID) == kVideoSurfaceResource;
+}
+
+int MainView3D::createVideoSurface()
+{
+    int count = 1;
+    for (quint32 &id : m_monProps->genericItemsID())
+    {
+        if (isVideoSurface(id))
+            ++count;
+    }
+
+    while (m_monProps->containsItem(quint32(m_latestGenericID)))
+        ++m_latestGenericID;
+    const quint32 itemID = quint32(m_latestGenericID);
+    ++m_latestGenericID;
+
+    // a 16:9 surface 4 meters wide, standing in the middle of the stage
+    const QVector3D envSize = m_monProps->gridSize();
+    m_monProps->setItemName(itemID, tr("Video surface %1").arg(count));
+    m_monProps->setItemResource(itemID, kVideoSurfaceResource);
+    m_monProps->setItemPosition(itemID, QVector3D((envSize.x() / 2.0f) * 1000.0f, 2000.0f,
+                                                  (envSize.z() / 2.0f) * 1000.0f));
+    m_monProps->setItemRotation(itemID, QVector3D(0.0f, 0.0f, 0.0f));
+    m_monProps->setItemScale(itemID, QVector3D(4.0f, 2.25f, 1.0f));
+
+    createVideoSurfaceItem(itemID);
+    updateGenericItemsList();
+    m_doc->setModified();
+    emit videoSurfacesChanged();
+    return int(itemID);
+}
+
+void MainView3D::createVideoSurfaceItem(quint32 itemID)
+{
+    RhiViewState &state = rhiState(this);
+    if (!isEnabled() || state.renderer == nullptr || m_view == nullptr || m_view->engine() == nullptr)
+        return;
+
+    if (state.genericItems.contains(itemID))
+    {
+        if (state.genericItems[itemID].item)
+            state.genericItems[itemID].item->deleteLater();
+        state.genericItems.remove(itemID);
+    }
+
+    QQmlComponent component(m_view->engine());
+    component.setData(QByteArrayLiteral("import QLCPlus.Rhi3D 1.0\nVideoItem {}"), QUrl());
+    QObject *newItem = component.create();
+    if (newItem == nullptr)
+    {
+        qWarning() << "MainView3D(RHI): failed to create video surface" << itemID << component.errors();
+        return;
+    }
+
+    newItem->setParent(state.renderer);
+    newItem->setProperty("itemID", itemID);
+    newItem->setProperty("monitorItemID", itemID);
+    newItem->setProperty("selectable", true);
+    newItem->setProperty("visible", true);
+    newItem->setProperty("isSelected", m_genericSelectedItems.contains(int(itemID)));
+    newItem->setProperty("genericItem", true);
+    newItem->setProperty("locked", (m_monProps->itemFlags(itemID) & MonitorProperties::LockedFlag) ? true : false);
+
+    // no bounds: the item position is the center of the surface
+    RhiGenericItemState genericState;
+    genericState.item = newItem;
+    state.genericItems[itemID] = genericState;
+
+    updateGenericItemScale(itemID, m_monProps->itemScale(itemID));
+    updateGenericItemPosition(itemID, m_monProps->itemPosition(itemID));
+    updateGenericItemRotation(itemID, m_monProps->itemRotation(itemID));
+    updateGenericItemsList();
+    slotRefreshVideoSurfaceSources();
+}
+
+void MainView3D::removeVideoSurface(int itemID)
+{
+    if (itemID < 0 || !isVideoSurface(quint32(itemID)))
+        return;
+
+    RhiViewState &state = rhiState(this);
+    auto it = state.genericItems.find(quint32(itemID));
+    if (it != state.genericItems.end())
+    {
+        if (it.value().item)
+            it.value().item->deleteLater();
+        state.genericItems.erase(it);
+    }
+    if (m_genericSelectedItems.removeAll(itemID) > 0)
+    {
+        emit genericSelectedCountChanged();
+        emit genericSelectedLockedChanged();
+    }
+
+    clearVideoSurfaceMappings(quint32(itemID));
+    m_monProps->removeItem(quint32(itemID));
+    updateGenericItemsList();
+    m_doc->setModified();
+    emit videoSurfacesChanged();
+}
+
+void MainView3D::setVideoSurfaceSize(int itemID, qreal width, qreal height)
+{
+    if (itemID < 0 || !isVideoSurface(quint32(itemID)))
+        return;
+
+    const QVector3D scale(qMax(0.01f, float(width) / 1000.0f), qMax(0.01f, float(height) / 1000.0f), 1.0f);
+    if (scale == m_monProps->itemScale(quint32(itemID)))
+        return;
+
+    // without the 3D view there is no scene item to update
+    if (isEnabled())
+        updateGenericItemScale(quint32(itemID), scale);
+    else
+        m_monProps->setItemScale(quint32(itemID), scale);
+
+    m_doc->setModified();
+    emit genericItemsScaleChanged();
+}
+
+void MainView3D::selectVideoSurface(int itemID)
+{
+    if (itemID < 0 || !isVideoSurface(quint32(itemID)))
+        return;
+    setItemSelection(itemID, true, 0);
+}
+
+void MainView3D::setVideoSurfaceEnabled(quint32 functionID, int itemID, bool enable)
+{
+    if (itemID < 0 || !isVideoSurface(quint32(itemID)))
+        return;
+    if (m_monProps->videoSurfaces(functionID).contains(quint32(itemID)) == enable)
+        return;
+
+    if (enable)
+        m_monProps->addVideoSurface(functionID, quint32(itemID));
+    else
+        m_monProps->removeVideoSurface(functionID, quint32(itemID));
+
+    m_doc->setModified();
+    emit videoSurfaceMapChanged();
+    slotRefreshVideoSurfaceSources();
+}
+
+QVariantList MainView3D::videoSurfaces() const
+{
+    QVariantList list;
+    for (quint32 &itemID : m_monProps->genericItemsID())
+    {
+        if (!isVideoSurface(itemID))
+            continue;
+        const QVector3D scale = m_monProps->itemScale(itemID);
+        QVariantMap surface;
+        surface.insert("id", itemID);
+        surface.insert("name", m_monProps->itemName(itemID));
+        surface.insert("width", qRound(scale.x() * 1000.0f));
+        surface.insert("height", qRound(scale.y() * 1000.0f));
+        list.append(surface);
+    }
+    return list;
+}
+
+QVariantMap MainView3D::videoSurfaceMap() const
+{
+    QVariantMap map;
+    const QMap<quint32, QList<quint32>> surfaces = m_monProps->videoSurfaceMap();
+    for (auto it = surfaces.cbegin(); it != surfaces.cend(); ++it)
+    {
+        QVariantList items;
+        for (quint32 itemID : it.value())
+            items.append(int(itemID));
+        map.insert(QString::number(it.key()), items);
+    }
+    return map;
+}
+
+void MainView3D::clearVideoSurfaceMappings(quint32 itemID)
+{
+    bool changed = false;
+    const QMap<quint32, QList<quint32>> surfaces = m_monProps->videoSurfaceMap();
+    for (auto it = surfaces.cbegin(); it != surfaces.cend(); ++it)
+    {
+        if (!it.value().contains(itemID))
+            continue;
+        m_monProps->removeVideoSurface(it.key(), itemID);
+        changed = true;
+    }
+    if (changed)
+        emit videoSurfaceMapChanged();
+}
+
+void MainView3D::slotRefreshVideoSurfaceSources()
+{
+    RhiViewState &state = rhiState(this);
+    const MediaSourceRegistry *registry = MediaSourceRegistry::instance();
+    const QMap<quint32, QList<quint32>> surfaces = m_monProps->videoSurfaceMap();
+
+    for (auto it = state.genericItems.cbegin(); it != state.genericItems.cend(); ++it)
+    {
+        VideoItem *videoItem = qobject_cast<VideoItem *>(it.value().item);
+        if (videoItem == nullptr)
+            continue;
+
+        // more videos can render on the same surface: the latest started wins
+        MediaSourceRegistry::Source latest;
+        for (auto map = surfaces.cbegin(); map != surfaces.cend(); ++map)
+        {
+            if (!map.value().contains(it.key()) || !registry->contains(map.key()))
+                continue;
+            const MediaSourceRegistry::Source source = registry->source(map.key());
+            if (source.serial > latest.serial)
+                latest = source;
+        }
+        videoItem->setSource(latest.sink, latest.picture);
+    }
+}
+
+void MainView3D::slotFunctionRemoved(quint32 functionID)
+{
+    if (m_monProps->videoSurfaces(functionID).isEmpty())
+        return;
+    m_monProps->removeVideoSurfaces(functionID);
+    emit videoSurfaceMapChanged();
 }

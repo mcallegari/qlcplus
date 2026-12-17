@@ -57,6 +57,8 @@ public:
     Q_PROPERTY(bool castShadows READ castShadows WRITE setCastShadows NOTIFY castShadowsChanged)
     Q_PROPERTY(int qualitySteps READ qualitySteps WRITE setQualitySteps NOTIFY qualityStepsChanged)
     Q_PROPERTY(QSizeF size READ size WRITE setSize NOTIFY sizeChanged)
+    // area lights: direction of the width. Null makes it horizontal
+    Q_PROPERTY(QVector3D right READ right WRITE setRight NOTIFY rightChanged)
     Q_PROPERTY(QString goboPath READ goboPath WRITE setGoboPath NOTIFY goboPathChanged)
     Q_PROPERTY(float beamRadius READ beamRadius WRITE setBeamRadius NOTIFY beamRadiusChanged)
     Q_PROPERTY(BeamShapeType beamShape READ beamShape WRITE setBeamShape NOTIFY beamShapeChanged)
@@ -93,6 +95,9 @@ public:
     QSizeF size() const { return m_size; }
     void setSize(const QSizeF &size);
 
+    QVector3D right() const { return m_right; }
+    void setRight(const QVector3D &right);
+
     QString goboPath() const { return m_goboPath; }
     void setGoboPath(const QString &path);
     float beamRadius() const { return m_beamRadius; }
@@ -113,6 +118,7 @@ Q_SIGNALS:
     void castShadowsChanged();
     void qualityStepsChanged();
     void sizeChanged();
+    void rightChanged();
     void goboPathChanged();
     void beamRadiusChanged();
     void beamShapeChanged();
@@ -130,6 +136,7 @@ private:
     bool m_castShadows = true;
     int m_qualitySteps = 8;
     QSizeF m_size = QSizeF(1.0, 1.0);
+    QVector3D m_right;
     QString m_goboPath;
     float m_beamRadius = 0.15f;
     BeamShapeType m_beamShape = ConeShape;

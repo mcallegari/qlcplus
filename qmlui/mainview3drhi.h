@@ -51,6 +51,12 @@ class MainView3D final : public PreviewContext
     Q_PROPERTY(int stageIndex READ stageIndex WRITE setStageIndex NOTIFY stageIndexChanged)
     Q_PROPERTY(float ambientIntensity READ ambientIntensity WRITE setAmbientIntensity NOTIFY ambientIntensityChanged)
     Q_PROPERTY(float smokeAmount READ smokeAmount WRITE setSmokeAmount NOTIFY smokeAmountChanged)
+    Q_PROPERTY(float smokeNoiseAmount READ smokeNoiseAmount WRITE setSmokeNoiseAmount NOTIFY smokeNoiseAmountChanged)
+    Q_PROPERTY(bool smokeVolumeCustom READ smokeVolumeCustom WRITE setSmokeVolumeCustom NOTIFY smokeVolumeChanged)
+    Q_PROPERTY(QVector3D smokeVolumePosition READ smokeVolumePosition WRITE setSmokeVolumePosition NOTIFY smokeVolumeChanged)
+    Q_PROPERTY(QVector3D smokeVolumeSize READ smokeVolumeSize WRITE setSmokeVolumeSize NOTIFY smokeVolumeChanged)
+    Q_PROPERTY(float smokeVolumeFalloff READ smokeVolumeFalloff WRITE setSmokeVolumeFalloff NOTIFY smokeVolumeChanged)
+    Q_PROPERTY(bool smokeVolumeVisible READ smokeVolumeVisible WRITE setSmokeVolumeVisible NOTIFY smokeVolumeVisibleChanged)
 
     Q_PROPERTY(bool frameCountEnabled READ frameCountEnabled WRITE setFrameCountEnabled NOTIFY frameCountEnabledChanged)
     Q_PROPERTY(bool wireframe READ wireframe WRITE setWireframe NOTIFY wireframeChanged)
@@ -67,6 +73,9 @@ class MainView3D final : public PreviewContext
     Q_PROPERTY(QVector3D genericItemsScale READ genericItemsScale WRITE setGenericItemsScale NOTIFY genericItemsScaleChanged)
     Q_PROPERTY(QString genericItemsName READ genericItemsName WRITE setGenericItemsName NOTIFY genericItemsNameChanged)
     Q_PROPERTY(QColor genericItemsColor READ genericItemsColor WRITE setGenericItemsColor NOTIFY genericItemsColorChanged)
+
+    Q_PROPERTY(QVariantList videoSurfaces READ videoSurfaces NOTIFY videoSurfacesChanged)
+    Q_PROPERTY(QVariantMap videoSurfaceMap READ videoSurfaceMap NOTIFY videoSurfaceMapChanged)
 
 public:
     explicit MainView3D(QQuickView *view, Doc *doc, QObject *parent = nullptr);
@@ -192,6 +201,59 @@ public:
     float smokeAmount() const;
     void setSmokeAmount(float smokeAmount);
 
+    /** How uneven the smoke is, 0..1. 0 is uniform smoke */
+    float smokeNoiseAmount() const;
+    void setSmokeNoiseAmount(float amount);
+
+    /** Custom smoke volume, stored in the monitor properties. When not
+     *  custom, the smoke fills the environment. Position (the corner with
+     *  the lowest coordinates), size and falloff are in mm */
+    bool smokeVolumeCustom() const;
+    void setSmokeVolumeCustom(bool custom);
+    QVector3D smokeVolumePosition() const;
+    void setSmokeVolumePosition(QVector3D position);
+    QVector3D smokeVolumeSize() const;
+    void setSmokeVolumeSize(QVector3D size);
+    float smokeVolumeFalloff() const;
+    void setSmokeVolumeFalloff(float falloff);
+    /** Show the outline of the smoke volume in the scene. Not saved in the project */
+    bool smokeVolumeVisible() const;
+    void setSmokeVolumeVisible(bool visible);
+
+    /*********************************************************************
+     * Video surfaces
+     *
+     * Generic items rendering the Video functions in the scene. Their
+     * scale is their size in meters, their position is their center.
+     *********************************************************************/
+public:
+    /** Add a video surface to the project. Returns its item ID */
+    Q_INVOKABLE int createVideoSurface();
+    Q_INVOKABLE void removeVideoSurface(int itemID);
+    /** Set the size of a video surface, in mm */
+    Q_INVOKABLE void setVideoSurfaceSize(int itemID, qreal width, qreal height);
+    /** Select a video surface in the scene, deselecting the other items */
+    Q_INVOKABLE void selectVideoSurface(int itemID);
+    /** Render (or stop rendering) the Video function $functionID on the
+     *  surface $itemID. A video can render on more surfaces */
+    Q_INVOKABLE void setVideoSurfaceEnabled(quint32 functionID, int itemID, bool enable);
+
+    /** List of the surfaces, as maps of id, name, width and height (mm) */
+    QVariantList videoSurfaces() const;
+    /** Map of the Video function IDs with the list of their surface item IDs */
+    QVariantMap videoSurfaceMap() const;
+
+private:
+    bool isVideoSurface(quint32 itemID) const;
+    void createVideoSurfaceItem(quint32 itemID);
+    /** Forget the videos rendered on the surface $itemID */
+    void clearVideoSurfaceMappings(quint32 itemID);
+
+private slots:
+    /** Show on each surface the latest playing media rendered on it */
+    void slotRefreshVideoSurfaceSources();
+    void slotFunctionRemoved(quint32 functionID);
+
 public slots:
     void slotRefreshView() override;
 
@@ -209,6 +271,9 @@ signals:
     void stageIndexChanged(int stageIndex);
     void ambientIntensityChanged(qreal ambientIntensity);
     void smokeAmountChanged(float smokeAmount);
+    void smokeNoiseAmountChanged();
+    void smokeVolumeChanged();
+    void smokeVolumeVisibleChanged();
 
     void genericItemsListChanged();
     void genericSelectedCountChanged();
@@ -218,6 +283,9 @@ signals:
     void genericItemsScaleChanged();
     void genericItemsNameChanged();
     void genericItemsColorChanged();
+
+    void videoSurfacesChanged();
+    void videoSurfaceMapChanged();
 
 protected:
     QString meshDirectory() const;
@@ -246,6 +314,7 @@ private:
 
     bool m_frameCountEnabled;
     bool m_wireframe;
+    bool m_smokeVolumeVisible;
     QTimer *m_fpsTimer;
     QElapsedTimer m_fpsElapsed;
     int m_frameCount;
@@ -261,6 +330,7 @@ private:
 
     float m_ambientIntensity;
     float m_smokeAmount;
+    float m_smokeNoiseAmount;
 
     int m_latestGenericID;
     ListModel *m_genericItemsList;

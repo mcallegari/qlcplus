@@ -20,6 +20,11 @@ Rectangle {
     border.color: UISettings.bgStrong
 
     property vector3d envSize: contextManager ? contextManager.environmentSize : Qt.vector3d(5, 3, 5)
+    // smoke volume in monitor coordinates (mm), provided by the 3D view
+    property vector3d envSmokePosition
+    property vector3d envSmokeSize
+    property vector3d smokeBoxPosition
+    property vector3d smokeBoxSize
     property int selFixturesCount: contextManager ? contextManager.selectedFixturesCount : 0
     property int selGenericCount: View3D.genericSelectedCount
     property bool fxPropsVisible: selFixturesCount + selGenericCount ? true : false
@@ -285,6 +290,136 @@ Rectangle {
 
             SectionBox {
                 width: parent.width
+                sectionLabel: qsTr("Smoke volume")
+                sectionContents: GridLayout {
+                    width: parent.width
+                    columns: 2
+                    columnSpacing: 5
+                    rowSpacing: 2
+
+                    RobotoText { height: UISettings.listItemHeight; label: qsTr("Show volume") }
+                    CustomCheckBox {
+                        implicitHeight: UISettings.listItemHeight
+                        implicitWidth: implicitHeight
+                        checked: View3D.smokeVolumeVisible
+                        onToggled: View3D.smokeVolumeVisible = checked
+                    }
+
+                    RobotoText { height: UISettings.listItemHeight; label: qsTr("Custom volume") }
+                    CustomCheckBox {
+                        implicitHeight: UISettings.listItemHeight
+                        implicitWidth: implicitHeight
+                        checked: View3D.smokeVolumeCustom
+                        onToggled: {
+                            // read it first: changing the volume below notifies
+                            // smokeVolumeChanged, which re-evaluates the checked binding
+                            var custom = checked
+                            // start a new custom volume from the environment one,
+                            // so the smoke doesn't jump when switching
+                            var size = View3D.smokeVolumeSize
+                            if (custom && size.x * size.y * size.z === 0)
+                            {
+                                View3D.smokeVolumePosition = envSmokePosition
+                                View3D.smokeVolumeSize = envSmokeSize
+                            }
+                            View3D.smokeVolumeCustom = custom
+                        }
+                    }
+
+                    RobotoText { height: UISettings.listItemHeight; label: "X" }
+                    CustomSpinBox {
+                        height: UISettings.listItemHeight
+                        Layout.fillWidth: true
+                        enabled: View3D.smokeVolumeCustom
+                        from: -100000
+                        to: 100000
+                        stepSize: 100
+                        suffix: "mm"
+                        value: smokeBoxPosition.x
+                        onValueModified: View3D.smokeVolumePosition = Qt.vector3d(value, smokeBoxPosition.y, smokeBoxPosition.z)
+                    }
+
+                    RobotoText { height: UISettings.listItemHeight; label: "Y" }
+                    CustomSpinBox {
+                        height: UISettings.listItemHeight
+                        Layout.fillWidth: true
+                        enabled: View3D.smokeVolumeCustom
+                        from: -100000
+                        to: 100000
+                        stepSize: 100
+                        suffix: "mm"
+                        value: smokeBoxPosition.y
+                        onValueModified: View3D.smokeVolumePosition = Qt.vector3d(smokeBoxPosition.x, value, smokeBoxPosition.z)
+                    }
+
+                    RobotoText { height: UISettings.listItemHeight; label: "Z" }
+                    CustomSpinBox {
+                        height: UISettings.listItemHeight
+                        Layout.fillWidth: true
+                        enabled: View3D.smokeVolumeCustom
+                        from: -100000
+                        to: 100000
+                        stepSize: 100
+                        suffix: "mm"
+                        value: smokeBoxPosition.z
+                        onValueModified: View3D.smokeVolumePosition = Qt.vector3d(smokeBoxPosition.x, smokeBoxPosition.y, value)
+                    }
+
+                    RobotoText { height: UISettings.listItemHeight; label: qsTr("Width") }
+                    CustomSpinBox {
+                        height: UISettings.listItemHeight
+                        Layout.fillWidth: true
+                        enabled: View3D.smokeVolumeCustom
+                        from: 0
+                        to: 100000
+                        stepSize: 100
+                        suffix: "mm"
+                        value: smokeBoxSize.x
+                        onValueModified: View3D.smokeVolumeSize = Qt.vector3d(value, smokeBoxSize.y, smokeBoxSize.z)
+                    }
+
+                    RobotoText { height: UISettings.listItemHeight; label: qsTr("Height") }
+                    CustomSpinBox {
+                        height: UISettings.listItemHeight
+                        Layout.fillWidth: true
+                        enabled: View3D.smokeVolumeCustom
+                        from: 0
+                        to: 100000
+                        stepSize: 100
+                        suffix: "mm"
+                        value: smokeBoxSize.y
+                        onValueModified: View3D.smokeVolumeSize = Qt.vector3d(smokeBoxSize.x, value, smokeBoxSize.z)
+                    }
+
+                    RobotoText { height: UISettings.listItemHeight; label: qsTr("Depth") }
+                    CustomSpinBox {
+                        height: UISettings.listItemHeight
+                        Layout.fillWidth: true
+                        enabled: View3D.smokeVolumeCustom
+                        from: 0
+                        to: 100000
+                        stepSize: 100
+                        suffix: "mm"
+                        value: smokeBoxSize.z
+                        onValueModified: View3D.smokeVolumeSize = Qt.vector3d(smokeBoxSize.x, smokeBoxSize.y, value)
+                    }
+
+                    RobotoText { height: UISettings.listItemHeight; label: qsTr("Falloff") }
+                    CustomSpinBox {
+                        height: UISettings.listItemHeight
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 10000
+                        stepSize: 100
+                        suffix: "mm"
+                        value: View3D.smokeVolumeFalloff
+                        onValueModified: View3D.smokeVolumeFalloff = value
+                    }
+                }
+            }
+
+            SectionBox {
+                width: parent.width
                 sectionLabel: qsTr("Rendering")
                 sectionContents: GridLayout {
                     width: parent.width
@@ -312,6 +447,17 @@ Rectangle {
                         suffix: "%"
                         value: Math.round(View3D.smokeAmount * 100)
                         onValueModified: View3D.smokeAmount = value / 100
+                    }
+
+                    RobotoText { height: UISettings.listItemHeight; label: qsTr("Smoke noise") }
+                    CustomSpinBox {
+                        Layout.fillWidth: true
+                        height: UISettings.listItemHeight
+                        from: 0
+                        to: 100
+                        suffix: "%"
+                        value: Math.round(View3D.smokeNoiseAmount * 100)
+                        onValueModified: View3D.smokeNoiseAmount = value / 100
                     }
 
                     RobotoText { height: UISettings.listItemHeight; label: qsTr("Show FPS") }

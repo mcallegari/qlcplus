@@ -40,6 +40,10 @@ void MonitorProperties_Test::defaults()
     QCOMPARE(mp.stageType(), MonitorProperties::StageSimple);
     QCOMPARE(mp.labelsVisible(), false);
     QVERIFY(mp.commonBackgroundImage().isEmpty());
+    QCOMPARE(mp.smokeVolumeCustom(), false);
+    QCOMPARE(mp.smokeVolumePosition(), QVector3D());
+    QCOMPARE(mp.smokeVolumeSize(), QVector3D());
+    QCOMPARE(mp.smokeVolumeFalloff(), 500.0f);
 }
 
 void MonitorProperties_Test::fixtureItems()
@@ -109,6 +113,99 @@ void MonitorProperties_Test::lightItemsXML()
     QCOMPARE(loaded.lightPosition("moving_head.dae", 0), QVector3D(1.5f, 2.5f, 3.5f));
 }
 
+void MonitorProperties_Test::smokeVolumeXML()
+{
+    Doc doc(this);
+    MonitorProperties mp;
+    mp.setSmokeVolumeCustom(true);
+    mp.setSmokeVolumePosition(QVector3D(-500, 0, 1250.5f));
+    mp.setSmokeVolumeSize(QVector3D(4000, 3500, 6000));
+    mp.setSmokeVolumeFalloff(800);
+
+    QByteArray xmlData;
+    QBuffer buffer(&xmlData);
+    QVERIFY(buffer.open(QIODevice::WriteOnly));
+
+    QXmlStreamWriter writer(&buffer);
+    writer.writeStartDocument();
+    QVERIFY(mp.saveXML(&writer, &doc));
+    writer.writeEndDocument();
+    buffer.close();
+
+    MonitorProperties loaded;
+    QXmlStreamReader reader(xmlData);
+    while (reader.readNextStartElement())
+    {
+        if (reader.name() == KXMLQLCMonitorProperties)
+        {
+            QVERIFY(loaded.loadXML(reader, &doc));
+            break;
+        }
+        reader.skipCurrentElement();
+    }
+
+#ifdef QMLUI
+    QCOMPARE(loaded.smokeVolumeCustom(), true);
+    QCOMPARE(loaded.smokeVolumePosition(), QVector3D(-500, 0, 1250.5f));
+    QCOMPARE(loaded.smokeVolumeSize(), QVector3D(4000, 3500, 6000));
+    QCOMPARE(loaded.smokeVolumeFalloff(), 800.0f);
+#else
+    // the smoke volume is saved by QML UI only
+    QCOMPARE(loaded.smokeVolumeCustom(), false);
+#endif
+}
+
+void MonitorProperties_Test::videoSurfaces()
+{
+    MonitorProperties mp;
+    QVERIFY(mp.videoSurfaces(3).isEmpty());
+    mp.addVideoSurface(3, 100);
+    mp.addVideoSurface(7, 100);
+    mp.addVideoSurface(7, 101);
+    mp.addVideoSurface(7, 101);
+    QCOMPARE(mp.videoSurfaces(3), QList<quint32>({ 100 }));
+    QCOMPARE(mp.videoSurfaces(7), QList<quint32>({ 100, 101 }));
+    QCOMPARE(mp.videoSurfaceMap().count(), 2);
+    mp.removeVideoSurface(3, 100);
+    QVERIFY(mp.videoSurfaces(3).isEmpty());
+    QCOMPARE(mp.videoSurfaceMap().count(), 1);
+    mp.addVideoSurface(9, 102);
+    mp.removeVideoSurfaces(9);
+    QCOMPARE(mp.videoSurfaceMap().count(), 1);
+
+    Doc doc(this);
+    QByteArray xmlData;
+    QBuffer buffer(&xmlData);
+    QVERIFY(buffer.open(QIODevice::WriteOnly));
+    QXmlStreamWriter writer(&buffer);
+    writer.writeStartDocument();
+    QVERIFY(mp.saveXML(&writer, &doc));
+    writer.writeEndDocument();
+    buffer.close();
+
+    MonitorProperties loaded;
+    QXmlStreamReader reader(xmlData);
+    while (reader.readNextStartElement())
+    {
+        if (reader.name() == KXMLQLCMonitorProperties)
+        {
+            QVERIFY(loaded.loadXML(reader, &doc));
+            break;
+        }
+        reader.skipCurrentElement();
+    }
+#ifdef QMLUI
+    QCOMPARE(loaded.videoSurfaceMap().count(), 1);
+    QCOMPARE(loaded.videoSurfaces(7), QList<quint32>({ 100, 101 }));
+#else
+    // video surfaces are saved by QML UI only
+    QCOMPARE(loaded.videoSurfaceMap().count(), 0);
+#endif
+
+    loaded.reset();
+    QCOMPARE(loaded.videoSurfaceMap().count(), 0);
+}
+
 void MonitorProperties_Test::genericItems()
 {
     MonitorProperties mp;
@@ -146,6 +243,10 @@ void MonitorProperties_Test::reset()
     mp.setFixturePosition(1,0,0,QVector3D(1,2,3));
     mp.setItemName(2,"foo");
     mp.setCommonBackgroundImage("img.png");
+    mp.setSmokeVolumeCustom(true);
+    mp.setSmokeVolumePosition(QVector3D(1,2,3));
+    mp.setSmokeVolumeSize(QVector3D(4,5,6));
+    mp.setSmokeVolumeFalloff(100);
 
     mp.reset();
 
@@ -158,6 +259,10 @@ void MonitorProperties_Test::reset()
     QCOMPARE(mp.lightResources().count(), 0);
     QCOMPARE(mp.genericItemsID().count(), 0);
     QVERIFY(mp.commonBackgroundImage().isEmpty());
+    QCOMPARE(mp.smokeVolumeCustom(), false);
+    QCOMPARE(mp.smokeVolumePosition(), QVector3D());
+    QCOMPARE(mp.smokeVolumeSize(), QVector3D());
+    QCOMPARE(mp.smokeVolumeFalloff(), 500.0f);
 }
 
 QTEST_APPLESS_MAIN(MonitorProperties_Test)

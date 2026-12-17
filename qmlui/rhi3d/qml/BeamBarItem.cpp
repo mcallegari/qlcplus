@@ -206,6 +206,9 @@ void BeamBarItem::setEmitterIntensities(const QVariantList &intensities)
     notifyParent();
 }
 
+// brightness of the beam bar beams in the smoke, relative to the other beams
+static constexpr float kBeamBarSmokeGain = 3.0f;
+
 Light BeamBarItem::toLight() const
 {
     Light light;
@@ -221,5 +224,7 @@ Light BeamBarItem::toLight() const
     light.castShadows = m_castShadows;
     light.beamRadius = m_beamRadius;
     light.beamShape = Light::BeamShapeType::BeamShape;
+    // the narrow beams of the bars need more light to read in the smoke
+    light.smokeGain = kBeamBarSmokeGain;
     return light;
 }

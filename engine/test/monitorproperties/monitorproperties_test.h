@@ -31,6 +31,8 @@ private slots:
     void fixtureItems();
     void lightItems();
     void lightItemsXML();
+    void smokeVolumeXML();
+    void videoSurfaces();
     void genericItems();
     void reset();
 };

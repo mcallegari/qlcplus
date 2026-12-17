@@ -24,11 +24,54 @@
 #include <QQuickItem>
 #include <QMediaPlayer>
 #include <QPointer>
+#include <QImage>
+#include <QHash>
+#include <QVideoSink>
 
 #include "video.h"
 
 class Doc;
 class VideoContent;
+
+/**
+ * The live media of the Video functions being played, so that the
+ * 3D preview can mirror them on its video surfaces: the video sink of
+ * a playing video or the image of a shown picture.
+ */
+class MediaSourceRegistry final : public QObject
+{
+    Q_OBJECT
+
+public:
+    static MediaSourceRegistry *instance();
+
+    struct Source
+    {
+        QPointer<QVideoSink> sink;
+        QImage picture;
+        /** increases with each new source: the highest is the latest */
+        quint64 serial = 0;
+    };
+
+    /** Publish the media of the Video function $functionID.
+     *  Returns a token to withdraw it */
+    quint64 publish(quint32 functionID, QVideoSink *sink, const QImage &picture);
+    /** Withdraw the media published with $token, unless
+     *  a newer one was published for the same function */
+    void withdraw(quint32 functionID, quint64 token);
+
+    bool contains(quint32 functionID) const;
+    Source source(quint32 functionID) const;
+
+signals:
+    void sourcesChanged();
+
+private:
+    explicit MediaSourceRegistry(QObject *parent = nullptr);
+
+    QHash<quint32, Source> m_sources;
+    quint64 m_serial = 0;
+};
 
 class VideoProvider final : public QObject
 {
@@ -75,6 +118,12 @@ public:
 
     quint32 id() const;
     Q_INVOKABLE void destroyContext();
+
+    /** Publish the media shown by a QML playback item: the video sink
+     *  of a video, or the picture file of a picture when $sink is null.
+     *  Returns the token to withdraw it */
+    Q_INVOKABLE QVariant publishMedia(QObject *sink);
+    Q_INVOKABLE void withdrawMedia(QVariant token);
 
     void playContent();
     void pauseContent(bool enable);

@@ -130,11 +130,45 @@ public:
     inline void setStageType(StageType type) { m_stageType = type; }
     inline StageType stageType() const { return m_stageType; }
 
+    /** Get/Set if the 3D preview smoke fills a custom volume instead of the environment */
+    inline void setSmokeVolumeCustom(bool custom) { m_smokeVolumeCustom = custom; }
+    inline bool smokeVolumeCustom() const { return m_smokeVolumeCustom; }
+
+    /** Get/Set the position of the custom smoke volume, in mm. Like the items
+     *  position, this is the corner with the lowest coordinates */
+    inline void setSmokeVolumePosition(QVector3D pos) { m_smokeVolumePosition = pos; }
+    inline QVector3D smokeVolumePosition() const { return m_smokeVolumePosition; }
+
+    /** Get/Set the size of the custom smoke volume, in mm */
+    inline void setSmokeVolumeSize(QVector3D size) { m_smokeVolumeSize = size; }
+    inline QVector3D smokeVolumeSize() const { return m_smokeVolumeSize; }
+
+    /** Get/Set the distance in mm over which the smoke fades out
+     *  outside its volume (either custom or the environment) */
+    inline void setSmokeVolumeFalloff(float falloff) { m_smokeVolumeFalloff = falloff; }
+    inline float smokeVolumeFalloff() const { return m_smokeVolumeFalloff; }
+
+    /** Get the generic items (3D video surfaces) rendering the Video
+     *  function with ID $functionID in the 3D preview */
+    QList<quint32> videoSurfaces(quint32 functionID) const;
+    /** Add/Remove the surface $itemID to/from the Video function $functionID */
+    void addVideoSurface(quint32 functionID, quint32 itemID);
+    void removeVideoSurface(quint32 functionID, quint32 itemID);
+    /** Remove all the surfaces of the Video function $functionID */
+    void removeVideoSurfaces(quint32 functionID);
+    /** Map of the Video function IDs with their surface item IDs */
+    inline QMap<quint32, QList<quint32>> videoSurfaceMap() const { return m_videoSurfaces; }
+
 private:
     QVector3D m_gridSize;
     GridUnits m_gridUnits;
     PointOfView m_pointOfView;
     StageType m_stageType;
+    bool m_smokeVolumeCustom;
+    QVector3D m_smokeVolumePosition;
+    QVector3D m_smokeVolumeSize;
+    float m_smokeVolumeFalloff;
+    QMap<quint32, QList<quint32>> m_videoSurfaces;
 
     /********************************************************************
      * Items flags

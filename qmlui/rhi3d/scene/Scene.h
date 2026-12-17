@@ -51,6 +51,7 @@ struct Light
     float innerCone = 0.5f;
     float outerCone = 0.7f;
     QVector2D areaSize = QVector2D(1.0f, 1.0f);
+    QVector3D areaRight;       // area lights: direction of the width. Null derives it from the direction
     bool castShadows = true;
     int qualitySteps = 8;
     QString goboPath;
@@ -60,8 +61,41 @@ struct Light
     float prismRotation = 0.0f; // radians, around the beam axis
     float prismSpread = 0.0f;  // radians, deflection of each facet image from the beam axis
     float beamRadius = 0.15f;
+    float smokeGain = 1.0f;    // brightness multiplier of the beam in the smoke
     BeamShapeType beamShape = BeamShapeType::ConeShape;
 };
+
+// A light emitting rectangle lighting the smoke: a group of pixel bar
+// emitters or a tile of an LED wall / video. It emits from its front face,
+// towards normal, and spans size.x along right and size.y along normal x right
+struct EmissivePatch
+{
+    QVector3D center;
+    QVector3D normal;
+    QVector3D right;
+    QVector2D size;
+    QVector3D radiance;
+
+    bool operator==(const EmissivePatch &other) const
+    {
+        return center == other.center && normal == other.normal && right == other.right
+                && size == other.size && radiance == other.radiance;
+    }
+};
+
+// Unit vector along the width of an area light, perpendicular to its direction.
+// When not set, it is horizontal (perpendicular to the world up axis), or the
+// world X axis for lights pointing straight up or down
+inline QVector3D areaLightRight(const Light &light)
+{
+    const QVector3D normal = light.direction.normalized();
+    QVector3D right = light.areaRight - normal * QVector3D::dotProduct(light.areaRight, normal);
+    if (right.lengthSquared() < 1e-8f)
+        right = QVector3D::crossProduct(QVector3D(0.0f, 1.0f, 0.0f), normal);
+    if (right.lengthSquared() < 1e-8f)
+        right = QVector3D(1.0f, 0.0f, 0.0f);
+    return right.normalized();
+}
 
 class RhiScene
 {
@@ -101,6 +135,23 @@ public:
     bool setLights(const QVector<Light> &lights);
     void markLightsDirty() { m_lightsDirty = true; }
     bool lightsDirty() const { return m_lightsDirty; }
+
+    const QVector<EmissivePatch> &emissivePatches() const
+    {
+        return m_emissivePatches;
+    }
+    void setEmissivePatches(const QVector<EmissivePatch> &patches)
+    {
+        if (patches == m_emissivePatches)
+            return;
+        m_emissivePatches = patches;
+        ++m_emissivePatchesRevision;
+    }
+    // changes whenever the patches do
+    quint64 emissivePatchesRevision() const
+    {
+        return m_emissivePatchesRevision;
+    }
     void clearLightsDirty() { m_lightsDirty = false; }
 
     QVector3D ambientLight() const
@@ -276,6 +327,57 @@ public:
         m_smokeNoiseEnabled = enabled;
         m_lightParamsDirty = true;
     }
+    /** Smoke noise amount, 0..1: how uneven the smoke is */
+    float smokeNoiseAmount() const
+    {
+        return m_smokeNoiseAmount;
+    }
+    void setSmokeNoiseAmount(float amount)
+    {
+        if (m_smokeNoiseAmount == amount)
+            return;
+        m_smokeNoiseAmount = amount;
+        m_lightParamsDirty = true;
+    }
+    /** Smoke volume: an axis-aligned box where the smoke has full density,
+     *  fading to zero over smokeVolumeFalloff() meters outside it.
+     *  When disabled, the smoke fills the whole scene. */
+    bool smokeVolumeEnabled() const
+    {
+        return m_smokeVolumeEnabled;
+    }
+    QVector3D smokeVolumeMin() const
+    {
+        return m_smokeVolumeMin;
+    }
+    QVector3D smokeVolumeMax() const
+    {
+        return m_smokeVolumeMax;
+    }
+    float smokeVolumeFalloff() const
+    {
+        return m_smokeVolumeFalloff;
+    }
+    void setSmokeVolume(bool enabled, const QVector3D &min, const QVector3D &max, float falloff)
+    {
+        if (m_smokeVolumeEnabled == enabled && m_smokeVolumeMin == min
+                && m_smokeVolumeMax == max && m_smokeVolumeFalloff == falloff)
+            return;
+        m_smokeVolumeEnabled = enabled;
+        m_smokeVolumeMin = min;
+        m_smokeVolumeMax = max;
+        m_smokeVolumeFalloff = falloff;
+        m_lightParamsDirty = true;
+    }
+    /** Draw the outline of the smoke volume, to help adjusting it */
+    bool smokeVolumeVisible() const
+    {
+        return m_smokeVolumeVisible && m_smokeVolumeEnabled;
+    }
+    void setSmokeVolumeVisible(bool visible)
+    {
+        m_smokeVolumeVisible = visible;
+    }
     float timeSeconds() const
     {
         return m_timeSeconds;
@@ -314,6 +416,8 @@ private:
     Camera m_camera;
     QVector<Mesh> m_meshes;
     QVector<Light> m_lights;
+    QVector<EmissivePatch> m_emissivePatches;
+    quint64 m_emissivePatchesRevision = 0;
     QVector3D m_ambientLight = QVector3D(0.0f, 0.0f, 0.0f);
     float m_ambientIntensity = 1.0f;
     float m_smokeAmount = 0.0f;
@@ -325,6 +429,12 @@ private:
     bool m_shadowsEnabled = true;
     bool m_wireframe = false;
     bool m_smokeNoiseEnabled = true;
+    float m_smokeNoiseAmount = 0.5f;
+    bool m_smokeVolumeEnabled = false;
+    QVector3D m_smokeVolumeMin = QVector3D(0.0f, 0.0f, 0.0f);
+    QVector3D m_smokeVolumeMax = QVector3D(0.0f, 0.0f, 0.0f);
+    float m_smokeVolumeFalloff = 0.5f;
+    bool m_smokeVolumeVisible = false;
     QVector3D m_hazePosition = QVector3D(0.0f, 0.0f, 0.0f);
     QVector3D m_hazeDirection = QVector3D(0.0f, 1.0f, 0.0f);
     float m_hazeLength = 3.0f;

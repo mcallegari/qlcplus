@@ -49,6 +49,12 @@
 #define KXMLQLCMonitorFixtureItem   QStringLiteral("FxItem")
 #define KXMLQLCMonitorLightEmitter  QStringLiteral("LightEmitter")
 #define KXMLQLCMonitorStageItem     QStringLiteral("StageItem")
+#define KXMLQLCMonitorSmokeVolume   QStringLiteral("SmokeVolume")
+#define KXMLQLCMonitorSmokeCustom   QStringLiteral("Custom")
+#define KXMLQLCMonitorSmokeFalloff  QStringLiteral("Falloff")
+#define KXMLQLCMonitorVideoSurface  QStringLiteral("VideoSurface")
+#define KXMLQLCMonitorVideoFunction QStringLiteral("Function")
+#define KXMLQLCMonitorVideoItem     QStringLiteral("Item")
 #define KXMLQLCMonitorMeshItem      QStringLiteral("MeshItem")
 #define KXMLQLCMonitorItemName      QStringLiteral("Name")
 #define KXMLQLCMonitorItemRes       QStringLiteral("Res")
@@ -80,6 +86,8 @@
 #define GRID_DEFAULT_HEIGHT 3
 #define GRID_DEFAULT_DEPTH  5
 
+#define SMOKE_DEFAULT_FALLOFF   500.0f
+
 MonitorProperties::MonitorProperties()
     : m_font(QFont("Arial", 12))
     , m_displayMode(DMX)
@@ -89,6 +97,8 @@ MonitorProperties::MonitorProperties()
     , m_gridUnits(Meters)
     , m_pointOfView(Undefined)
     , m_stageType(StageSimple)
+    , m_smokeVolumeCustom(false)
+    , m_smokeVolumeFalloff(SMOKE_DEFAULT_FALLOFF)
     , m_showLabels(false)
 {
 }
@@ -99,6 +109,11 @@ void MonitorProperties::reset()
     m_gridUnits = Meters;
     m_pointOfView = Undefined;
     m_stageType = StageSimple;
+    m_smokeVolumeCustom = false;
+    m_smokeVolumePosition = QVector3D();
+    m_smokeVolumeSize = QVector3D();
+    m_smokeVolumeFalloff = SMOKE_DEFAULT_FALLOFF;
+    m_videoSurfaces.clear();
     m_showLabels = false;
     m_fixtureItems.clear();
     m_lightItems.clear();
@@ -109,6 +124,33 @@ void MonitorProperties::reset()
 /********************************************************************
  * Environment
  ********************************************************************/
+
+QList<quint32> MonitorProperties::videoSurfaces(quint32 functionID) const
+{
+    return m_videoSurfaces.value(functionID);
+}
+
+void MonitorProperties::addVideoSurface(quint32 functionID, quint32 itemID)
+{
+    QList<quint32> &surfaces = m_videoSurfaces[functionID];
+    if (!surfaces.contains(itemID))
+        surfaces.append(itemID);
+}
+
+void MonitorProperties::removeVideoSurface(quint32 functionID, quint32 itemID)
+{
+    auto it = m_videoSurfaces.find(functionID);
+    if (it == m_videoSurfaces.end())
+        return;
+    it.value().removeAll(itemID);
+    if (it.value().isEmpty())
+        m_videoSurfaces.erase(it);
+}
+
+void MonitorProperties::removeVideoSurfaces(quint32 functionID)
+{
+    m_videoSurfaces.remove(functionID);
+}
 
 void MonitorProperties::setPointOfView(MonitorProperties::PointOfView pov)
 {
@@ -715,6 +757,26 @@ bool MonitorProperties::loadXML(QXmlStreamReader &root, const Doc *mainDocument)
         {
             setStageType(StageType(root.readElementText().toInt()));
         }
+        else if (root.name() == KXMLQLCMonitorSmokeVolume)
+        {
+            setSmokeVolumeCustom(tAttrs.value(KXMLQLCMonitorSmokeCustom).toString().toInt() != 0);
+            setSmokeVolumePosition(QVector3D(tAttrs.value(KXMLQLCMonitorItemXPosition).toString().toFloat(),
+                                             tAttrs.value(KXMLQLCMonitorItemYPosition).toString().toFloat(),
+                                             tAttrs.value(KXMLQLCMonitorItemZPosition).toString().toFloat()));
+            setSmokeVolumeSize(QVector3D(tAttrs.value(KXMLQLCMonitorGridWidth).toString().toFloat(),
+                                         tAttrs.value(KXMLQLCMonitorGridHeight).toString().toFloat(),
+                                         tAttrs.value(KXMLQLCMonitorGridDepth).toString().toFloat()));
+            if (tAttrs.hasAttribute(KXMLQLCMonitorSmokeFalloff))
+                setSmokeVolumeFalloff(tAttrs.value(KXMLQLCMonitorSmokeFalloff).toString().toFloat());
+            root.skipCurrentElement();
+        }
+        else if (root.name() == KXMLQLCMonitorVideoSurface)
+        {
+            if (tAttrs.hasAttribute(KXMLQLCMonitorVideoFunction) && tAttrs.hasAttribute(KXMLQLCMonitorVideoItem))
+                addVideoSurface(tAttrs.value(KXMLQLCMonitorVideoFunction).toString().toUInt(),
+                                tAttrs.value(KXMLQLCMonitorVideoItem).toString().toUInt());
+            root.skipCurrentElement();
+        }
         else if (root.name() == KXMLQLCMonitorFixtureItem)
         {
             // Fixture ID is mandatory. Skip the whole entry if not found.
@@ -929,6 +991,31 @@ bool MonitorProperties::saveXML(QXmlStreamWriter *doc, const Doc *mainDocument) 
 
 #ifdef QMLUI
     doc->writeTextElement(KXMLQLCMonitorStageItem, QString::number(stageType()));
+
+    if (smokeVolumeCustom() || smokeVolumeFalloff() != SMOKE_DEFAULT_FALLOFF)
+    {
+        doc->writeStartElement(KXMLQLCMonitorSmokeVolume);
+        doc->writeAttribute(KXMLQLCMonitorSmokeCustom, QString::number(smokeVolumeCustom() ? 1 : 0));
+        doc->writeAttribute(KXMLQLCMonitorItemXPosition, QString::number(smokeVolumePosition().x()));
+        doc->writeAttribute(KXMLQLCMonitorItemYPosition, QString::number(smokeVolumePosition().y()));
+        doc->writeAttribute(KXMLQLCMonitorItemZPosition, QString::number(smokeVolumePosition().z()));
+        doc->writeAttribute(KXMLQLCMonitorGridWidth, QString::number(smokeVolumeSize().x()));
+        doc->writeAttribute(KXMLQLCMonitorGridHeight, QString::number(smokeVolumeSize().y()));
+        doc->writeAttribute(KXMLQLCMonitorGridDepth, QString::number(smokeVolumeSize().z()));
+        doc->writeAttribute(KXMLQLCMonitorSmokeFalloff, QString::number(smokeVolumeFalloff()));
+        doc->writeEndElement();
+    }
+
+    for (auto it = m_videoSurfaces.cbegin(); it != m_videoSurfaces.cend(); ++it)
+    {
+        for (quint32 itemID : it.value())
+        {
+            doc->writeStartElement(KXMLQLCMonitorVideoSurface);
+            doc->writeAttribute(KXMLQLCMonitorVideoFunction, QString::number(it.key()));
+            doc->writeAttribute(KXMLQLCMonitorVideoItem, QString::number(itemID));
+            doc->writeEndElement();
+        }
+    }
 #endif
 
     // ***********************************************************

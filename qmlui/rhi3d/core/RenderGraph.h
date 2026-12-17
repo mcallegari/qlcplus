@@ -52,6 +52,7 @@ struct FrameContext
     RhiScene *scene = nullptr;
     ShadowData *shadows = nullptr;
     LightCullingData *lightCulling = nullptr;
+    QRhiTexture *smokeNoiseMap = nullptr; // 3D smoke density noise, owned by PassLighting
     bool lightingEnabled = true;
 };
 

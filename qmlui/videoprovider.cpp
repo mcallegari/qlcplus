@@ -21,6 +21,7 @@
 #include <QMediaMetaData>
 #include <QQmlContext>
 #include <QScreen>
+#include <QVideoSink>
 
 #include "videoprovider.h"
 #include "doc.h"
@@ -162,6 +163,28 @@ VideoContent::VideoContent(Video *video, VideoProvider *parent)
 quint32 VideoContent::id() const
 {
     return m_video->id();
+}
+
+QVariant VideoContent::publishMedia(QObject *sink)
+{
+    QVideoSink *videoSink = qobject_cast<QVideoSink *>(sink);
+    QImage picture;
+    if (videoSink == nullptr)
+    {
+        QString localPath = m_video->sourceUrl();
+        if (localPath.contains("://"))
+            localPath = QUrl(localPath).toLocalFile();
+        picture = QImage(localPath);
+        if (picture.isNull())
+            return QVariant();
+    }
+    return QVariant::fromValue(MediaSourceRegistry::instance()->publish(m_video->id(), videoSink, picture));
+}
+
+void VideoContent::withdrawMedia(QVariant token)
+{
+    if (token.isValid())
+        MediaSourceRegistry::instance()->withdraw(m_video->id(), token.toULongLong());
 }
 
 void VideoContent::destroyContext()
@@ -478,4 +501,49 @@ void VideoContent::slotWindowClosing()
     // Request function stop through the engine path instead of touching QML.
     if (m_video && m_video->isRunning())
         m_video->stopFromUI();
+}
+
+/*********************************************************************
+ * MediaSourceRegistry
+ *********************************************************************/
+
+MediaSourceRegistry::MediaSourceRegistry(QObject *parent)
+    : QObject(parent)
+{
+}
+
+MediaSourceRegistry *MediaSourceRegistry::instance()
+{
+    static MediaSourceRegistry *registry = new MediaSourceRegistry(qApp);
+    return registry;
+}
+
+quint64 MediaSourceRegistry::publish(quint32 functionID, QVideoSink *sink, const QImage &picture)
+{
+    Source source;
+    source.sink = sink;
+    source.picture = picture;
+    source.serial = ++m_serial;
+    m_sources[functionID] = source;
+    emit sourcesChanged();
+    return source.serial;
+}
+
+void MediaSourceRegistry::withdraw(quint32 functionID, quint64 token)
+{
+    auto it = m_sources.find(functionID);
+    if (it == m_sources.end() || it.value().serial != token)
+        return;
+    m_sources.erase(it);
+    emit sourcesChanged();
+}
+
+bool MediaSourceRegistry::contains(quint32 functionID) const
+{
+    return m_sources.contains(functionID);
+}
+
+MediaSourceRegistry::Source MediaSourceRegistry::source(quint32 functionID) const
+{
+    return m_sources.value(functionID);
 }

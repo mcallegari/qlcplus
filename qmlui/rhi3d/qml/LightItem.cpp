@@ -117,6 +117,15 @@ void LightItem::setSize(const QSizeF &size)
     notifyParent();
 }
 
+void LightItem::setRight(const QVector3D &right)
+{
+    if (m_right == right)
+        return;
+    m_right = right;
+    emit rightChanged();
+    notifyParent();
+}
+
 void LightItem::setGoboPath(const QString &path)
 {
     if (m_goboPath == path)
@@ -176,6 +185,7 @@ Light LightItem::toLight() const
     light.castShadows = m_castShadows;
     light.qualitySteps = m_qualitySteps;
     light.areaSize = QVector2D(float(m_size.width()), float(m_size.height()));
+    light.areaRight = m_right;
     light.goboPath = m_goboPath;
     light.beamRadius = m_beamRadius;
     light.beamShape = static_cast<Light::BeamShapeType>(m_beamShape);

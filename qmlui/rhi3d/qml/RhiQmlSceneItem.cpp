@@ -1,6 +1,6 @@
 /*
   Q Light Controller Plus
-  RhiQmlItem.cpp
+  RhiQmlSceneItem.cpp
 
   Copyright (c) Massimo Callegari
 
@@ -17,7 +17,7 @@
   limitations under the License.
 */
 
-#include "qml/RhiQmlItem.h"
+#include "qml/RhiQmlSceneItem.h"
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QDateTime>
@@ -97,6 +97,8 @@ struct MeshRecord
     QVector<float> emitterIntensities;
     QImage videoFrame;
     QSize videoSize;
+    QVector<QVector3D> videoPatchColors; // frame averaged per smoke patch
+    QSize videoPatchGrid;
     QRhiTexture *videoTexture = nullptr;
     bool videoDirty = false;
     bool selected = false;
@@ -681,6 +683,169 @@ static bool syncCommonFields(MeshRecord &record, const MeshItem *item)
     return changed;
 }
 
+// Pixel bar geometry in its local space: the body is centered on the origin,
+// emitters are laid along X on its +Y face
+struct PixelBarLayout
+{
+    int emitterCount = 0;
+    float length = 0.0f;
+    float height = 0.0f;
+    float depth = 0.0f;
+    float segment = 0.0f;   // distance between emitter centers
+    float emitterX = 0.0f;
+    float emitterY = 0.0f;
+    float emitterZ = 0.0f;
+    float start = 0.0f;     // X of the first emitter center
+    float topOffset = 0.0f; // Y of the emitter centers
+};
+
+static PixelBarLayout pixelBarLayout(const MeshRecord &record, int emitterCount)
+{
+    PixelBarLayout layout;
+    layout.emitterCount = emitterCount;
+    layout.length = qMax(0.001f, 0.1f * float(qMax(1, emitterCount)) * record.scale.x());
+    layout.height = qMax(0.001f, 0.1f * record.scale.y());
+    layout.depth = qMax(0.001f, 0.1f * record.scale.z());
+    layout.segment = emitterCount > 0 ? (layout.length / emitterCount) : layout.length;
+    layout.emitterX = layout.segment * 0.8f;
+    layout.emitterY = qMax(0.001f, 0.01f * record.scale.y());
+    layout.emitterZ = layout.depth * 0.8f;
+    layout.start = -layout.length * 0.5f + layout.segment * 0.5f;
+    layout.topOffset = (layout.height * 0.5f) + (layout.emitterY * 0.5f);
+    return layout;
+}
+
+// emissive strength of the pixel bar emitters
+static constexpr float kPixelBarEmissiveBoost = 3.0f;
+// light of the pixel bar emitters in the smoke, relative to their emissive strength
+static constexpr float kPixelBarSmokeGain = 3.0f;
+// most smoke patches a pixel bar adds: emitters are averaged in groups above it
+static constexpr int kPixelBarMaxPatches = 16;
+// smoke patches of a video / LED wall along its longest side
+static constexpr int kVideoPatchSide = 16;
+
+// Adds the emitters of a pixel bar as patches lighting the smoke, on the top
+// face of the emitters. Emitters are averaged in up to kPixelBarMaxPatches
+// groups, and adjacent groups with the same light are merged, so a bar of one
+// color is a single patch. Groups that are off add nothing
+static void appendPixelBarPatches(const MeshRecord &record, QVector<EmissivePatch> &patches)
+{
+    if (!record.visible || record.emitterCount <= 0)
+        return;
+    const PixelBarLayout layout = pixelBarLayout(record, record.emitterCount);
+    const int groupSize = (layout.emitterCount + kPixelBarMaxPatches - 1) / kPixelBarMaxPatches;
+
+    QVector<QVector3D> groupRadiance;
+    for (int first = 0; first < layout.emitterCount; first += groupSize)
+    {
+        const int last = qMin(first + groupSize, layout.emitterCount);
+        QVector3D sum;
+        for (int i = first; i < last; ++i)
+        {
+            const QVector3D color = i < record.emitterColors.size() ? record.emitterColors[i] : record.emissiveColor;
+            const float intensity = i < record.emitterIntensities.size() ? record.emitterIntensities[i] : 1.0f;
+            sum += color * qMax(0.0f, intensity);
+        }
+        groupRadiance.push_back(sum * (kPixelBarEmissiveBoost * kPixelBarSmokeGain / float(last - first)));
+    }
+
+    const QMatrix4x4 base = makeBasisMatrix(record.position, record.rotationDegrees);
+    const QVector3D normal = base.mapVector(QVector3D(0.0f, 1.0f, 0.0f)).normalized();
+    const QVector3D right = base.mapVector(QVector3D(1.0f, 0.0f, 0.0f)).normalized();
+    const float faceY = layout.topOffset + layout.emitterY * 0.5f;
+
+    for (int g = 0; g < groupRadiance.size(); )
+    {
+        const QVector3D radiance = groupRadiance[g];
+        const float tolerance = 1e-3f * qMax(1.0f, radiance.length());
+        int end = g + 1;
+        while (end < groupRadiance.size() && (groupRadiance[end] - radiance).length() <= tolerance)
+            ++end;
+        const int firstEmitter = g * groupSize;
+        const int lastEmitter = qMin(end * groupSize, layout.emitterCount) - 1;
+        g = end;
+        if (qMax(radiance.x(), qMax(radiance.y(), radiance.z())) <= 1e-3f)
+            continue;
+
+        // from the left edge of the first emitter to the right edge of the last one
+        const float centerX = layout.start + 0.5f * float(firstEmitter + lastEmitter) * layout.segment;
+        EmissivePatch patch;
+        patch.center = base.map(QVector3D(centerX, faceY, 0.0f));
+        patch.normal = normal;
+        patch.right = right;
+        patch.size = QVector2D(float(lastEmitter - firstEmitter) * layout.segment + layout.emitterX,
+                               layout.emitterZ);
+        patch.radiance = radiance;
+        patches.push_back(patch);
+    }
+}
+
+// Averages a video frame in a grid of up to kVideoPatchSide cells per side,
+// shaped like the frame, as the radiance of its smoke patches
+static void updateVideoPatchColors(MeshRecord &record, const QImage &frame)
+{
+    if (frame.isNull() || frame.width() <= 0 || frame.height() <= 0)
+        return;
+    const float aspect = float(frame.width()) / float(frame.height());
+    const int cols = aspect >= 1.0f ? kVideoPatchSide : qMax(1, qRound(kVideoPatchSide * aspect));
+    const int rows = aspect >= 1.0f ? qMax(1, qRound(kVideoPatchSide / aspect)) : kVideoPatchSide;
+    // point sample to a few samples per cell first: averaging a full frame is too slow
+    const QImage small = frame.scaled(cols * 8, rows * 8, Qt::IgnoreAspectRatio, Qt::FastTransformation)
+            .convertToFormat(QImage::Format_RGBA8888);
+    record.videoPatchGrid = QSize(cols, rows);
+    record.videoPatchColors.resize(cols * rows);
+    for (int r = 0; r < rows; ++r)
+    {
+        for (int c = 0; c < cols; ++c)
+        {
+            QVector3D sum;
+            for (int y = r * 8; y < r * 8 + 8; ++y)
+            {
+                const uchar *line = small.constScanLine(y) + c * 8 * 4;
+                for (int x = 0; x < 8; ++x)
+                    sum += QVector3D(line[x * 4], line[x * 4 + 1], line[x * 4 + 2]);
+            }
+            record.videoPatchColors[r * cols + c] = sum / (64.0f * 255.0f);
+        }
+    }
+}
+
+// Adds a video / LED wall quad as a grid of patches lighting the smoke.
+// The quad is the unit quad of mesh, facing +Z, with the frame top at +Y
+static void appendVideoPatches(const MeshRecord &record, const QVector<Mesh> &meshes,
+                               QVector<EmissivePatch> &patches)
+{
+    if (!record.visible || record.videoPatchColors.isEmpty()
+            || record.firstMesh < 0 || record.firstMesh >= meshes.size())
+        return;
+    const QMatrix4x4 &model = meshes[record.firstMesh].modelMatrix;
+    const QVector3D axisX = model.mapVector(QVector3D(1.0f, 0.0f, 0.0f));
+    const QVector3D axisY = model.mapVector(QVector3D(0.0f, 1.0f, 0.0f));
+    const QVector3D normal = QVector3D::crossProduct(axisX, axisY).normalized();
+    const float width = axisX.length();
+    const float height = axisY.length();
+    if (width <= 1e-4f || height <= 1e-4f || normal.isNull())
+        return;
+    const int cols = record.videoPatchGrid.width();
+    const int rows = record.videoPatchGrid.height();
+    for (int r = 0; r < rows; ++r)
+    {
+        for (int c = 0; c < cols; ++c)
+        {
+            const QVector3D radiance = record.videoPatchColors[r * cols + c];
+            if (qMax(radiance.x(), qMax(radiance.y(), radiance.z())) <= 1e-3f)
+                continue;
+            EmissivePatch patch;
+            patch.center = model.map(QVector3D(-0.5f + (c + 0.5f) / cols, 0.5f - (r + 0.5f) / rows, 0.0f));
+            patch.normal = normal;
+            patch.right = axisX / width;
+            patch.size = QVector2D(width / cols, height / rows);
+            patch.radiance = radiance;
+            patches.push_back(patch);
+        }
+    }
+}
+
 static void applyPixelBarLayout(MeshRecord &record, QVector<Mesh> &meshes)
 {
     if (record.meshCount <= 0)
@@ -692,9 +857,10 @@ static void applyPixelBarLayout(MeshRecord &record, QVector<Mesh> &meshes)
         record.emitterCount = emitterCount;
 
     QMatrix4x4 base = makeBasisMatrix(record.position, record.rotationDegrees);
-    const float length = qMax(0.001f, 0.1f * float(qMax(1, emitterCount)) * record.scale.x());
-    const float height = qMax(0.001f, 0.1f * record.scale.y());
-    const float depth = qMax(0.001f, 0.1f * record.scale.z());
+    const PixelBarLayout layout = pixelBarLayout(record, emitterCount);
+    const float length = layout.length;
+    const float height = layout.height;
+    const float depth = layout.depth;
 
     Mesh &body = meshes[record.firstMesh];
     QMatrix4x4 bodyLocal;
@@ -707,19 +873,17 @@ static void applyPixelBarLayout(MeshRecord &record, QVector<Mesh> &meshes)
     body.modelDirty = true;
     body.worldBoundsDirty = true;
 
-    const float segment = emitterCount > 0 ? (length / emitterCount) : length;
-    const float emitterX = segment * 0.8f;
-    const float emitterY = qMax(0.001f, 0.01f * record.scale.y());
-    const float emitterZ = depth * 0.8f;
-    const float start = -length * 0.5f + segment * 0.5f;
-
-    const float topOffset = (height * 0.5f) + (emitterY * 0.5f);
+    const float segment = layout.segment;
+    const float emitterX = layout.emitterX;
+    const float emitterY = layout.emitterY;
+    const float emitterZ = layout.emitterZ;
+    const float start = layout.start;
+    const float topOffset = layout.topOffset;
     for (int i = 0; i < emitterCount; ++i)
     {
         const QVector3D color = (i < record.emitterColors.size()) ? record.emitterColors[i] : record.emissiveColor;
         const float intensity = (i < record.emitterIntensities.size()) ? record.emitterIntensities[i] : 1.0f;
-        const float emissiveBoost = 3.0f;
-        const QVector3D emissive = color * (intensity * emissiveBoost);
+        const QVector3D emissive = color * (intensity * kPixelBarEmissiveBoost);
         Mesh &mesh = meshes[record.firstMesh + 1 + i];
         QMatrix4x4 local;
         // Keep parity with Qt3D PixelBar3DItem: emitters sit on the +Y face.
@@ -891,10 +1055,10 @@ static void pruneMissingRecords(QVector<MeshRecord> &records,
     }
 }
 
-class RhiQmlItemRenderer final : public QQuickRhiItemRenderer
+class RhiQmlSceneItemRenderer final : public QQuickRhiItemRenderer
 {
     /** The item this renderer draws, set on every synchronize() */
-    RhiQmlItem *m_qmlItem = nullptr;
+    RhiQmlSceneItem *m_qmlItem = nullptr;
 
 public:
     enum DragType
@@ -912,7 +1076,7 @@ public:
 
         if (!m_rhiContext.initializeExternal(rhi()))
         {
-            qWarning() << "RhiQmlItemRenderer: failed to initialize external RHI context";
+            qWarning() << "RhiQmlSceneItemRenderer: failed to initialize external RHI context";
             return;
         }
 
@@ -924,7 +1088,7 @@ public:
 
     void synchronize(QQuickRhiItem *item) override
     {
-        auto *qmlItem = static_cast<RhiQmlItem *>(item);
+        auto *qmlItem = static_cast<RhiQmlSceneItem *>(item);
         m_qmlItem = qmlItem;
         struct LightTransform
         {
@@ -938,12 +1102,12 @@ public:
         QHash<const BeamBarItem *, QVector<Light>> beamBarLights;
         const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
 
-        QVector<RhiQmlItem::PendingModel> models;
+        QVector<RhiQmlSceneItem::PendingModel> models;
         QVector<QObject *> selectableItems;
         qmlItem->takePendingModels(models);
         if (!models.isEmpty())
         {
-            qDebug() << "RhiQmlItemRenderer: processing pending models:" << models.size()
+            qDebug() << "RhiQmlSceneItemRenderer: processing pending models:" << models.size()
                      << "scene mesh count before:" << m_scene.meshes().size();
         }
         for (const auto &entry : models)
@@ -951,7 +1115,7 @@ public:
             const int beforeCount = m_scene.meshes().size();
             if (!m_loader.loadModel(entry.path, m_scene, true))
             {
-                qWarning() << "RhiQmlItemRenderer: failed to load model" << entry.path;
+                qWarning() << "RhiQmlSceneItemRenderer: failed to load model" << entry.path;
                 continue;
             }
             for (int i = beforeCount; i < m_scene.meshes().size(); ++i)
@@ -1013,7 +1177,7 @@ public:
             if (!m_warnedNoQmlMeshItems)
             {
                 m_warnedNoQmlMeshItems = true;
-                qWarning() << "RhiQmlItemRenderer: no MeshItem instances found in scene graph";
+                qWarning() << "RhiQmlSceneItemRenderer: no MeshItem instances found in scene graph";
             }
         }
         else
@@ -1044,7 +1208,7 @@ public:
                 }
             }
 #if 0
-            qDebug() << "RhiQmlItemRenderer: sync summary"
+            qDebug() << "RhiQmlSceneItemRenderer: sync summary"
                      << "qmlItems" << qmlMeshItems.size()
                      << "models" << modelCount
                      << "staticLights" << staticCount
@@ -1077,7 +1241,7 @@ public:
                 const ModelItem *modelItem = qobject_cast<ModelItem *>(meshItem);
                 if (!modelItem)
                 {
-                    qWarning() << "RhiQmlItemRenderer: failed to cast mesh item to ModelItem" << meshItem;
+                    qWarning() << "RhiQmlSceneItemRenderer: failed to cast mesh item to ModelItem" << meshItem;
                     continue;
                 }
                 path = modelItem->path();
@@ -1088,7 +1252,7 @@ public:
                 const StaticLightItem *staticLight = qobject_cast<StaticLightItem *>(meshItem);
                 if (!staticLight)
                 {
-                    qWarning() << "RhiQmlItemRenderer: failed to cast mesh item to StaticLightItem" << meshItem;
+                    qWarning() << "RhiQmlSceneItemRenderer: failed to cast mesh item to StaticLightItem" << meshItem;
                     continue;
                 }
                 path = staticLight->path();
@@ -1099,7 +1263,7 @@ public:
                 const MovingHeadItem *movingHead = qobject_cast<MovingHeadItem *>(meshItem);
                 if (!movingHead)
                 {
-                    qWarning() << "RhiQmlItemRenderer: failed to cast mesh item to MovingHeadItem" << meshItem;
+                    qWarning() << "RhiQmlSceneItemRenderer: failed to cast mesh item to MovingHeadItem" << meshItem;
                     continue;
                 }
                 path = movingHead->path();
@@ -1111,7 +1275,7 @@ public:
                 if (!m_warnedEmptyPathItems.contains(meshItem))
                 {
                     m_warnedEmptyPathItems.insert(meshItem);
-                    qWarning() << "RhiQmlItemRenderer: mesh item has empty model path"
+                    qWarning() << "RhiQmlSceneItemRenderer: mesh item has empty model path"
                                << meshTypeName(type) << meshItem;
                 }
                 continue;
@@ -1126,7 +1290,7 @@ public:
                     if (!m_warnedMissingModelPaths.contains(path))
                     {
                         m_warnedMissingModelPaths.insert(path);
-                        qWarning() << "RhiQmlItemRenderer: model path does not exist" << path
+                        qWarning() << "RhiQmlSceneItemRenderer: model path does not exist" << path
                                    << "for" << meshTypeName(type);
                     }
                 }
@@ -1141,11 +1305,11 @@ public:
                 if (needsPath && record->path != path)
                 {
                     if (type == MeshItem::MeshType::Model)
-                        qWarning() << "RhiQmlItemRenderer: model path changed after load for" << path;
+                        qWarning() << "RhiQmlSceneItemRenderer: model path changed after load for" << path;
                     else if (type == MeshItem::MeshType::StaticLight)
-                        qWarning() << "RhiQmlItemRenderer: static light path changed after load for" << path;
+                        qWarning() << "RhiQmlSceneItemRenderer: static light path changed after load for" << path;
                     else if (type == MeshItem::MeshType::MovingHead)
-                        qWarning() << "RhiQmlItemRenderer: moving head path changed after load for" << path;
+                        qWarning() << "RhiQmlSceneItemRenderer: moving head path changed after load for" << path;
                     continue;
                 }
                 applySelectionGroup(m_scene.meshes(), record->firstMesh, record->meshCount, record->firstMesh);
@@ -1167,7 +1331,7 @@ public:
                     const int hiddenCount = hideEmitterMeshes(m_scene.meshes(), record->firstMesh, record->meshCount);
                     if (hiddenCount >= record->meshCount && record->meshCount > 0)
                     {
-                        qWarning() << "RhiQmlItemRenderer: all meshes hidden as emitters for static light"
+                        qWarning() << "RhiQmlSceneItemRenderer: all meshes hidden as emitters for static light"
                                    << record->path
                                    << "(meshCount:" << record->meshCount << ")";
                     }
@@ -1198,7 +1362,7 @@ public:
                     const int hiddenCount = hideEmitterMeshes(m_scene.meshes(), record->firstMesh, record->meshCount);
                     if (hiddenCount >= record->meshCount && record->meshCount > 0)
                     {
-                        qWarning() << "RhiQmlItemRenderer: all meshes hidden as emitters for moving head"
+                        qWarning() << "RhiQmlSceneItemRenderer: all meshes hidden as emitters for moving head"
                                    << record->path
                                    << "(meshCount:" << record->meshCount << ")";
                     }
@@ -1294,6 +1458,7 @@ public:
                     QImage frame;
                     if (videoItem->takeFrame(frame))
                     {
+                        updateVideoPatchColors(*record, frame);
                         record->videoFrame = frame;
                         record->videoDirty = true;
                     }
@@ -1389,11 +1554,11 @@ public:
                 if (!m_loader.loadModel(path, m_scene, true))
                 {
                     if (type == MeshItem::MeshType::Model)
-                        qWarning() << "RhiQmlItemRenderer: failed to load model" << path;
+                        qWarning() << "RhiQmlSceneItemRenderer: failed to load model" << path;
                     else if (type == MeshItem::MeshType::StaticLight)
-                        qWarning() << "RhiQmlItemRenderer: failed to load static light model" << path;
+                        qWarning() << "RhiQmlSceneItemRenderer: failed to load static light model" << path;
                     else if (type == MeshItem::MeshType::MovingHead)
-                        qWarning() << "RhiQmlItemRenderer: failed to load moving head model" << path;
+                        qWarning() << "RhiQmlSceneItemRenderer: failed to load moving head model" << path;
                     continue;
                 }
                 created = true;
@@ -1434,7 +1599,7 @@ public:
             const int meshCount = m_scene.meshes().size() - beforeCount;
             if (meshCount <= 0)
             {
-                qWarning() << "RhiQmlItemRenderer: mesh item created with zero meshes"
+                qWarning() << "RhiQmlSceneItemRenderer: mesh item created with zero meshes"
                            << meshTypeName(type)
                            << "path" << path;
                 continue;
@@ -1456,7 +1621,7 @@ public:
             if (!m_loggedCreatedItems.contains(meshItem))
             {
                 m_loggedCreatedItems.insert(meshItem);
-                qDebug() << "RhiQmlItemRenderer: created mesh record"
+                qDebug() << "RhiQmlSceneItemRenderer: created mesh record"
                          << meshTypeName(type)
                          << "item" << meshItem
                          << "path" << path
@@ -1480,7 +1645,7 @@ public:
                 const int hiddenCount = hideEmitterMeshes(m_scene.meshes(), newRecord.firstMesh, newRecord.meshCount);
                 if (hiddenCount >= newRecord.meshCount && newRecord.meshCount > 0)
                 {
-                    qWarning() << "RhiQmlItemRenderer: all meshes hidden as emitters for new moving head"
+                    qWarning() << "RhiQmlSceneItemRenderer: all meshes hidden as emitters for new moving head"
                                << newRecord.path
                                << "(meshCount:" << newRecord.meshCount << ")";
                 }
@@ -1526,7 +1691,7 @@ public:
                     const int hiddenCount = hideEmitterMeshes(m_scene.meshes(), newRecord.firstMesh, newRecord.meshCount);
                     if (hiddenCount >= newRecord.meshCount && newRecord.meshCount > 0)
                     {
-                        qWarning() << "RhiQmlItemRenderer: all meshes hidden as emitters for new static light"
+                        qWarning() << "RhiQmlSceneItemRenderer: all meshes hidden as emitters for new static light"
                                    << newRecord.path
                                    << "(meshCount:" << newRecord.meshCount << ")";
                     }
@@ -1574,6 +1739,7 @@ public:
                         QImage frame;
                         if (videoItem->takeFrame(frame))
                         {
+                            updateVideoPatchColors(newRecord, frame);
                             newRecord.videoFrame = frame;
                             newRecord.videoDirty = true;
                         }
@@ -1710,7 +1876,7 @@ public:
                 case Light::Type::Area: lightTypeName = "area"; break;
             }
 
-            qDebug() << "RhiQmlItemRenderer: emitter debug"
+            qDebug() << "RhiQmlSceneItemRenderer: emitter debug"
                      << "fixtureKind" << fixtureKind
                      << "fixturePtr" << fixturePtr
                      << "emitter" << emitterIndex
@@ -1725,7 +1891,7 @@ public:
 
 #ifdef QLC_RHI_DEBUG_CONE_RADIUS
             qDebug().noquote()
-                    << QString("RhiQmlItemRenderer[cone-radius]: kind=%1 emitter=%2 itemTopRadius=%3 emitterDiameter=%4 emitterRadius=%5 finalTopRadius=%6 beamType=%7")
+                    << QString("RhiQmlSceneItemRenderer[cone-radius]: kind=%1 emitter=%2 itemTopRadius=%3 emitterDiameter=%4 emitterRadius=%5 finalTopRadius=%6 beamType=%7")
                           .arg(QString::fromLatin1(fixtureKind))
                           .arg(emitterIndex)
                           .arg(itemTopRadius, 0, 'f', 4)
@@ -1860,7 +2026,7 @@ public:
             m_lightSummary.area = areaCount;
             m_lightSummary.spotCone = spotConeCount;
             m_lightSummary.spotBeam = spotBeamCount;
-            qDebug() << "RhiQmlItemRenderer: light summary"
+            qDebug() << "RhiQmlSceneItemRenderer: light summary"
                      << "directional" << directionalCount
                      << "point" << pointCount
                      << "area" << areaCount
@@ -1868,6 +2034,17 @@ public:
                      << "spotBeam" << spotBeamCount;
         }
         m_scene.setLights(newLights);
+
+        // pixel bars and videos light the smoke through emissive patches
+        QVector<EmissivePatch> emissivePatches;
+        for (const MeshRecord &record : std::as_const(m_qmlMeshes))
+        {
+            if (record.type == MeshItem::MeshType::PixelBar)
+                appendPixelBarPatches(record, emissivePatches);
+            else if (record.type == MeshItem::MeshType::Video)
+                appendVideoPatches(record, m_scene.meshes(), emissivePatches);
+        }
+        m_scene.setEmissivePatches(emissivePatches);
 
         const QSize size = qmlItem->effectiveColorBufferSize();
         const float aspect = size.height() > 0 ? float(size.width()) / float(size.height()) : 1.0f;
@@ -1895,6 +2072,15 @@ public:
         m_scene.setShadowsEnabled(qmlItem->shadowsEnabled());
         m_scene.setWireframe(qmlItem->wireframe());
         m_scene.setSmokeNoiseEnabled(qmlItem->smokeNoiseEnabled());
+        m_scene.setSmokeNoiseAmount(qmlItem->smokeNoiseAmount());
+        {
+            const QVector3D center = qmlItem->smokeVolumeCenter();
+            const QVector3D size = qmlItem->smokeVolumeSize();
+            const QVector3D halfSize(qAbs(size.x()) * 0.5f, qAbs(size.y()) * 0.5f, qAbs(size.z()) * 0.5f);
+            m_scene.setSmokeVolume(qmlItem->smokeVolumeEnabled(), center - halfSize, center + halfSize,
+                                   qMax(0.0f, qmlItem->smokeVolumeFalloff()));
+            m_scene.setSmokeVolumeVisible(qmlItem->smokeVolumeVisible());
+        }
 
         const HazerItem *hazer = qmlItem->findChild<HazerItem *>(QString(), Qt::FindChildrenRecursively);
         if (hazer && hazer->enabled())
@@ -1918,7 +2104,7 @@ public:
         ensureGizmoMeshes();
 
         bool skipPick = false;
-        QVector<RhiQmlItem::DragRequest> drags;
+        QVector<RhiQmlSceneItem::DragRequest> drags;
         qmlItem->takePendingDragRequests(drags);
         for (const auto &drag : drags)
         {
@@ -2081,7 +2267,7 @@ public:
         }
         highlightGizmo(hotAxis, hotRing);
 
-        QVector<RhiQmlItem::PickRequest> picks;
+        QVector<RhiQmlSceneItem::PickRequest> picks;
         qmlItem->takePendingPickRequests(picks);
         if (!picks.isEmpty() && !skipPick)
         {
@@ -2116,7 +2302,7 @@ public:
         QRhiRenderTarget *rt = renderTarget();
         if (!cb || !rt)
         {
-            qWarning() << "RhiQmlItemRenderer: missing cb/rt" << cb << rt;
+            qWarning() << "RhiQmlSceneItemRenderer: missing cb/rt" << cb << rt;
             return;
         }
 
@@ -2527,7 +2713,7 @@ private:
 
 } // namespace
 
-RhiQmlItem::RhiQmlItem(QQuickItem *parent)
+RhiQmlSceneItem::RhiQmlSceneItem(QQuickItem *parent)
     : QQuickRhiItem(parent)
 {
     setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton | Qt::MiddleButton);
@@ -2558,7 +2744,7 @@ RhiQmlItem::RhiQmlItem(QQuickItem *parent)
     });
 }
 
-void RhiQmlItem::setCameraPosition(const QVector3D &pos)
+void RhiQmlSceneItem::setCameraPosition(const QVector3D &pos)
 {
     if (m_cameraPosition == pos)
         return;
@@ -2567,7 +2753,7 @@ void RhiQmlItem::setCameraPosition(const QVector3D &pos)
     update();
 }
 
-void RhiQmlItem::setCameraTarget(const QVector3D &target)
+void RhiQmlSceneItem::setCameraTarget(const QVector3D &target)
 {
     if (m_cameraTarget == target)
         return;
@@ -2576,7 +2762,7 @@ void RhiQmlItem::setCameraTarget(const QVector3D &target)
     update();
 }
 
-void RhiQmlItem::setCameraFov(float fov)
+void RhiQmlSceneItem::setCameraFov(float fov)
 {
     if (qFuzzyCompare(m_cameraFov, fov))
         return;
@@ -2585,7 +2771,7 @@ void RhiQmlItem::setCameraFov(float fov)
     update();
 }
 
-void RhiQmlItem::zoomAlongView(float delta)
+void RhiQmlSceneItem::zoomAlongView(float delta)
 {
     const QVector3D dir = (m_freeCameraEnabled ? forwardVector() : (m_cameraTarget - m_cameraPosition).normalized());
     if (dir.isNull())
@@ -2598,7 +2784,7 @@ void RhiQmlItem::zoomAlongView(float delta)
     update();
 }
 
-void RhiQmlItem::setAmbientLight(const QVector3D &ambient)
+void RhiQmlSceneItem::setAmbientLight(const QVector3D &ambient)
 {
     if (m_ambientLight == ambient)
         return;
@@ -2607,7 +2793,7 @@ void RhiQmlItem::setAmbientLight(const QVector3D &ambient)
     update();
 }
 
-void RhiQmlItem::setAmbientIntensity(float intensity)
+void RhiQmlSceneItem::setAmbientIntensity(float intensity)
 {
     if (qFuzzyCompare(m_ambientIntensity, intensity))
         return;
@@ -2616,7 +2802,7 @@ void RhiQmlItem::setAmbientIntensity(float intensity)
     update();
 }
 
-void RhiQmlItem::setSmokeAmount(float amount)
+void RhiQmlSceneItem::setSmokeAmount(float amount)
 {
     if (qFuzzyCompare(m_smokeAmount, amount))
         return;
@@ -2626,7 +2812,7 @@ void RhiQmlItem::setSmokeAmount(float amount)
     update();
 }
 
-void RhiQmlItem::setBeamModel(BeamModel mode)
+void RhiQmlSceneItem::setBeamModel(BeamModel mode)
 {
     if (m_beamModel == mode)
         return;
@@ -2635,7 +2821,7 @@ void RhiQmlItem::setBeamModel(BeamModel mode)
     update();
 }
 
-void RhiQmlItem::setBloomIntensity(float intensity)
+void RhiQmlSceneItem::setBloomIntensity(float intensity)
 {
     if (qFuzzyCompare(m_bloomIntensity, intensity))
         return;
@@ -2644,7 +2830,7 @@ void RhiQmlItem::setBloomIntensity(float intensity)
     update();
 }
 
-void RhiQmlItem::setBloomRadius(float radius)
+void RhiQmlSceneItem::setBloomRadius(float radius)
 {
     if (qFuzzyCompare(m_bloomRadius, radius))
         return;
@@ -2653,7 +2839,7 @@ void RhiQmlItem::setBloomRadius(float radius)
     update();
 }
 
-void RhiQmlItem::setVolumetricEnabled(bool enabled)
+void RhiQmlSceneItem::setVolumetricEnabled(bool enabled)
 {
     if (m_volumetricEnabled == enabled)
         return;
@@ -2662,7 +2848,7 @@ void RhiQmlItem::setVolumetricEnabled(bool enabled)
     update();
 }
 
-void RhiQmlItem::setShadowsEnabled(bool enabled)
+void RhiQmlSceneItem::setShadowsEnabled(bool enabled)
 {
     if (m_shadowsEnabled == enabled)
         return;
@@ -2671,7 +2857,7 @@ void RhiQmlItem::setShadowsEnabled(bool enabled)
     update();
 }
 
-void RhiQmlItem::setWireframe(bool enabled)
+void RhiQmlSceneItem::setWireframe(bool enabled)
 {
     if (m_wireframe == enabled)
         return;
@@ -2680,7 +2866,7 @@ void RhiQmlItem::setWireframe(bool enabled)
     update();
 }
 
-void RhiQmlItem::setSmokeNoiseEnabled(bool enabled)
+void RhiQmlSceneItem::setSmokeNoiseEnabled(bool enabled)
 {
     if (m_smokeNoiseEnabled == enabled)
         return;
@@ -2690,7 +2876,62 @@ void RhiQmlItem::setSmokeNoiseEnabled(bool enabled)
     update();
 }
 
-void RhiQmlItem::setFreeCameraEnabled(bool enabled)
+void RhiQmlSceneItem::setSmokeNoiseAmount(float amount)
+{
+    amount = qBound(0.0f, amount, 1.0f);
+    if (qFuzzyCompare(m_smokeNoiseAmount, amount))
+        return;
+    m_smokeNoiseAmount = amount;
+    emit smokeNoiseAmountChanged();
+    update();
+}
+
+void RhiQmlSceneItem::setSmokeVolumeEnabled(bool enabled)
+{
+    if (m_smokeVolumeEnabled == enabled)
+        return;
+    m_smokeVolumeEnabled = enabled;
+    emit smokeVolumeEnabledChanged();
+    update();
+}
+
+void RhiQmlSceneItem::setSmokeVolumeCenter(const QVector3D &center)
+{
+    if (m_smokeVolumeCenter == center)
+        return;
+    m_smokeVolumeCenter = center;
+    emit smokeVolumeCenterChanged();
+    update();
+}
+
+void RhiQmlSceneItem::setSmokeVolumeSize(const QVector3D &size)
+{
+    if (m_smokeVolumeSize == size)
+        return;
+    m_smokeVolumeSize = size;
+    emit smokeVolumeSizeChanged();
+    update();
+}
+
+void RhiQmlSceneItem::setSmokeVolumeFalloff(float falloff)
+{
+    if (qFuzzyCompare(m_smokeVolumeFalloff, falloff))
+        return;
+    m_smokeVolumeFalloff = falloff;
+    emit smokeVolumeFalloffChanged();
+    update();
+}
+
+void RhiQmlSceneItem::setSmokeVolumeVisible(bool visible)
+{
+    if (m_smokeVolumeVisible == visible)
+        return;
+    m_smokeVolumeVisible = visible;
+    emit smokeVolumeVisibleChanged();
+    update();
+}
+
+void RhiQmlSceneItem::setFreeCameraEnabled(bool enabled)
 {
     if (m_freeCameraEnabled == enabled)
         return;
@@ -2710,7 +2951,7 @@ void RhiQmlItem::setFreeCameraEnabled(bool enabled)
     update();
 }
 
-void RhiQmlItem::setPositionPicking(bool enabled)
+void RhiQmlSceneItem::setPositionPicking(bool enabled)
 {
     if (m_positionPicking == enabled)
         return;
@@ -2718,7 +2959,7 @@ void RhiQmlItem::setPositionPicking(bool enabled)
     emit positionPickingChanged();
 }
 
-void RhiQmlItem::setMoveSpeed(float speed)
+void RhiQmlSceneItem::setMoveSpeed(float speed)
 {
     if (qFuzzyCompare(m_moveSpeed, speed))
         return;
@@ -2726,7 +2967,7 @@ void RhiQmlItem::setMoveSpeed(float speed)
     emit moveSpeedChanged();
 }
 
-void RhiQmlItem::setLookSensitivity(float sensitivity)
+void RhiQmlSceneItem::setLookSensitivity(float sensitivity)
 {
     if (qFuzzyCompare(m_lookSensitivity, sensitivity))
         return;
@@ -2734,14 +2975,14 @@ void RhiQmlItem::setLookSensitivity(float sensitivity)
     emit lookSensitivityChanged();
 }
 
-float RhiQmlItem::smokeTimeSeconds() const
+float RhiQmlSceneItem::smokeTimeSeconds() const
 {
     if (!m_smokeTimer.isValid())
         return 0.0f;
     return float(m_smokeTimer.elapsed()) / 1000.0f;
 }
 
-void RhiQmlItem::updateSmokeTicker()
+void RhiQmlSceneItem::updateSmokeTicker()
 {
     if (m_smokeAmount > 0.0f && m_smokeNoiseEnabled)
     {
@@ -2757,7 +2998,7 @@ void RhiQmlItem::updateSmokeTicker()
     }
 }
 
-void RhiQmlItem::keyPressEvent(QKeyEvent *event)
+void RhiQmlSceneItem::keyPressEvent(QKeyEvent *event)
 {
     if (!m_freeCameraEnabled)
     {
@@ -2780,7 +3021,7 @@ void RhiQmlItem::keyPressEvent(QKeyEvent *event)
         QQuickRhiItem::keyPressEvent(event);
 }
 
-void RhiQmlItem::keyReleaseEvent(QKeyEvent *event)
+void RhiQmlSceneItem::keyReleaseEvent(QKeyEvent *event)
 {
     if (!m_freeCameraEnabled)
     {
@@ -2803,7 +3044,7 @@ void RhiQmlItem::keyReleaseEvent(QKeyEvent *event)
         QQuickRhiItem::keyReleaseEvent(event);
 }
 
-void RhiQmlItem::mousePressEvent(QMouseEvent *event)
+void RhiQmlSceneItem::mousePressEvent(QMouseEvent *event)
 {
     forceActiveFocus(Qt::MouseFocusReason);
     if (event->button() == Qt::MiddleButton)
@@ -2840,7 +3081,7 @@ void RhiQmlItem::mousePressEvent(QMouseEvent *event)
     event->accept();
 }
 
-void RhiQmlItem::mouseReleaseEvent(QMouseEvent *event)
+void RhiQmlSceneItem::mouseReleaseEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::MiddleButton)
     {
@@ -2872,7 +3113,7 @@ void RhiQmlItem::mouseReleaseEvent(QMouseEvent *event)
     event->accept();
 }
 
-void RhiQmlItem::mouseMoveEvent(QMouseEvent *event)
+void RhiQmlSceneItem::mouseMoveEvent(QMouseEvent *event)
 {
     if (m_panning)
     {
@@ -2942,7 +3183,7 @@ void RhiQmlItem::mouseMoveEvent(QMouseEvent *event)
     event->accept();
 }
 
-void RhiQmlItem::updateFreeCamera(float dtSeconds)
+void RhiQmlSceneItem::updateFreeCamera(float dtSeconds)
 {
     QVector3D pos = m_cameraPosition;
     const QVector3D fwd = forwardVector();
@@ -2973,14 +3214,14 @@ void RhiQmlItem::updateFreeCamera(float dtSeconds)
     }
 }
 
-void RhiQmlItem::updateYawPitchFromDirection(const QVector3D &dir)
+void RhiQmlSceneItem::updateYawPitchFromDirection(const QVector3D &dir)
 {
     const QVector3D nd = dir.normalized();
     m_pitchDeg = qRadiansToDegrees(std::asin(nd.y()));
     m_yawDeg = qRadiansToDegrees(std::atan2(nd.z(), nd.x()));
 }
 
-QVector3D RhiQmlItem::forwardVector() const
+QVector3D RhiQmlSceneItem::forwardVector() const
 {
     const float yaw = qDegreesToRadians(m_yawDeg);
     const float pitch = qDegreesToRadians(m_pitchDeg);
@@ -2990,28 +3231,28 @@ QVector3D RhiQmlItem::forwardVector() const
     return f.normalized();
 }
 
-QVector3D RhiQmlItem::rightVector() const
+QVector3D RhiQmlSceneItem::rightVector() const
 {
     const QVector3D fwd = forwardVector();
     const QVector3D up(0.0f, 1.0f, 0.0f);
     return QVector3D::crossProduct(fwd, up).normalized();
 }
 
-void RhiQmlItem::addModel(const QString &path)
+void RhiQmlSceneItem::addModel(const QString &path)
 {
     if (path.isEmpty())
         return;
     addModel(path, QVector3D(0.0f, 0.0f, 0.0f), QVector3D(0.0f, 0.0f, 0.0f), QVector3D(1.0f, 1.0f, 1.0f));
 }
 
-void RhiQmlItem::addModel(const QString &path, const QVector3D &position)
+void RhiQmlSceneItem::addModel(const QString &path, const QVector3D &position)
 {
     if (path.isEmpty())
         return;
     addModel(path, position, QVector3D(0.0f, 0.0f, 0.0f), QVector3D(1.0f, 1.0f, 1.0f));
 }
 
-void RhiQmlItem::addModel(const QString &path,
+void RhiQmlSceneItem::addModel(const QString &path,
                           const QVector3D &position,
                           const QVector3D &rotationDegrees,
                           const QVector3D &scale)
@@ -3027,7 +3268,7 @@ void RhiQmlItem::addModel(const QString &path,
     update();
 }
 
-void RhiQmlItem::addPointLight(const QVector3D &position,
+void RhiQmlSceneItem::addPointLight(const QVector3D &position,
                                const QVector3D &color,
                                float intensity,
                                float range)
@@ -3043,7 +3284,7 @@ void RhiQmlItem::addPointLight(const QVector3D &position,
     update();
 }
 
-void RhiQmlItem::addDirectionalLight(const QVector3D &direction,
+void RhiQmlSceneItem::addDirectionalLight(const QVector3D &direction,
                                      const QVector3D &color,
                                      float intensity)
 {
@@ -3057,7 +3298,7 @@ void RhiQmlItem::addDirectionalLight(const QVector3D &direction,
     update();
 }
 
-void RhiQmlItem::addSpotLight(const QVector3D &position,
+void RhiQmlSceneItem::addSpotLight(const QVector3D &position,
                               const QVector3D &direction,
                               const QVector3D &color,
                               float intensity,
@@ -3078,7 +3319,7 @@ void RhiQmlItem::addSpotLight(const QVector3D &position,
     update();
 }
 
-void RhiQmlItem::addAreaLight(const QVector3D &position,
+void RhiQmlSceneItem::addAreaLight(const QVector3D &position,
                               const QVector3D &direction,
                               const QVector3D &color,
                               float intensity,
@@ -3090,32 +3331,33 @@ void RhiQmlItem::addAreaLight(const QVector3D &position,
     light.direction = direction;
     light.color = color;
     light.intensity = intensity;
-    light.range = qMax(size.width(), size.height());
+    // the light falls off with the distance by itself: the range only bounds it
+    light.range = 20.0f;
     light.areaSize = QVector2D(float(size.width()), float(size.height()));
     light.castShadows = false;
     m_pendingLights.push_back(light);
     update();
 }
 
-void RhiQmlItem::takePendingModels(QVector<PendingModel> &out)
+void RhiQmlSceneItem::takePendingModels(QVector<PendingModel> &out)
 {
     out = std::move(m_pendingModels);
     m_pendingModels.clear();
 }
 
-void RhiQmlItem::takePendingLights(QVector<Light> &out)
+void RhiQmlSceneItem::takePendingLights(QVector<Light> &out)
 {
     out = std::move(m_pendingLights);
     m_pendingLights.clear();
 }
 
-void RhiQmlItem::takePendingPickRequests(QVector<PickRequest> &out)
+void RhiQmlSceneItem::takePendingPickRequests(QVector<PickRequest> &out)
 {
     out = std::move(m_pendingPickRequests);
     m_pendingPickRequests.clear();
 }
 
-bool RhiQmlItem::hoverPosition(QPointF &normPos) const
+bool RhiQmlSceneItem::hoverPosition(QPointF &normPos) const
 {
     if (!m_hoverValid)
         return false;
@@ -3123,7 +3365,7 @@ bool RhiQmlItem::hoverPosition(QPointF &normPos) const
     return true;
 }
 
-void RhiQmlItem::hoverMoveEvent(QHoverEvent *event)
+void RhiQmlSceneItem::hoverMoveEvent(QHoverEvent *event)
 {
     const float w = width();
     const float h = height();
@@ -3137,23 +3379,23 @@ void RhiQmlItem::hoverMoveEvent(QHoverEvent *event)
     QQuickRhiItem::hoverMoveEvent(event);
 }
 
-void RhiQmlItem::hoverLeaveEvent(QHoverEvent *event)
+void RhiQmlSceneItem::hoverLeaveEvent(QHoverEvent *event)
 {
     m_hoverValid = false;
     update();
     QQuickRhiItem::hoverLeaveEvent(event);
 }
 
-void RhiQmlItem::takePendingDragRequests(QVector<DragRequest> &out)
+void RhiQmlSceneItem::takePendingDragRequests(QVector<DragRequest> &out)
 {
     out = std::move(m_pendingDragRequests);
     m_pendingDragRequests.clear();
 }
 
-void RhiQmlItem::dispatchPickResult(QObject *item, const QVector3D &worldPos, bool hit, int modifiers)
+void RhiQmlSceneItem::dispatchPickResult(QObject *item, const QVector3D &worldPos, bool hit, int modifiers)
 {
     const QVariant itemId = item ? item->property("itemID") : QVariant();
-    qDebug() << "RhiQmlItem: pick result"
+    qDebug() << "RhiQmlSceneItem: pick result"
              << "hit" << hit
              << "item" << item
              << "class" << (item ? item->metaObject()->className() : "null")
@@ -3165,7 +3407,7 @@ void RhiQmlItem::dispatchPickResult(QObject *item, const QVector3D &worldPos, bo
     emit meshPicked(item, worldPos, hit, modifiers);
 }
 
-void RhiQmlItem::handlePick(QObject *item, bool hit, int modifiers)
+void RhiQmlSceneItem::handlePick(QObject *item, bool hit, int modifiers)
 {
     const bool multi = (modifiers & Qt::ShiftModifier) != 0;
     bool canSelect = item && item->property("isSelected").isValid();
@@ -3198,7 +3440,7 @@ void RhiQmlItem::handlePick(QObject *item, bool hit, int modifiers)
     }
 }
 
-void RhiQmlItem::removeSelectedItems()
+void RhiQmlSceneItem::removeSelectedItems()
 {
     const auto meshItems = findChildren<MeshItem *>(QString(), Qt::FindChildrenRecursively);
     QVector<QObject *> toDelete;
@@ -3233,7 +3475,7 @@ void RhiQmlItem::removeSelectedItems()
     update();
 }
 
-void RhiQmlItem::updateSelectableItems(const QVector<QObject *> &items)
+void RhiQmlSceneItem::updateSelectableItems(const QVector<QObject *> &items)
 {
     m_selectableItems.clear();
     for (QObject *item : items)
@@ -3244,7 +3486,7 @@ void RhiQmlItem::updateSelectableItems(const QVector<QObject *> &items)
     }
 }
 
-void RhiQmlItem::setCameraDirection(const QVector3D &dir)
+void RhiQmlSceneItem::setCameraDirection(const QVector3D &dir)
 {
     if (dir.isNull())
         return;
@@ -3254,7 +3496,7 @@ void RhiQmlItem::setCameraDirection(const QVector3D &dir)
     update();
 }
 
-void RhiQmlItem::orbitCameraAroundTarget(float yawDeltaDeg, float pitchDeltaDeg)
+void RhiQmlSceneItem::orbitCameraAroundTarget(float yawDeltaDeg, float pitchDeltaDeg)
 {
     QVector3D offset = m_cameraPosition - m_cameraTarget;
     if (offset.lengthSquared() <= 0.000001f)
@@ -3289,14 +3531,14 @@ void RhiQmlItem::orbitCameraAroundTarget(float yawDeltaDeg, float pitchDeltaDeg)
     update();
 }
 
-void RhiQmlItem::rotateFreeCamera(float yawDelta, float pitchDelta)
+void RhiQmlSceneItem::rotateFreeCamera(float yawDelta, float pitchDelta)
 {
     if (!m_freeCameraEnabled)
         return;
     orbitCameraAroundTarget(-yawDelta, -pitchDelta);
 }
 
-void RhiQmlItem::setSelectedItem(QObject *item)
+void RhiQmlSceneItem::setSelectedItem(QObject *item)
 {
     if (m_selectedItem == item)
         return;
@@ -3304,7 +3546,7 @@ void RhiQmlItem::setSelectedItem(QObject *item)
     emit selectedItemChanged();
 }
 
-void RhiQmlItem::setObjectPosition(QObject *item, const QVector3D &pos)
+void RhiQmlSceneItem::setObjectPosition(QObject *item, const QVector3D &pos)
 {
     if (!item)
         return;
@@ -3315,7 +3557,7 @@ void RhiQmlItem::setObjectPosition(QObject *item, const QVector3D &pos)
     emit objectPositionEdited(item, pos);
 }
 
-void RhiQmlItem::setObjectRotation(QObject *item, const QVector3D &rotation)
+void RhiQmlSceneItem::setObjectRotation(QObject *item, const QVector3D &rotation)
 {
     if (!item)
         return;
@@ -3326,7 +3568,7 @@ void RhiQmlItem::setObjectRotation(QObject *item, const QVector3D &rotation)
     emit objectRotationEdited(item, rotation);
 }
 
-QQuickRhiItemRenderer *RhiQmlItem::createRenderer()
+QQuickRhiItemRenderer *RhiQmlSceneItem::createRenderer()
 {
-    return new RhiQmlItemRenderer();
+    return new RhiQmlSceneItemRenderer();
 }

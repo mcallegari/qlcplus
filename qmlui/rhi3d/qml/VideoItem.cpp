@@ -31,6 +31,50 @@ VideoItem::VideoItem(QObject *parent)
     m_videoSink = new QVideoSink(this);
     connect(m_videoSink, &QVideoSink::videoFrameChanged,
             this, &VideoItem::onVideoFrameChanged);
+    // black until there is something to show, like a screen that is off
+    setStillFrame(QImage());
+}
+
+void VideoItem::setSource(QVideoSink *sink, const QImage &picture)
+{
+    const qint64 pictureKey = sink ? 0 : picture.cacheKey();
+    if (m_sourceSink == sink && m_sourcePictureKey == pictureKey)
+        return;
+    if (m_sourceSink)
+        disconnect(m_sourceSink, nullptr, this, nullptr);
+    m_sourceSink = sink;
+    m_sourcePictureKey = pictureKey;
+    if (sink)
+    {
+        connect(sink, &QVideoSink::videoFrameChanged, this, &VideoItem::onVideoFrameChanged);
+        const QVideoFrame current = sink->videoFrame();
+        if (current.isValid())
+            onVideoFrameChanged(current);
+    }
+    else
+    {
+        setStillFrame(picture);
+    }
+}
+
+void VideoItem::setStillFrame(const QImage &image)
+{
+    QImage frame;
+    if (image.isNull())
+    {
+        frame = QImage(2, 2, QImage::Format_RGBA8888);
+        frame.fill(Qt::black);
+    }
+    else
+    {
+        frame = image.convertToFormat(QImage::Format_RGBA8888);
+    }
+    {
+        QMutexLocker locker(&m_frameMutex);
+        m_latestFrame = frame;
+        m_frameDirty = true;
+    }
+    notifyParent();
 }
 
 void VideoItem::setPlayer(QMediaPlayer *player)

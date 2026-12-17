@@ -5,7 +5,7 @@
 
 import QtQuick
 import QtQuick.Controls
-import RhiQmlItem 1.0
+import QLCPlus.Rhi3D 1.0
 import org.qlcplus.classes 1.0
 import ".."
 
@@ -23,9 +23,19 @@ Rectangle {
         return Qt.vector3d(env.x * unitScale, env.y * unitScale, env.z * unitScale)
     }
 
+    // Smoke volume, in monitor coordinates (mm, corner with the lowest coordinates).
+    // Unless a custom one is set, it is the environment box grown by 10% on
+    // each side, so beams of fixtures hung on trusses around the environment
+    // start inside the smoke
+    readonly property vector3d envSmokePosition: Qt.vector3d(-envMeters.x * 100, -envMeters.y * 100, -envMeters.z * 100)
+    readonly property vector3d envSmokeSize: Qt.vector3d(envMeters.x * 1200, envMeters.y * 1200, envMeters.z * 1200)
+    readonly property vector3d smokeBoxPosition: View3D.smokeVolumeCustom ? View3D.smokeVolumePosition : envSmokePosition
+    readonly property vector3d smokeBoxSize: View3D.smokeVolumeCustom ? View3D.smokeVolumeSize : envSmokeSize
+
     function hasSettings() { return true }
     function showSettings(show) { settingsPanel.visible = show }
-    function setZoom(amount) { renderer.zoomAlongView(-amount) }
+    // positive amounts zoom in: zoomAlongView moves the camera forward
+    function setZoom(amount) { renderer.zoomAlongView(amount) }
 
     Component.onCompleted: {
         renderer.cameraPosition = View3D.cameraPosition
@@ -39,7 +49,7 @@ Rectangle {
             contextManager.enableContext("3D", false, renderer)
     }
 
-    RhiQmlItem {
+    RhiQmlSceneItem {
         id: renderer
         objectName: "sceneRenderer"
         anchors.left: parent.left
@@ -54,7 +64,18 @@ Rectangle {
         volumetricEnabled: true
         shadowsEnabled: true
         wireframe: View3D.wireframe
-        smokeNoiseEnabled: true
+        // no noise: uniform smoke, nothing to animate
+        smokeNoiseEnabled: View3D.smokeNoiseAmount > 0
+        smokeNoiseAmount: View3D.smokeNoiseAmount
+        // monitor coordinates (mm from the environment corner) to world
+        // coordinates (meters, environment centered on x/z, floor at y = 0)
+        smokeVolumeEnabled: true
+        smokeVolumeCenter: Qt.vector3d((root.smokeBoxPosition.x + root.smokeBoxSize.x / 2) / 1000 - root.envMeters.x / 2,
+                                       (root.smokeBoxPosition.y + root.smokeBoxSize.y / 2) / 1000,
+                                       (root.smokeBoxPosition.z + root.smokeBoxSize.z / 2) / 1000 - root.envMeters.z / 2)
+        smokeVolumeSize: Qt.vector3d(root.smokeBoxSize.x / 1000, root.smokeBoxSize.y / 1000, root.smokeBoxSize.z / 1000)
+        smokeVolumeFalloff: View3D.smokeVolumeFalloff / 1000
+        smokeVolumeVisible: View3D.smokeVolumeVisible
         bloomIntensity: 2.0
         bloomRadius: 2.0
 
@@ -200,6 +221,10 @@ Rectangle {
 
     SettingsView3DRhi {
         id: settingsPanel
+        envSmokePosition: root.envSmokePosition
+        envSmokeSize: root.envSmokeSize
+        smokeBoxPosition: root.smokeBoxPosition
+        smokeBoxSize: root.smokeBoxSize
         visible: false
         x: parent.width - width
         z: 5

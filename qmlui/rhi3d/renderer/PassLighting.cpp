@@ -33,10 +33,12 @@
 #include <cstring>
 #include <QtCore/QVector>
 #include <QtCore/QHash>
+#include <QtCore/QVarLengthArray>
 
 #include "core/RhiContext.h"
 #include "core/RenderTargetCache.h"
 #include "core/ShaderManager.h"
+#include "renderer/SmokeNoise.h"
 #include "scene/Scene.h"
 
 static QString resolveGoboPath(const QString &path)
@@ -229,6 +231,7 @@ void PassLighting::prepare(FrameContext &ctx)
         return;
     }
     ensurePipeline(ctx);
+    ctx.smokeNoiseMap = m_smokeNoiseMap;
 }
 
 void PassLighting::updateGoboTextures(FrameContext &ctx, QRhiResourceUpdateBatch *u)
@@ -283,6 +286,8 @@ void PassLighting::execute(FrameContext &ctx)
         QVector4D dirInner[kMaxLights];
         QVector4D other[kMaxLights];
         QVector4D prism[kMaxLights];
+        QVector4D smokeVolMin; // xyz = box min corner, w = falloff distance
+        QVector4D smokeVolMax; // xyz = box max corner, w = 1 when the box bounds the smoke
     } lightData{};
     if (lightDataDirty)
     {
@@ -296,7 +301,11 @@ void PassLighting::execute(FrameContext &ctx)
         lightData.lightFlags = QVector4D(ctx.scene->volumetricEnabled() ? 1.0f : 0.0f,
                                          ctx.scene->smokeNoiseEnabled() ? 1.0f : 0.0f,
                                          ctx.scene->shadowsEnabled() ? 1.0f : 0.0f,
-                                         0.0f);
+                                         qBound(0.0f, ctx.scene->smokeNoiseAmount(), 1.0f));
+        lightData.smokeVolMin = QVector4D(ctx.scene->smokeVolumeMin(),
+                                          qMax(0.0f, ctx.scene->smokeVolumeFalloff()));
+        lightData.smokeVolMax = QVector4D(ctx.scene->smokeVolumeMax(),
+                                          ctx.scene->smokeVolumeEnabled() ? 1.0f : 0.0f);
         for (int i = 0; i < maxLights; ++i)
         {
             const Light &l = ctx.scene->lights()[i];
@@ -321,10 +330,16 @@ void PassLighting::execute(FrameContext &ctx)
                                            float(l.type),
                                            extraZ,
                                            extraW);
-            // x = facets, y = rotation (radians), z = tan(facet deflection)
+            // x = facets, y = rotation (radians), z = tan(facet deflection),
+            // w = brightness of the beam in the smoke
             if (l.type == Light::Type::Spot && l.prismFacets >= 2)
                 lightData.prism[i] = QVector4D(float(l.prismFacets), l.prismRotation,
-                                               qTan(l.prismSpread), 0.0f);
+                                               qTan(l.prismSpread), l.smokeGain);
+            else if (l.type == Light::Type::Spot)
+                lightData.prism[i] = QVector4D(0.0f, 0.0f, 0.0f, l.smokeGain);
+            // area lights have no prism: the slot holds the width direction
+            else if (l.type == Light::Type::Area)
+                lightData.prism[i] = QVector4D(areaLightRight(l), 0.0f);
         }
     }
 
@@ -482,6 +497,24 @@ void PassLighting::execute(FrameContext &ctx)
         }
     }
     updateGoboTextures(ctx, u);
+    if (m_smokeNoiseMap && !m_smokeNoiseUploaded)
+    {
+        // one upload entry per depth slice
+        const QByteArray &noise = SmokeNoise::data();
+        const int size = SmokeNoise::kSmokeNoiseSize;
+        const quint32 sliceBytes = quint32(size * size);
+        QVarLengthArray<QRhiTextureUploadEntry, SmokeNoise::kSmokeNoiseSize> entries;
+        for (int z = 0; z < size; ++z)
+        {
+            QRhiTextureSubresourceUploadDescription slice(noise.constData() + z * sliceBytes, sliceBytes);
+            slice.setSourceSize(QSize(size, size));
+            entries.append(QRhiTextureUploadEntry(z, 0, slice));
+        }
+        QRhiTextureUploadDescription desc;
+        desc.setEntries(entries.cbegin(), entries.cend());
+        u->uploadTexture(m_smokeNoiseMap, desc);
+        m_smokeNoiseUploaded = true;
+    }
 
     cb->resourceUpdate(u);
 
@@ -506,20 +539,30 @@ void PassLighting::execute(FrameContext &ctx)
     if (anySelected != m_selectionAnySelected)
         selectionDirty = true;
 
-    if (anySelected)
+    const bool showSmokeBox = ctx.scene->smokeVolumeVisible();
+    if (anySelected || showSmokeBox)
         ensureSelectionBoxesPipeline(ctx, rt);
+    const bool linesReady = m_selectionPipeline && m_selectionSrb && m_selectionVbuf;
 
-    if (anySelected && m_selectionPipeline && m_selectionSrb && m_selectionVbuf)
+    struct SelectionVertex
     {
-        struct SelectionVertex
-        {
-            float x;
-            float y;
-            float z;
-            float r;
-            float g;
-            float b;
-        };
+        float x;
+        float y;
+        float z;
+        float r;
+        float g;
+        float b;
+        float occluded; // brightness where hidden by the scene. 0 hides the line
+    };
+    const int boxEdges[12][2] = {
+        {0, 1}, {1, 2}, {2, 3}, {3, 0},
+        {4, 5}, {5, 6}, {6, 7}, {7, 4},
+        {0, 4}, {1, 5}, {2, 6}, {3, 7}
+    };
+    std::vector<SelectionVertex> vertices;
+
+    if (anySelected && linesReady)
+    {
         struct GroupBounds
         {
             QVector3D minV;
@@ -530,15 +573,8 @@ void PassLighting::execute(FrameContext &ctx)
 
         const auto &meshes = ctx.scene->meshes();
         const int maxVertices = m_selectionMaxVertices > 0 ? m_selectionMaxVertices : 0;
-        std::vector<SelectionVertex> vertices;
         if (selectionDirty && maxVertices > 0)
             vertices.reserve(qMin(int(meshes.size()) * 24, maxVertices));
-
-        const int edges[12][2] = {
-            {0, 1}, {1, 2}, {2, 3}, {3, 0},
-            {4, 5}, {5, 6}, {6, 7}, {7, 4},
-            {0, 4}, {1, 5}, {2, 6}, {3, 7}
-        };
 
         auto getLocalBounds = [](Mesh &mesh, QVector3D &minV, QVector3D &maxV) -> bool {
             if (mesh.boundsValid)
@@ -661,54 +697,19 @@ void PassLighting::execute(FrameContext &ctx)
                     { maxV.x(), maxV.y(), maxV.z() },
                     { minV.x(), maxV.y(), maxV.z() }
                 };
-                for (const auto &edge : edges)
+                for (const auto &edge : boxEdges)
                 {
                     if (maxVertices > 0 && int(vertices.size() + 2) > maxVertices)
                         break;
                     const QVector3D a = corners[edge[0]];
                     const QVector3D b = corners[edge[1]];
-                    vertices.push_back({ a.x(), a.y(), a.z(), color.x(), color.y(), color.z() });
-                    vertices.push_back({ b.x(), b.y(), b.z(), color.x(), color.y(), color.z() });
+                    vertices.push_back({ a.x(), a.y(), a.z(), color.x(), color.y(), color.z(), 0.0f });
+                    vertices.push_back({ b.x(), b.y(), b.z(), color.x(), color.y(), color.z(), 0.0f });
                 }
             }
 
             m_selectionVertexCount = int(vertices.size());
             m_selectionCacheValid = true;
-        }
-
-        if (m_selectionVertexCount > 0)
-        {
-            QRhiResourceUpdateBatch *u = ctx.rhi->rhi()->nextResourceUpdateBatch();
-            QMatrix4x4 viewProj = ctx.rhi->rhi()->clipSpaceCorrMatrix()
-                    * ctx.scene->camera().projectionMatrix()
-                    * ctx.scene->camera().viewMatrix();
-            const quint32 mat4Size = 16 * sizeof(float);
-            bool flipSampleY = !ctx.rhi->rhi()->isYUpInFramebuffer();
-            const QVector4D depthParams(ctx.shadows ? ctx.shadows->shadowDepthParams.x() : 1.0f,
-                                        ctx.shadows ? ctx.shadows->shadowDepthParams.y() : 0.0f,
-                                        ctx.shadows ? ctx.shadows->shadowDepthParams.z() : 0.0f,
-                                        flipSampleY ? 1.0f : 0.0f);
-            const QSize rtSize = rt->pixelSize();
-            const QVector4D screenParams(float(rtSize.width()),
-                                         float(rtSize.height()),
-                                         1.0f / float(rtSize.width()),
-                                         1.0f / float(rtSize.height()));
-            u->updateDynamicBuffer(m_selectionUbo, 0, mat4Size, viewProj.constData());
-            u->updateDynamicBuffer(m_selectionDepthUbo, 0, sizeof(depthParams), &depthParams);
-            u->updateDynamicBuffer(m_selectionScreenUbo, 0, sizeof(screenParams), &screenParams);
-            if (selectionDirty && !vertices.empty())
-            {
-                u->updateDynamicBuffer(m_selectionVbuf, 0,
-                                       int(vertices.size() * sizeof(SelectionVertex)), vertices.data());
-            }
-            cb->resourceUpdate(u);
-
-            cb->setGraphicsPipeline(m_selectionPipeline);
-            cb->setViewport(QRhiViewport(0, 0, rt->pixelSize().width(), rt->pixelSize().height()));
-            cb->setShaderResources(m_selectionSrb);
-            const QRhiCommandBuffer::VertexInput vbufBinding(m_selectionVbuf, 0);
-            cb->setVertexInput(0, 1, &vbufBinding);
-            cb->draw(quint32(m_selectionVertexCount));
         }
     }
     else if (!anySelected && m_selectionAnySelected)
@@ -717,6 +718,93 @@ void PassLighting::execute(FrameContext &ctx)
         m_selectionCacheValid = true;
     }
     m_selectionAnySelected = anySelected;
+
+    // Smoke volume outline. Edges hidden by the scene are drawn dimmed,
+    // so the whole volume stays readable while adjusting it
+    std::vector<SelectionVertex> smokeVertices;
+    if (showSmokeBox && linesReady)
+    {
+        const QVector3D minV = ctx.scene->smokeVolumeMin();
+        const QVector3D maxV = ctx.scene->smokeVolumeMax();
+        if (!m_smokeBoxCacheValid || minV != m_smokeBoxMin || maxV != m_smokeBoxMax)
+        {
+            const QVector3D color(0.3f, 0.75f, 1.0f);
+            const float occluded = 0.35f;
+            const QVector3D corners[8] = {
+                { minV.x(), minV.y(), minV.z() },
+                { maxV.x(), minV.y(), minV.z() },
+                { maxV.x(), maxV.y(), minV.z() },
+                { minV.x(), maxV.y(), minV.z() },
+                { minV.x(), minV.y(), maxV.z() },
+                { maxV.x(), minV.y(), maxV.z() },
+                { maxV.x(), maxV.y(), maxV.z() },
+                { minV.x(), maxV.y(), maxV.z() }
+            };
+            smokeVertices.reserve(24);
+            for (const auto &edge : boxEdges)
+            {
+                const QVector3D a = corners[edge[0]];
+                const QVector3D b = corners[edge[1]];
+                smokeVertices.push_back({ a.x(), a.y(), a.z(), color.x(), color.y(), color.z(), occluded });
+                smokeVertices.push_back({ b.x(), b.y(), b.z(), color.x(), color.y(), color.z(), occluded });
+            }
+            m_smokeBoxMin = minV;
+            m_smokeBoxMax = maxV;
+            m_smokeBoxCacheValid = true;
+        }
+    }
+
+    const bool drawSelection = anySelected && linesReady && m_selectionVertexCount > 0;
+    const bool drawSmokeBox = showSmokeBox && linesReady && m_smokeBoxCacheValid;
+    if (drawSelection || drawSmokeBox)
+    {
+        QRhiResourceUpdateBatch *u = ctx.rhi->rhi()->nextResourceUpdateBatch();
+        QMatrix4x4 viewProj = ctx.rhi->rhi()->clipSpaceCorrMatrix()
+                * ctx.scene->camera().projectionMatrix()
+                * ctx.scene->camera().viewMatrix();
+        const quint32 mat4Size = 16 * sizeof(float);
+        bool flipSampleY = !ctx.rhi->rhi()->isYUpInFramebuffer();
+        const QVector4D depthParams(ctx.shadows ? ctx.shadows->shadowDepthParams.x() : 1.0f,
+                                    ctx.shadows ? ctx.shadows->shadowDepthParams.y() : 0.0f,
+                                    ctx.shadows ? ctx.shadows->shadowDepthParams.z() : 0.0f,
+                                    flipSampleY ? 1.0f : 0.0f);
+        const QSize rtSize = rt->pixelSize();
+        const QVector4D screenParams(float(rtSize.width()),
+                                     float(rtSize.height()),
+                                     1.0f / float(rtSize.width()),
+                                     1.0f / float(rtSize.height()));
+        const quint32 smokeOffset = quint32(m_selectionMaxVertices) * sizeof(SelectionVertex);
+        u->updateDynamicBuffer(m_selectionUbo, 0, mat4Size, viewProj.constData());
+        u->updateDynamicBuffer(m_selectionDepthUbo, 0, sizeof(depthParams), &depthParams);
+        u->updateDynamicBuffer(m_selectionScreenUbo, 0, sizeof(screenParams), &screenParams);
+        if (selectionDirty && !vertices.empty())
+        {
+            u->updateDynamicBuffer(m_selectionVbuf, 0,
+                                   int(vertices.size() * sizeof(SelectionVertex)), vertices.data());
+        }
+        if (!smokeVertices.empty())
+        {
+            u->updateDynamicBuffer(m_selectionVbuf, smokeOffset,
+                                   int(smokeVertices.size() * sizeof(SelectionVertex)), smokeVertices.data());
+        }
+        cb->resourceUpdate(u);
+
+        cb->setGraphicsPipeline(m_selectionPipeline);
+        cb->setViewport(QRhiViewport(0, 0, rt->pixelSize().width(), rt->pixelSize().height()));
+        cb->setShaderResources(m_selectionSrb);
+        if (drawSelection)
+        {
+            const QRhiCommandBuffer::VertexInput vbufBinding(m_selectionVbuf, 0);
+            cb->setVertexInput(0, 1, &vbufBinding);
+            cb->draw(quint32(m_selectionVertexCount));
+        }
+        if (drawSmokeBox)
+        {
+            const QRhiCommandBuffer::VertexInput vbufBinding(m_selectionVbuf, smokeOffset);
+            cb->setVertexInput(0, 1, &vbufBinding);
+            cb->draw(24);
+        }
+    }
 
     cb->endPass();
 }
@@ -859,6 +947,8 @@ void PassLighting::ensurePipeline(FrameContext &ctx)
         QVector4D dirInner[kMaxLights];
         QVector4D other[kMaxLights];
         QVector4D prism[kMaxLights];
+        QVector4D smokeVolMin;
+        QVector4D smokeVolMax;
     };
     m_lightsUbo = ctx.rhi->rhi()->newBuffer(d3d11 ? QRhiBuffer::Dynamic : QRhiBuffer::Static,
                                             d3d11 ? QRhiBuffer::UniformBuffer : QRhiBuffer::StorageBuffer,
@@ -929,6 +1019,36 @@ void PassLighting::ensurePipeline(FrameContext &ctx)
         if (!m_spotGoboMap->create())
             return;
     }
+    if (!m_smokeNoiseMap)
+    {
+        if (!ctx.rhi->rhi()->isFeatureSupported(QRhi::ThreeDimensionalTextures))
+        {
+            qWarning() << "PassLighting: 3D textures not supported, smoke noise unavailable";
+            return;
+        }
+        const int size = SmokeNoise::kSmokeNoiseSize;
+        m_smokeNoiseMap = ctx.rhi->rhi()->newTexture(QRhiTexture::R8, size, size, size, 1,
+                                                     QRhiTexture::ThreeDimensional);
+        if (!m_smokeNoiseMap->create())
+        {
+            delete m_smokeNoiseMap;
+            m_smokeNoiseMap = nullptr;
+            return;
+        }
+        m_smokeNoiseUploaded = false;
+    }
+    if (!m_smokeNoiseSampler)
+    {
+        // repeat on all the axes: the noise tiles seamlessly
+        m_smokeNoiseSampler = ctx.rhi->rhi()->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::None,
+                                                         QRhiSampler::Repeat, QRhiSampler::Repeat, QRhiSampler::Repeat);
+        if (!m_smokeNoiseSampler->create())
+        {
+            delete m_smokeNoiseSampler;
+            m_smokeNoiseSampler = nullptr;
+            return;
+        }
+    }
 
     m_srb = ctx.rhi->rhi()->newShaderResourceBindings();
     QVector<QRhiShaderResourceBinding> bindings;
@@ -959,6 +1079,8 @@ void PassLighting::ensurePipeline(FrameContext &ctx)
                                                                      spotTex, m_spotShadowSampler));
         bindings.push_back(QRhiShaderResourceBinding::sampledTexture(16, QRhiShaderResourceBinding::FragmentStage,
                                                                      m_spotGoboMap, m_goboSampler));
+        bindings.push_back(QRhiShaderResourceBinding::sampledTexture(12, QRhiShaderResourceBinding::FragmentStage,
+                                                                     m_smokeNoiseMap, m_smokeNoiseSampler));
     }
     else if (d3d11)
     {
@@ -1032,6 +1154,8 @@ void PassLighting::ensurePipeline(FrameContext &ctx)
                                                                          gbuf.depth, m_sampler));
             bindings.push_back(QRhiShaderResourceBinding::sampledTexture(14, QRhiShaderResourceBinding::FragmentStage,
                                                                          m_spotGoboMap, m_goboSampler));
+            bindings.push_back(QRhiShaderResourceBinding::sampledTexture(15, QRhiShaderResourceBinding::FragmentStage,
+                                                                         m_smokeNoiseMap, m_smokeNoiseSampler));
         }
         else
         {
@@ -1039,6 +1163,8 @@ void PassLighting::ensurePipeline(FrameContext &ctx)
                                                                          gbuf.depth, m_sampler));
             bindings.push_back(QRhiShaderResourceBinding::sampledTexture(18, QRhiShaderResourceBinding::FragmentStage,
                                                                          m_spotGoboMap, m_goboSampler));
+            bindings.push_back(QRhiShaderResourceBinding::sampledTexture(23, QRhiShaderResourceBinding::FragmentStage,
+                                                                         m_smokeNoiseMap, m_smokeNoiseSampler));
         }
     }
 
@@ -1109,9 +1235,11 @@ void PassLighting::ensureSelectionBoxesPipeline(FrameContext &ctx, QRhiRenderTar
     m_selectionScreenUbo = nullptr;
     m_selectionCacheValid = false;
     m_selectionVertexCount = 0;
+    m_smokeBoxCacheValid = false;
 
     const quint32 mat4Size = 16 * sizeof(float);
-    const int selectionVertexStride = int(sizeof(float) * 6);
+    // position, color, brightness where hidden by the scene (0 hides the line)
+    const int selectionVertexStride = int(sizeof(float) * 7);
     m_selectionUbo = ctx.rhi->rhi()->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, mat4Size);
     if (!m_selectionUbo->create())
         return;
@@ -1125,8 +1253,9 @@ void PassLighting::ensureSelectionBoxesPipeline(FrameContext &ctx, QRhiRenderTar
 
     const int maxMeshes = 256;
     m_selectionMaxVertices = maxMeshes * 24;
+    // 24 more vertices for the smoke volume outline
     m_selectionVbuf = ctx.rhi->rhi()->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::VertexBuffer,
-                                            m_selectionMaxVertices * selectionVertexStride);
+                                            (m_selectionMaxVertices + 24) * selectionVertexStride);
     if (!m_selectionVbuf->create())
         return;
 
@@ -1157,7 +1286,8 @@ void PassLighting::ensureSelectionBoxesPipeline(FrameContext &ctx, QRhiRenderTar
     inputLayout.setBindings({ QRhiVertexInputBinding(selectionVertexStride) });
     inputLayout.setAttributes({
         QRhiVertexInputAttribute(0, 0, QRhiVertexInputAttribute::Float3, 0),
-        QRhiVertexInputAttribute(0, 1, QRhiVertexInputAttribute::Float3, 3 * int(sizeof(float)))
+        QRhiVertexInputAttribute(0, 1, QRhiVertexInputAttribute::Float3, 3 * int(sizeof(float))),
+        QRhiVertexInputAttribute(0, 2, QRhiVertexInputAttribute::Float, 6 * int(sizeof(float)))
     });
     pipeline->setVertexInputLayout(inputLayout);
     pipeline->setTopology(QRhiGraphicsPipeline::Lines);

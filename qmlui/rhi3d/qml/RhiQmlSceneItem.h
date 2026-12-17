@@ -1,6 +1,6 @@
 /*
   Q Light Controller Plus
-  RhiQmlItem.h
+  RhiQmlSceneItem.h
 
   Copyright (c) Massimo Callegari
 
@@ -35,7 +35,7 @@
 
 class QTimer;
 
-class RhiQmlItem : public QQuickRhiItem
+class RhiQmlSceneItem : public QQuickRhiItem
 {
     Q_OBJECT
     Q_PROPERTY(QVector3D cameraPosition READ cameraPosition WRITE setCameraPosition NOTIFY cameraPositionChanged)
@@ -51,6 +51,12 @@ class RhiQmlItem : public QQuickRhiItem
     Q_PROPERTY(bool shadowsEnabled READ shadowsEnabled WRITE setShadowsEnabled NOTIFY shadowsEnabledChanged)
     Q_PROPERTY(bool wireframe READ wireframe WRITE setWireframe NOTIFY wireframeChanged)
     Q_PROPERTY(bool smokeNoiseEnabled READ smokeNoiseEnabled WRITE setSmokeNoiseEnabled NOTIFY smokeNoiseEnabledChanged)
+    Q_PROPERTY(float smokeNoiseAmount READ smokeNoiseAmount WRITE setSmokeNoiseAmount NOTIFY smokeNoiseAmountChanged)
+    Q_PROPERTY(bool smokeVolumeEnabled READ smokeVolumeEnabled WRITE setSmokeVolumeEnabled NOTIFY smokeVolumeEnabledChanged)
+    Q_PROPERTY(QVector3D smokeVolumeCenter READ smokeVolumeCenter WRITE setSmokeVolumeCenter NOTIFY smokeVolumeCenterChanged)
+    Q_PROPERTY(QVector3D smokeVolumeSize READ smokeVolumeSize WRITE setSmokeVolumeSize NOTIFY smokeVolumeSizeChanged)
+    Q_PROPERTY(float smokeVolumeFalloff READ smokeVolumeFalloff WRITE setSmokeVolumeFalloff NOTIFY smokeVolumeFalloffChanged)
+    Q_PROPERTY(bool smokeVolumeVisible READ smokeVolumeVisible WRITE setSmokeVolumeVisible NOTIFY smokeVolumeVisibleChanged)
     Q_PROPERTY(bool freeCameraEnabled READ freeCameraEnabled WRITE setFreeCameraEnabled NOTIFY freeCameraEnabledChanged)
     Q_PROPERTY(bool positionPicking READ positionPicking WRITE setPositionPicking NOTIFY positionPickingChanged)
     Q_PROPERTY(float moveSpeed READ moveSpeed WRITE setMoveSpeed NOTIFY moveSpeedChanged)
@@ -64,7 +70,7 @@ public:
     };
     Q_ENUM(BeamModel)
 
-    explicit RhiQmlItem(QQuickItem *parent = nullptr);
+    explicit RhiQmlSceneItem(QQuickItem *parent = nullptr);
 
     QVector3D cameraPosition() const { return m_cameraPosition; }
     void setCameraPosition(const QVector3D &pos);
@@ -95,6 +101,23 @@ public:
     void setWireframe(bool enabled);
     bool smokeNoiseEnabled() const { return m_smokeNoiseEnabled; }
     void setSmokeNoiseEnabled(bool enabled);
+    /** Smoke noise amount, 0..1: how uneven the smoke is. 0 is uniform smoke */
+    float smokeNoiseAmount() const { return m_smokeNoiseAmount; }
+    void setSmokeNoiseAmount(float amount);
+    /** Smoke volume: a box (center and size, in meters) where the smoke
+     *  has full density, fading out over smokeVolumeFalloff meters outside it.
+     *  When disabled, the smoke fills the whole scene */
+    bool smokeVolumeEnabled() const { return m_smokeVolumeEnabled; }
+    void setSmokeVolumeEnabled(bool enabled);
+    QVector3D smokeVolumeCenter() const { return m_smokeVolumeCenter; }
+    void setSmokeVolumeCenter(const QVector3D &center);
+    QVector3D smokeVolumeSize() const { return m_smokeVolumeSize; }
+    void setSmokeVolumeSize(const QVector3D &size);
+    float smokeVolumeFalloff() const { return m_smokeVolumeFalloff; }
+    void setSmokeVolumeFalloff(float falloff);
+    /** Draw the outline of the smoke volume */
+    bool smokeVolumeVisible() const { return m_smokeVolumeVisible; }
+    void setSmokeVolumeVisible(bool visible);
     bool freeCameraEnabled() const { return m_freeCameraEnabled; }
     void setFreeCameraEnabled(bool enabled);
     bool positionPicking() const { return m_positionPicking; }
@@ -184,6 +207,12 @@ Q_SIGNALS:
     void shadowsEnabledChanged();
     void wireframeChanged();
     void smokeNoiseEnabledChanged();
+    void smokeNoiseAmountChanged();
+    void smokeVolumeEnabledChanged();
+    void smokeVolumeCenterChanged();
+    void smokeVolumeSizeChanged();
+    void smokeVolumeFalloffChanged();
+    void smokeVolumeVisibleChanged();
     void freeCameraEnabledChanged();
     void positionPickingChanged();
     void moveSpeedChanged();
@@ -224,6 +253,12 @@ private:
     bool m_shadowsEnabled = true;
     bool m_wireframe = false;
     bool m_smokeNoiseEnabled = true;
+    float m_smokeNoiseAmount = 0.5f;
+    bool m_smokeVolumeEnabled = false;
+    QVector3D m_smokeVolumeCenter = QVector3D(0.0f, 0.0f, 0.0f);
+    QVector3D m_smokeVolumeSize = QVector3D(0.0f, 0.0f, 0.0f);
+    float m_smokeVolumeFalloff = 0.5f;
+    bool m_smokeVolumeVisible = false;
     bool m_freeCameraEnabled = false;
     bool m_positionPicking = false;
     float m_moveSpeed = 5.0f;

@@ -126,7 +126,11 @@ void PassLightCulling::execute(FrameContext &ctx)
     {
         const Light &l = ctx.scene->lights()[i];
         const QVector3D dir = l.direction.normalized();
-        lightData.posRange[i] = QVector4D(l.position, l.range);
+        // area lights reach their range from any point of the rectangle
+        const float cullRange = l.type == Light::Type::Area
+                ? l.range + 0.5f * l.areaSize.length()
+                : l.range;
+        lightData.posRange[i] = QVector4D(l.position, cullRange);
         lightData.colorIntensity[i] = QVector4D(l.color, l.intensity);
         lightData.dirInner[i] = QVector4D(dir, qCos(l.innerCone));
         lightData.lightBeam[i] = QVector4D(l.beamRadius, float(l.beamShape),

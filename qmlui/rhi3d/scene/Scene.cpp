@@ -32,6 +32,7 @@ bool lightEquals(const Light &a, const Light &b)
             && a.innerCone == b.innerCone
             && a.outerCone == b.outerCone
             && a.areaSize == b.areaSize
+            && a.areaRight == b.areaRight
             && a.castShadows == b.castShadows
             && a.qualitySteps == b.qualitySteps
             && a.goboPath == b.goboPath
@@ -41,6 +42,7 @@ bool lightEquals(const Light &a, const Light &b)
             && a.prismRotation == b.prismRotation
             && a.prismSpread == b.prismSpread
             && a.beamRadius == b.beamRadius
+            && a.smokeGain == b.smokeGain
             && a.beamShape == b.beamShape;
 }
 
