@@ -225,9 +225,6 @@ int Audio::adjustAttribute(qreal fraction, int attributeId)
 
 void Audio::slotEndOfStream()
 {
-    if (!stopped())
-        stop(FunctionParent::master());
-
     if (m_audio_out != NULL)
     {
         m_audio_out->stop();
@@ -414,8 +411,13 @@ void Audio::write(MasterTimer* timer, QList<Universe *> universes)
             if (m_audio_out != NULL && totalDuration() - elapsed() <= fadeOutSpeed())
                 m_audio_out->setFadeOut(fadeOutSpeed());
         }
-        if (m_audio_out->isEos())
+        // on the first tick after a (re)start, EOS belongs to the previous playback
+        if (m_audio_out->isEos() && elapsed() > MasterTimer::tick())
+        {
+            // not in slotEndOfStream, since postRun calls it also on restart
+            stop(FunctionParent::master());
             slotEndOfStream();
+        }
     }
 }
 
