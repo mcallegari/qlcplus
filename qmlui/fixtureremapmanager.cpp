@@ -19,6 +19,7 @@
 
 #include <QQmlContext>
 #include <QDebug>
+#include <QSet>
 
 #include "fixtureremapmanager.h"
 #include "fixtureremapper.h"
@@ -39,6 +40,7 @@ FixtureRemapManager::FixtureRemapManager(QQuickView *view, Doc *doc, QObject *pa
     , m_targetDoc(nullptr)
     , m_pendingSourceFxId(Fixture::invalidId())
     , m_pendingSourceCh(-1)
+    , m_selectionAnchor(Fixture::invalidId())
 {
     m_view->rootContext()->setContextProperty("fixtureRemapManager", this);
 
@@ -106,7 +108,15 @@ int FixtureRemapManager::pendingSourceCh() const
 
 bool FixtureRemapManager::hasPendingSource() const
 {
-    return m_pendingSourceFxId != Fixture::invalidId() && m_pendingSourceCh < 0;
+    return !m_selectedSourceFxIds.isEmpty();
+}
+
+QVariantList FixtureRemapManager::selectedSourceFixtures() const
+{
+    QVariantList list;
+    for (quint32 id : m_selectedSourceFxIds)
+        list.append(id);
+    return list;
 }
 
 /* -------------------------------------------------------------------------
@@ -135,6 +145,7 @@ QVariantList FixtureRemapManager::buildFlatModel(Doc *doc)
             uniEntry.insert("name",       uniName);
             uniEntry.insert("address",    QString());
             uniEntry.insert("universe",   uniName);
+            uniEntry.insert("uniId",      fxi->universe());
             uniEntry.insert("chIdx",      -1);
             uniEntry.insert("chIcon",     QString());
             list.append(uniEntry);
@@ -148,6 +159,7 @@ QVariantList FixtureRemapManager::buildFlatModel(Doc *doc)
         fxEntry.insert("name",       fxi->name());
         fxEntry.insert("address",    QString("%1 – %2").arg(base + 1).arg(base + fxi->channels()));
         fxEntry.insert("universe",   QString());
+        fxEntry.insert("uniId",      fxi->universe());
         fxEntry.insert("chIdx",      -1);
         fxEntry.insert("chIcon",     QString());
         list.append(fxEntry);
@@ -236,61 +248,87 @@ void FixtureRemapManager::addTargetFixture(const QString &manufacturer,
     rebuildTargetModel();
 }
 
-bool FixtureRemapManager::cloneAndAutoRemap(quint32 srcFxiId)
+bool FixtureRemapManager::cloneAndAutoRemap(const QVariantList &srcFxiIds)
 {
-    Fixture *srcFix = m_doc->fixture(srcFxiId);
-    if (!srcFix)
-        return false;
+    bool result = true;
+    QList<QPair<quint32, quint32>> clonedPairs;
 
-    // Check that the address range is free in the target doc
-    for (quint32 i = 0; i < srcFix->channels(); i++)
+    for (const QVariant &vId : srcFxiIds)
     {
-        if (m_targetDoc->fixtureForAddress(srcFix->channelAddress(i)) != Fixture::invalidId())
+        quint32 srcFxiId = vId.toUInt();
+        Fixture *srcFix = m_doc->fixture(srcFxiId);
+        if (!srcFix)
         {
-            qWarning() << "[FixtureRemapManager] Clone failed: address already in use";
-            return false;
+            result = false;
+            continue;
         }
-    }
 
-    Fixture *tgtFix = new Fixture(m_targetDoc);
-    tgtFix->setAddress(srcFix->address());
-    tgtFix->setUniverse(srcFix->universe());
-    tgtFix->setCrossUniverse(srcFix->crossUniverse());
-    tgtFix->setName(srcFix->name());
-
-    const QLCFixtureDef *srcDef = srcFix->fixtureDef();
-    if (srcDef && srcDef->manufacturer() == KXMLFixtureGeneric &&
-        srcDef->model() == KXMLFixtureGeneric)
-    {
-        QLCFixtureDef  *gDef  = tgtFix->genericDimmerDef(srcFix->channels());
-        QLCFixtureMode *gMode = tgtFix->genericDimmerMode(gDef, srcFix->channels());
-        tgtFix->setFixtureDefinition(gDef, gMode);
-    }
-    else if (srcDef && srcFix->fixtureMode())
-    {
-        // Look up the definition from the target cache so ownership is correct
-        QLCFixtureDef *tgtDef = m_targetDoc->fixtureDefCache()->fixtureDef(
-            srcDef->manufacturer(), srcDef->model());
-        QLCFixtureMode *tgtMode = tgtDef ? tgtDef->mode(srcFix->fixtureMode()->name()) : nullptr;
-        if (tgtDef && tgtMode)
-            tgtFix->setFixtureDefinition(tgtDef, tgtMode);
-        else
+        // Check that the address range is free in the target doc
+        bool addressFree = true;
+        for (quint32 i = 0; i < srcFix->channels(); i++)
         {
-            qWarning() << "[FixtureRemapManager] Clone: definition not found in target cache";
+            if (m_targetDoc->fixtureForAddress(srcFix->channelAddress(i)) != Fixture::invalidId())
+            {
+                qWarning() << "[FixtureRemapManager] Clone failed: address already in use for" << srcFix->name();
+                addressFree = false;
+                break;
+            }
+        }
+
+        if (!addressFree)
+        {
+            result = false;
+            continue;
+        }
+
+        Fixture *tgtFix = new Fixture(m_targetDoc);
+        tgtFix->setAddress(srcFix->address());
+        tgtFix->setUniverse(srcFix->universe());
+        tgtFix->setCrossUniverse(srcFix->crossUniverse());
+        tgtFix->setName(srcFix->name());
+
+        const QLCFixtureDef *srcDef = srcFix->fixtureDef();
+        if (srcDef && srcDef->manufacturer() == KXMLFixtureGeneric &&
+            srcDef->model() == KXMLFixtureGeneric)
+        {
+            QLCFixtureDef  *gDef  = tgtFix->genericDimmerDef(srcFix->channels());
+            QLCFixtureMode *gMode = tgtFix->genericDimmerMode(gDef, srcFix->channels());
+            tgtFix->setFixtureDefinition(gDef, gMode);
+        }
+        else if (srcDef && srcFix->fixtureMode())
+        {
+            // Look up the definition from the target cache so ownership is correct
+            QLCFixtureDef *tgtDef = m_targetDoc->fixtureDefCache()->fixtureDef(
+                srcDef->manufacturer(), srcDef->model());
+            QLCFixtureMode *tgtMode = tgtDef ? tgtDef->mode(srcFix->fixtureMode()->name()) : nullptr;
+            if (tgtDef && tgtMode)
+                tgtFix->setFixtureDefinition(tgtDef, tgtMode);
+            else
+            {
+                // RGB panels and project-local definitions are not in the target cache:
+                // share the source ones. Doc::replaceFixtures copies/looks them up on apply
+                tgtFix->setFixtureDefinition(srcFix->fixtureDef(), srcFix->fixtureMode());
+            }
+        }
+
+        if (!m_targetDoc->addFixture(tgtFix))
+        {
             delete tgtFix;
-            return false;
+            result = false;
+            continue;
         }
+
+        clonedPairs.append(QPair<quint32, quint32>(srcFxiId, tgtFix->id()));
     }
 
-    if (!m_targetDoc->addFixture(tgtFix))
-    {
-        delete tgtFix;
-        return false;
-    }
+    if (clonedPairs.isEmpty())
+        return result;
 
     rebuildTargetModel();
-    autoConnect(srcFxiId, tgtFix->id());
-    return true;
+    for (const QPair<quint32, quint32> &p : clonedPairs)
+        autoConnect(p.first, p.second);
+
+    return result;
 }
 
 void FixtureRemapManager::removeTargetFixture(quint32 fxiId)
@@ -333,6 +371,119 @@ void FixtureRemapManager::setPendingSource(quint32 fxiId, int chIdx)
 {
     m_pendingSourceFxId = fxiId;
     m_pendingSourceCh   = chIdx;
+    m_selectedSourceFxIds.clear();
+    emit pendingSourceChanged();
+}
+
+void FixtureRemapManager::selectSourceFixture(quint32 fxiId, int modifiers)
+{
+    QSet<quint32> selection(m_selectedSourceFxIds.begin(), m_selectedSourceFxIds.end());
+
+    if ((modifiers & Qt::ShiftModifier) && m_selectionAnchor != Fixture::invalidId())
+    {
+        // add every fixture between the anchor and the clicked one
+        bool inRange = false;
+        for (const QVariant &v : m_sourceModel)
+        {
+            QVariantMap e = v.toMap();
+            if (e.value("isHeader").toBool() == false)
+                continue;
+
+            quint32 id = e.value("fxId").toUInt();
+            bool isEdge = (id == fxiId || id == m_selectionAnchor);
+
+            if (isEdge || inRange)
+                selection.insert(id);
+
+            if (isEdge && (fxiId != m_selectionAnchor))
+            {
+                inRange = !inRange;
+                if (inRange == false)
+                    break;
+            }
+        }
+    }
+    else if (modifiers & Qt::ControlModifier)
+    {
+        if (selection.contains(fxiId))
+            selection.remove(fxiId);
+        else
+            selection.insert(fxiId);
+        m_selectionAnchor = fxiId;
+    }
+    else
+    {
+        bool onlyThis = (selection.count() == 1 && selection.contains(fxiId));
+        selection.clear();
+        if (!onlyThis)
+            selection.insert(fxiId);
+        m_selectionAnchor = fxiId;
+    }
+
+    // store the selection in source list order
+    m_selectedSourceFxIds.clear();
+    for (const QVariant &v : m_sourceModel)
+    {
+        QVariantMap e = v.toMap();
+        if (e.value("isHeader").toBool() && selection.contains(e.value("fxId").toUInt()))
+            m_selectedSourceFxIds.append(e.value("fxId").toUInt());
+    }
+
+    m_pendingSourceFxId = Fixture::invalidId();
+    m_pendingSourceCh   = -1;
+    emit pendingSourceChanged();
+}
+
+void FixtureRemapManager::selectSourceUniverse(quint32 universe, int modifiers)
+{
+    QList<quint32> uniFixtures;
+    bool allSelected = true;
+
+    for (const QVariant &v : m_sourceModel)
+    {
+        QVariantMap e = v.toMap();
+        if (e.value("isHeader").toBool() && e.value("uniId").toUInt() == universe)
+        {
+            quint32 id = e.value("fxId").toUInt();
+            uniFixtures.append(id);
+            if (!m_selectedSourceFxIds.contains(id))
+                allSelected = false;
+        }
+    }
+
+    if (uniFixtures.isEmpty())
+        return;
+
+    QList<quint32> newSelection;
+
+    if ((modifiers & Qt::ShiftModifier) || (modifiers & Qt::ControlModifier))
+    {
+        newSelection = m_selectedSourceFxIds;
+        for (quint32 id : uniFixtures)
+        {
+            if (allSelected)
+                newSelection.removeAll(id);
+            else if (!newSelection.contains(id))
+                newSelection.append(id);
+        }
+    }
+    else if (!(allSelected && m_selectedSourceFxIds.count() == uniFixtures.count()))
+    {
+        newSelection = uniFixtures;
+    }
+
+    // store the selection in source list order
+    m_selectedSourceFxIds.clear();
+    for (const QVariant &v : m_sourceModel)
+    {
+        QVariantMap e = v.toMap();
+        if (e.value("isHeader").toBool() && newSelection.contains(e.value("fxId").toUInt()))
+            m_selectedSourceFxIds.append(e.value("fxId").toUInt());
+    }
+
+    m_selectionAnchor = uniFixtures.first();
+    m_pendingSourceFxId = Fixture::invalidId();
+    m_pendingSourceCh   = -1;
     emit pendingSourceChanged();
 }
 
@@ -350,11 +501,31 @@ void FixtureRemapManager::connectToTarget(quint32 tgtFxiId, int tgtCh)
 
 void FixtureRemapManager::connectFixtureToFixture(quint32 tgtFxiId)
 {
-    if (m_pendingSourceFxId == Fixture::invalidId())
+    if (m_selectedSourceFxIds.isEmpty())
         return;
 
-    autoConnect(m_pendingSourceFxId, tgtFxiId);
+    // pair the selected source fixtures with the clicked target fixture
+    // and the ones following it, in list order
+    int srcIdx = 0;
+    bool found = false;
+    for (const QVariant &v : m_targetModel)
+    {
+        QVariantMap e = v.toMap();
+        if (e.value("isHeader").toBool() == false)
+            continue;
 
+        quint32 id = e.value("fxId").toUInt();
+        if (id == tgtFxiId)
+            found = true;
+
+        if (found)
+            autoConnect(m_selectedSourceFxIds.at(srcIdx++), id);
+
+        if (srcIdx >= m_selectedSourceFxIds.count())
+            break;
+    }
+
+    m_selectedSourceFxIds.clear();
     m_pendingSourceFxId = Fixture::invalidId();
     m_pendingSourceCh   = -1;
     emit pendingSourceChanged();
@@ -523,6 +694,8 @@ void FixtureRemapManager::reset()
 
     m_pendingSourceFxId = Fixture::invalidId();
     m_pendingSourceCh   = -1;
+    m_selectedSourceFxIds.clear();
+    m_selectionAnchor   = Fixture::invalidId();
 
     rebuildSourceModel();
     rebuildTargetModel();

@@ -38,7 +38,7 @@ Rectangle
         id: cloneErrorPopup
         standardButtons: Dialog.Ok
         title: qsTr("Error")
-        message: qsTr("Cannot clone fixture: the target address range is already in use.\nRemove or move the conflicting fixture first.")
+        message: qsTr("Cannot clone one or more fixtures: the target address range is already in use.\nRemove or move the conflicting fixtures first.")
         onAccepted: close()
     }
 
@@ -52,6 +52,8 @@ Rectangle
     property var tgtCanvasCache: ({ rows: {}, colors: {} })
     property var tgtConnectedFixtures: ({})
     property var tgtConnectedChannels: ({})
+    property var srcSelectedFixtures: ({})
+    property var srcSelectedUniverses: ({})
     property int srcVisibleRows: 0
     property int tgtVisibleRows: 0
 
@@ -164,6 +166,31 @@ Rectangle
         tgtConnectedChannels = channels
     }
 
+    function rebuildSelectionState()
+    {
+        var fixtures = {}
+        var sel = fixtureRemapManager.selectedSourceFixtures
+        for (var i = 0; i < sel.length; i++)
+            fixtures[sel[i]] = true
+
+        // a universe is selected when all its fixtures are selected
+        var universes = {}
+        var model = fixtureRemapManager.sourceFixtures
+        for (var j = 0; j < model.length; j++)
+        {
+            var e = model[j]
+            if (e.isHeader !== true)
+                continue
+            if (universes[e.uniId] === undefined)
+                universes[e.uniId] = true
+            if (fixtures[e.fxId] !== true)
+                universes[e.uniId] = false
+        }
+
+        srcSelectedFixtures = fixtures
+        srcSelectedUniverses = universes
+    }
+
     function rebuildScrollMetrics()
     {
         srcVisibleRows = visibleRowCount(fixtureRemapManager.sourceFixtures, srcExpanded)
@@ -271,10 +298,10 @@ Rectangle
                 width: height * 3
                 faSource: FontAwesome.fa_clone
                 faColor: enabled ? "cyan" : UISettings.fgMedium
-                tooltip: qsTr("Clone the selected source fixture and auto-connect its channels")
+                tooltip: qsTr("Clone the selected source fixtures and auto-connect their channels")
                 onClicked:
                 {
-                    if (!fixtureRemapManager.cloneAndAutoRemap(fixtureRemapManager.pendingSourceFxId))
+                    if (!fixtureRemapManager.cloneAndAutoRemap(fixtureRemapManager.selectedSourceFixtures))
                         cloneErrorPopup.open()
                 }
             }
@@ -368,20 +395,25 @@ Rectangle
                     rowData: modelData
                     isExpanded: srcExpanded[modelData.fxId] === true
                     isSelectedFixture: modelData.isHeader &&
-                                       fixtureRemapManager.hasPendingSource &&
-                                       fixtureRemapManager.pendingSourceFxId === modelData.fxId
+                                       srcSelectedFixtures[modelData.fxId] === true
+                    isSelectedUniverse: modelData.isUniverse &&
+                                        srcSelectedUniverses[modelData.uniId] === true
                     isPending: !modelData.isHeader && !modelData.isUniverse &&
                                fixtureRemapManager.pendingSourceFxId === modelData.fxId &&
                                fixtureRemapManager.pendingSourceCh  === modelData.chIdx
 
-                    // Single click on fixture header: select as pending remap source
-                    onHeaderClicked: (fxId) =>
+                    // Click on fixture header: select as remap source
+                    // (Shift = range, Ctrl = toggle)
+                    onHeaderClicked: (fxId, modifiers) =>
                     {
-                        if (fixtureRemapManager.hasPendingSource &&
-                            fixtureRemapManager.pendingSourceFxId === fxId)
-                            fixtureRemapManager.setPendingSource(-1, -1)  // deselect
-                        else
-                            fixtureRemapManager.setPendingSource(fxId, -1)
+                        fixtureRemapManager.selectSourceFixture(fxId, modifiers)
+                    }
+
+                    // Click on universe row: select all its fixtures
+                    // (Shift/Ctrl = add to/remove from selection)
+                    onUniverseClicked: (uniId, modifiers) =>
+                    {
+                        fixtureRemapManager.selectSourceUniverse(uniId, modifiers)
                     }
 
                     // Chevron click: expand / collapse channels
@@ -437,7 +469,8 @@ Rectangle
             {
                 target: fixtureRemapManager
                 function onConnectionsChanged()     { refreshConnectionsState() }
-                function onSourceFixturesChanged()  { rebuildConnectedFixtures(); rebuildLayoutState() }
+                function onSourceFixturesChanged()  { rebuildConnectedFixtures(); rebuildSelectionState(); rebuildLayoutState() }
+                function onPendingSourceChanged()   { rebuildSelectionState() }
                 function onTargetFixturesChanged()  { rebuildConnectedFixtures(); rebuildLayoutState() }
                 function onRemapApplied()           { fixtureAndFunctions.currentViewQML = previousView }
             }
@@ -569,7 +602,8 @@ Rectangle
                                         tgtConnectedChannels[channelKey(modelData.fxId, modelData.chIdx)] === true
 
                     // Single click on target fixture header:
-                    // if a source fixture is pending → fixture-to-fixture auto-connect
+                    // if source fixtures are selected → fixture-to-fixture auto-connect,
+                    // starting from this fixture and following the list order
                     onHeaderClicked: (fxId) =>
                     {
                         if (fixtureRemapManager.hasPendingSource)
@@ -669,5 +703,6 @@ Rectangle
     {
         rebuildLayoutState()
         rebuildConnectedFixtures()
+        rebuildSelectionState()
     }
 }

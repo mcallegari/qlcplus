@@ -77,9 +77,12 @@ class FixtureRemapManager final : public QObject
     Q_PROPERTY(quint32 pendingSourceFxId READ pendingSourceFxId NOTIFY pendingSourceChanged)
     Q_PROPERTY(int pendingSourceCh READ pendingSourceCh NOTIFY pendingSourceChanged)
 
-    /** True when a fixture-level (not channel-level) source is pending.
+    /** True when at least one source fixture is selected (fixture-level, not channel-level).
      *  In this state clicking a target fixture header auto-connects all channels. */
     Q_PROPERTY(bool hasPendingSource READ hasPendingSource NOTIFY pendingSourceChanged)
+
+    /** IDs of the selected source fixtures, in source list order. */
+    Q_PROPERTY(QVariantList selectedSourceFixtures READ selectedSourceFixtures NOTIFY pendingSourceChanged)
 
 public:
     explicit FixtureRemapManager(QQuickView *view, Doc *doc, QObject *parent = nullptr);
@@ -94,6 +97,7 @@ public:
     quint32 pendingSourceFxId() const;
     int pendingSourceCh() const;
     bool hasPendingSource() const;
+    QVariantList selectedSourceFixtures() const;
 
     // ---- QML-invokable methods ----
 
@@ -114,16 +118,27 @@ public:
     Q_INVOKABLE int autoConnect(quint32 srcFxiId, quint32 tgtFxiId);
 
     /** Set the pending source for the next click-to-connect action.
-     *  Call with chIdx = -1 to clear. */
+     *  Call with chIdx = -1 to clear. Clears the source fixture selection. */
     Q_INVOKABLE void setPendingSource(quint32 fxiId, int chIdx);
+
+    /** Select a source fixture. Plain click selects only @p fxiId (or deselects it
+     *  if it is the only one selected), Ctrl toggles it, Shift adds the range from
+     *  the last clicked fixture. */
+    Q_INVOKABLE void selectSourceFixture(quint32 fxiId, int modifiers);
+
+    /** Select all the source fixtures of universe @p universe. Plain click replaces
+     *  the selection (or clears it if it already is that universe), Ctrl/Shift adds
+     *  them to the selection or removes them if they are all selected already. */
+    Q_INVOKABLE void selectSourceUniverse(quint32 universe, int modifiers);
 
     /** Complete a click-to-connect: link pending source to tgtFxiId/tgtCh.
      *  Clears pending source on success. */
     Q_INVOKABLE void connectToTarget(quint32 tgtFxiId, int tgtCh);
 
-    /** Auto-connect the pending source fixture to @p tgtFxiId using semantic
-     *  channel matching.  Only valid when hasPendingSource() is true.
-     *  Clears pending source on completion. */
+    /** Auto-connect the selected source fixtures to @p tgtFxiId and the target
+     *  fixtures following it (in list order) using semantic channel matching.
+     *  Only valid when hasPendingSource() is true.
+     *  Clears the selection on completion. */
     Q_INVOKABLE void connectFixtureToFixture(quint32 tgtFxiId);
 
     /** Manually add a single channel connection. */
@@ -137,10 +152,11 @@ public:
      *  Called when a target fixture is deleted from the right panel. */
     Q_INVOKABLE void removeConnectionsForFixture(quint32 fxiId);
 
-    /** Clone the source fixture @p srcFxiId into the target doc (same address/universe/
-     *  definition) and immediately auto-connect all its channels.
-     *  Does nothing if the address range is already occupied in the target doc. */
-    Q_INVOKABLE bool cloneAndAutoRemap(quint32 srcFxiId);
+    /** Clone the source fixtures @p srcFxiIds into the target doc (same address/universe/
+     *  definition) and immediately auto-connect all their channels.
+     *  Fixtures whose address range is already occupied in the target doc are skipped.
+     *  Returns false if at least one fixture could not be cloned. */
+    Q_INVOKABLE bool cloneAndAutoRemap(const QVariantList &srcFxiIds);
 
     /** Apply the remap to the project (engine remapper + save). */
     Q_INVOKABLE void applyRemap();
@@ -181,6 +197,11 @@ private:
 
     quint32 m_pendingSourceFxId;
     int     m_pendingSourceCh;
+
+    /** Selected source fixture IDs, kept in source list order */
+    QList<quint32> m_selectedSourceFxIds;
+    /** Last clicked source fixture, used as Shift+click range anchor */
+    quint32 m_selectionAnchor;
 };
 
 /** @} */

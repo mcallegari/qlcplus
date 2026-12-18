@@ -29,7 +29,7 @@ Item
     height: rowH
     clip: true   // needed so height:0 collapsed rows show nothing
 
-    /** Data map: isHeader, fxId, name, address, chIdx, chIcon. */
+    /** Data map: isHeader, isUniverse, fxId, uniId, name, address, chIdx, chIcon. */
     property var rowData: ({})
 
     /** Whether this delegate lives in the target (right) list. */
@@ -44,8 +44,14 @@ Item
     /** Whether this fixture header is selected as pending remap source. */
     property bool isSelectedFixture: false
 
+    /** Whether all the fixtures of this universe row are selected. */
+    property bool isSelectedUniverse: false
+
     /** Emitted when the user clicks the fixture name row (fixture-level selection). */
-    signal headerClicked(var fxId)
+    signal headerClicked(var fxId, int modifiers)
+
+    /** Emitted when the user clicks a universe separator row. */
+    signal universeClicked(var uniId, int modifiers)
 
     /** Emitted when the user clicks the chevron arrow (expand/collapse). */
     signal headerExpandToggled(var fxId)
@@ -66,7 +72,8 @@ Item
     {
         visible: rowData.isUniverse === true
         anchors.fill: parent
-        color: "darkcyan"
+        color: isSelectedUniverse ? UISettings.highlight
+                                  : (uniMouseArea.containsMouse ? Qt.lighter("darkcyan", 1.3) : "darkcyan")
 
         RobotoText
         {
@@ -74,7 +81,16 @@ Item
             label: rowData.name || ""
             fontSize: UISettings.textSizeDefault
             fontBold: true
-            labelColor: UISettings.fgMain
+            labelColor: isSelectedUniverse ? UISettings.bgStrong : UISettings.fgMain
+        }
+
+        MouseArea
+        {
+            id: uniMouseArea
+            anchors.fill: parent
+            enabled: !isTarget
+            hoverEnabled: true
+            onClicked: (mouse) => rowRoot.universeClicked(rowData.uniId, mouse.modifiers)
         }
     }
 
@@ -96,7 +112,7 @@ Item
             id: headerNameMouse
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: rowRoot.headerClicked(rowData.fxId)
+            onClicked: (mouse) => rowRoot.headerClicked(rowData.fxId, mouse.modifiers)
         }
 
         RowLayout
