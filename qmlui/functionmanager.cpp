@@ -1069,8 +1069,10 @@ void FunctionManager::moveFunctions(QString newPath)
     //updateFunctionsTree();
 }
 
-void FunctionManager::cloneFunctions()
+QVariantList FunctionManager::cloneFunctions()
 {
+    QVariantList newIDs;
+
     for (QVariant &fidVar : m_selectedIDList)
     {
         Function *func = m_doc->function(fidVar.toUInt());
@@ -1109,8 +1111,11 @@ void FunctionManager::cloneFunctions()
 
             Tardis::instance()->enqueueAction(Tardis::FunctionCreate, copy->id(), QVariant(),
                                               Tardis::instance()->actionToByteArray(Tardis::FunctionCreate, copy->id()));
+            newIDs.append(copy->id());
         }
     }
+
+    return newIDs;
 }
 
 void FunctionManager::deleteEditorItems(QVariantList list)
@@ -1165,32 +1170,56 @@ bool FunctionManager::renameSelectedItems(QString newName, bool numbering, int s
             currNumber++;
         }
 
-        if (m_doc->functionByName(fName) != nullptr)
+        if (renameFunctionItem(f, fName) == false)
             return false;
+    }
 
-        QString oldName = f->name();
-        QString oldTreePath = oldName;
-        QString fPath = f->path(true);
-        if (!fPath.isEmpty())
-        {
-            fPath.replace("/", TreeModel::separator());
-            oldTreePath = QString("%1%2%3").arg(fPath).arg(TreeModel::separator()).arg(oldName);
-        }
+    return true;
+}
 
-        Tardis::instance()->enqueueAction(Tardis::FunctionSetName, f->id(), oldName, fName);
-        f->setName(fName);
+bool FunctionManager::renameFunction(quint32 fID, QString newName)
+{
+    Function *f = m_doc->function(fID);
+    if (f == nullptr)
+        return false;
 
-        if (!oldTreePath.isEmpty() && m_functionTree->removeItem(oldTreePath))
-        {
-            QVariantList params;
-            params.append(QVariant::fromValue(f)); // classRef
-            params.append(App::FunctionDragItem); // type
+    QString fName = newName.simplified();
+    if (fName.isEmpty())
+        return false;
 
-            QString treePath = f->path(true).replace("/", TreeModel::separator());
-            TreeModelItem *item = m_functionTree->addItem(fName, params, treePath);
-            if (item != nullptr && m_selectedIDList.contains(QVariant(f->id())))
-                item->setFlag(TreeModel::Selected, true);
-        }
+    if (f->name() == fName)
+        return true;
+
+    return renameFunctionItem(f, fName);
+}
+
+bool FunctionManager::renameFunctionItem(Function *f, QString fName)
+{
+    if (m_doc->functionByName(fName) != nullptr)
+        return false;
+
+    QString oldName = f->name();
+    QString oldTreePath = oldName;
+    QString fPath = f->path(true);
+    if (!fPath.isEmpty())
+    {
+        fPath.replace("/", TreeModel::separator());
+        oldTreePath = QString("%1%2%3").arg(fPath).arg(TreeModel::separator()).arg(oldName);
+    }
+
+    Tardis::instance()->enqueueAction(Tardis::FunctionSetName, f->id(), oldName, fName);
+    f->setName(fName);
+
+    if (!oldTreePath.isEmpty() && m_functionTree->removeItem(oldTreePath))
+    {
+        QVariantList params;
+        params.append(QVariant::fromValue(f)); // classRef
+        params.append(App::FunctionDragItem); // type
+
+        QString treePath = f->path(true).replace("/", TreeModel::separator());
+        TreeModelItem *item = m_functionTree->addItem(fName, params, treePath);
+        if (item != nullptr && m_selectedIDList.contains(QVariant(f->id())))
+            item->setFlag(TreeModel::Selected, true);
     }
 
     return true;

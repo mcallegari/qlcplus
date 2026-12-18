@@ -223,12 +223,33 @@ SidePanel
         id: textInputPopup
 
         property bool isFolder: false
+        // ID of a just cloned Function to name, or -1
+        property int cloneID: -1
+        // name of the cloned Function
+        property string cloneSourceName: ""
+
+        onRejected:
+        {
+            // clone cancelled: remove the copy
+            if (cloneID >= 0)
+                functionManager.deleteFunctions([cloneID])
+            cloneID = -1
+        }
 
         onAccepted:
         {
             var success
 
-            if (isFolder)
+            if (cloneID >= 0)
+            {
+                // name left unchanged: keep the default name of the copy
+                if (editText.trim() === cloneSourceName)
+                    success = true
+                else
+                    success = functionManager.renameFunction(cloneID, editText)
+                cloneID = -1
+            }
+            else if (isFolder)
             {
                 success = functionManager.createFolder(editText)
             }
@@ -332,6 +353,7 @@ SidePanel
                     {
                         textInputPopup.title = qsTr("Enter a unique name")
                         textInputPopup.isFolder = true
+                        textInputPopup.cloneID = -1
                         textInputPopup.editText = qsTr("New folder")
                         textInputPopup.open()
                     }
@@ -399,6 +421,7 @@ SidePanel
                         textInputPopup.showNumbering = true
                     textInputPopup.title = qsTr("Rename items")
                     textInputPopup.isFolder = false
+                    textInputPopup.cloneID = -1
                     textInputPopup.editText = selNames[0]
                     textInputPopup.open()
                 }
@@ -413,7 +436,24 @@ SidePanel
                 faColor: UISettings.fgMain
                 tooltip: qsTr("Clone the selected functions")
                 counter: functionManager.selectedFunctionCount && !functionManager.isEditing
-                onClicked: functionManager.cloneFunctions()
+                onClicked:
+                {
+                    var selNames = functionManager.selectedItemNames()
+                    var newIDs = functionManager.cloneFunctions()
+
+                    // a single Function cloned: ask for the name of the copy,
+                    // starting from the name of the original
+                    if (newIDs.length === 1 && selNames.length === 1)
+                    {
+                        textInputPopup.showNumbering = false
+                        textInputPopup.title = qsTr("Name of the copy")
+                        textInputPopup.isFolder = false
+                        textInputPopup.cloneID = newIDs[0]
+                        textInputPopup.cloneSourceName = selNames[0]
+                        textInputPopup.editText = selNames[0]
+                        textInputPopup.open()
+                    }
+                }
             }
 
             IconButton
