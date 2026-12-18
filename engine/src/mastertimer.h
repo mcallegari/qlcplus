@@ -237,8 +237,11 @@ private:
     int m_currentBPM;
     /** The duration of a beat in milliseconds according to m_currentBPM */
     int m_beatTimeDuration;
-    /** Flag to request a beat generation at the next MasterTimer tick */
+    /** True while the functions of the current tick are processed, if the tick is a beat */
     bool m_beatRequested;
+    /** Flag to request a beat generation at the next MasterTimer tick.
+     *  Set by external generators from other threads, consumed once per tick */
+    std::atomic<bool> m_beatPending;
     /** The reference of a platform dependent timer to measure precise elapsed time */
     QElapsedTimer m_beatTimer;
     /** Time offset in milliseconds when the last beat occurred */
