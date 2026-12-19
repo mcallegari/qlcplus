@@ -65,6 +65,7 @@ set(SRC_FILES
     videoeditor.cpp videoeditor.h
     videoprovider.cpp videoprovider.h
     waveformimageprovider.cpp waveformimageprovider.h
+    iconmaskprovider.cpp iconmaskprovider.h
     virtualconsole/vcanimation.cpp virtualconsole/vcanimation.h
     virtualconsole/vcanimationpreset.cpp virtualconsole/vcanimationpreset.h
     virtualconsole/vcaudiotriggers.cpp virtualconsole/vcaudiotriggers.h

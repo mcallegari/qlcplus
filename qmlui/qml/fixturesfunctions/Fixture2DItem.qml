@@ -33,14 +33,16 @@ Rectangle
     width: (gridCellSize * mmWidth) / gridUnits
     height: (gridCellSize * mmHeight) / gridUnits
 
-    color: "#2A2A2A"
-    border.width: isSelected ? 2 : 1
+    color: hasIcon ? "transparent" : "#2A2A2A"
+    border.width: isSelected ? 2 : (hasIcon ? 0 : 1)
     border.color: isSelected ? UISettings.selection : UISettings.fgLight
 
     //Drag.active: fxMouseArea.drag.active
 
     property int itemID: fixtureManager.invalidFixture()
     property string fixtureName: ""
+    /** DMX address shown in front of the custom icon */
+    property string fixtureAddress: ""
 
     property real gridCellSize: View2D.cellPixels
     property real gridUnits: View2D.gridUnits === MonitorProperties.Meters ? 1000.0 : 304.8
@@ -59,6 +61,25 @@ Rectangle
     property int tiltMaxDegrees: 0
 
     property bool isSelected: false
+
+    /** URL of a custom image used to render this fixture. Empty = default look */
+    property string iconSource: ""
+    /** Scale of the custom icon in percent of the reference size (can exceed the fixture box) */
+    property int iconScale: 100
+    /** Reference size of a custom icon at 100%, in millimeters, and in pixels */
+    readonly property real iconReferenceMm: 300
+    readonly property real iconReferencePx: (gridCellSize * iconReferenceMm) / gridUnits
+    readonly property bool hasIcon: iconSource !== "" && iconImage.status !== Image.Error
+
+    /** Fixtures with an icon show a single light color on the icon (fill or dot).
+     *  With several heads, the brightest head gives the color */
+    readonly property bool fillIcon: hasIcon
+    property color iconTint: "black"
+
+    /** Show the light color as a dot instead of filling the icon (2D view preference) */
+    readonly property bool dotMode: View2D ? View2D.iconColorMode === 1 : false
+    property var iconDot: (hasIcon && View2D) ? View2D.iconDot(iconSource) : null
+    property real iconTintLevel: 0
     property bool showLabel: false
 
     onWidthChanged: calculateHeadSize();
@@ -104,6 +125,31 @@ Rectangle
         headsBox.width = hHeadsWidth + (hSpacing * (columns - 1))
         headsBox.height = (headSide + 2) * rows
         //console.log("size: " + width + " x " + height + ", head size: " + headSide + ", spacing: " + hSpacing)
+    }
+
+    // the icon shows the color and intensity of the brightest head
+    // (intensity combined with the brightness of its color)
+    function updateIconTint()
+    {
+        var bestScore = -1
+        var bestLevel = 0
+        var bestColor = "black"
+        for (var i = 0; i < headsRepeater.count; i++)
+        {
+            var head = headsRepeater.itemAt(i)
+            if (!head)
+                continue
+            var c = head.headColor1
+            var score = head.intensity * Math.max(c.r, c.g, c.b)
+            if (score > bestScore)
+            {
+                bestScore = score
+                bestLevel = head.intensity
+                bestColor = c
+            }
+        }
+        iconTintLevel = bestLevel
+        iconTint = bestColor
     }
 
     function setHeadIntensity(headIndex, intensity)
@@ -172,6 +218,110 @@ Rectangle
             headItem.goboSource = "file:/" + resource
     }
 
+    // light color, shaped like the icon silhouette
+    Canvas
+    {
+        id: iconTintLayer
+        x: iconImage.x + (iconImage.width - iconImage.paintedWidth) / 2
+        y: iconImage.y + (iconImage.height - iconImage.paintedHeight) / 2
+        width: Math.max(iconImage.paintedWidth, 1)
+        height: Math.max(iconImage.paintedHeight, 1)
+        visible: fixtureItem.fillIcon && !fixtureItem.dotMode
+        opacity: fixtureItem.iconTintLevel * 0.85
+        contextType: "2d"
+
+        property string maskUrl: fixtureItem.hasIcon && !fixtureItem.dotMode ?
+                                     "image://iconmask/" + encodeURIComponent(fixtureItem.iconSource) : ""
+        property color tint: fixtureItem.iconTint
+
+        onMaskUrlChanged:
+        {
+            if (maskUrl !== "" && !isImageLoaded(maskUrl))
+                loadImage(maskUrl)
+            else
+                requestPaint()
+        }
+        onImageLoaded: requestPaint()
+        onTintChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+
+        onPaint:
+        {
+            var ctx = getContext("2d")
+            ctx.reset()
+            if (maskUrl === "" || !isImageLoaded(maskUrl))
+                return
+            ctx.drawImage(maskUrl, 0, 0, width, height)
+            ctx.globalCompositeOperation = "source-in"
+            ctx.fillStyle = tint
+            ctx.fillRect(0, 0, width, height)
+        }
+    }
+
+    // light color as a dot, centered in the largest free area of the icon
+    Rectangle
+    {
+        id: iconDotItem
+        property real pw: iconImage.paintedWidth
+        property real ph: iconImage.paintedHeight
+        property real px: iconImage.x + (iconImage.width - pw) / 2
+        property real py: iconImage.y + (iconImage.height - ph) / 2
+        property bool dotValid: fixtureItem.iconDot !== null && fixtureItem.iconDot.valid === true
+
+        visible: fixtureItem.fillIcon && fixtureItem.dotMode && dotValid
+        width: dotValid ? fixtureItem.iconDot.r * pw * 2 : 0
+        height: width
+        radius: width / 2
+        x: dotValid ? px + fixtureItem.iconDot.x * pw - width / 2 : 0
+        y: dotValid ? py + fixtureItem.iconDot.y * ph - height / 2 : 0
+        color: fixtureItem.iconTint
+        opacity: fixtureItem.iconTintLevel
+        antialiasing: true
+    }
+
+    // custom fixture icon outline, drawn over the light color
+    Image
+    {
+        id: iconImage
+        anchors.centerIn: parent
+        // the icon size doesn't depend on the fixture definition dimensions:
+        // at 100% the largest side of the icon is iconReferenceMm long
+        width: fixtureItem.iconReferencePx * fixtureItem.iconScale / 100
+        height: width
+        visible: fixtureItem.hasIcon
+        source: fixtureItem.iconSource
+        fillMode: Image.PreserveAspectFit
+        sourceSize: Qt.size(Math.max(width, 1) * 2, Math.max(height, 1) * 2)
+        smooth: true
+        mipmap: true
+        asynchronous: true
+    }
+
+    // DMX address in amber, in front of the custom icon (below the lens side at 0 degrees).
+    // It follows the fixture direction but the text always stays upright
+    Text
+    {
+        id: addressText
+        visible: fixtureItem.hasIcon && fixtureItem.fixtureAddress !== ""
+        property real pw: iconImage.paintedWidth
+        property real ph: iconImage.paintedHeight
+        property real iconBottom: iconImage.y + (iconImage.height + ph) / 2
+        // distance between the icon and the text center, so that a rotated text never overlaps
+        property real gap: Math.max(width, height) / 2 + ph * 0.06
+        x: iconImage.x + iconImage.width / 2 - width / 2
+        y: iconBottom + gap - height / 2
+        rotation: -fixtureItem.rotation
+        text: fixtureItem.fixtureAddress
+        color: "#FFBF00"
+        style: Text.Outline
+        styleColor: "black"
+        font.family: UISettings.robotoFontName
+        font.bold: true
+        font.pixelSize: Math.max(7, Math.max(pw, ph) * 0.26)
+        z: 2
+    }
+
     Grid
     {
         id: headsBox
@@ -197,9 +347,10 @@ Rectangle
 
                     width: fixtureItem.headSide
                     height: width
-                    color: "black"
+                    // with a custom icon, an unlit head is invisible so the icon shows through
+                    color: fixtureItem.hasIcon ? "transparent" : "black"
                     radius: fixtureItem.headSide / 2
-                    border.width: 1
+                    border.width: fixtureItem.hasIcon ? 0 : 1
                     border.color: "#AAA"
 
                     function setShutter(type, low, high)
@@ -209,14 +360,21 @@ Rectangle
 
                     ShutterAnimator { id: sAnimator }
 
+                    // the brightest head drives the icon color
+                    onIntensityChanged: fixtureItem.updateIconTint()
+                    onHeadColor1Changed: fixtureItem.updateIconTint()
+
                     MultiColorBox
                     {
-                        x: 1
-                        y: 1
-                        width: parent.width - 2
-                        height: parent.height - 2
-                        radius: parent.radius - 2
-                        opacity: headDelegate.intensity
+                        visible: !fixtureItem.fillIcon
+                        // with a custom icon, keep the light spot smaller so the icon outline stays visible
+                        property real inset: fixtureItem.hasIcon ? parent.width * 0.18 : 1
+                        x: inset
+                        y: inset
+                        width: parent.width - (inset * 2)
+                        height: parent.height - (inset * 2)
+                        radius: width / 2
+                        opacity: fixtureItem.hasIcon ? headDelegate.intensity * 0.75 : headDelegate.intensity
                         biColor: headDelegate.isWheelColor
                         primary: headDelegate.headColor1
                         secondary: headDelegate.headColor2
