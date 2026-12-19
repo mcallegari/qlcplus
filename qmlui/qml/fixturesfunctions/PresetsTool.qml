@@ -26,7 +26,7 @@ Rectangle
 {
     id: toolRoot
     width: UISettings.bigItemHeight * 3
-    height: presetsArea.height + (showPalette ? paletteBox.height : 0)
+    height: dragTopBar.height + presetsArea.height + (showPalette ? paletteBox.height : 0)
     color: UISettings.bgStrong
     border.color: UISettings.bgLight
     border.width: 2
@@ -46,6 +46,7 @@ Rectangle
 
     signal presetSelected(QLCCapability cap, int fxID, int chIdx, int value)
     signal valueChanged(int value)
+    signal close()
 
     function updatePresets(presetModel)
     {
@@ -60,9 +61,51 @@ Rectangle
         onWheel: { return false }
     }
 
+    Rectangle
+    {
+        id: dragTopBar
+        width: parent.width
+        height: UISettings.listItemHeight
+        z: 10
+        gradient:
+            Gradient
+            {
+                GradientStop { position: 0; color: UISettings.toolbarStartSub }
+                GradientStop { position: 1; color: UISettings.toolbarEnd }
+            }
+
+        RobotoText
+        {
+            height: parent.height
+            anchors.horizontalCenter: parent.horizontalCenter
+            label: qsTr("Presets")
+            fontSize: UISettings.textSizeDefault
+            fontBold: true
+        }
+        // allow the tool to be dragged around
+        // by holding it on the title bar
+        MouseArea
+        {
+            anchors.fill: parent
+            preventStealing: true
+            drag.target: toolRoot.dragTarget ? toolRoot.dragTarget : toolRoot
+        }
+        GenericButton
+        {
+            width: height
+            height: parent.height
+            anchors.right: parent.right
+            border.color: UISettings.bgMedium
+            useFontawesome: true
+            label: FontAwesome.fa_xmark
+            onClicked: toolRoot.close()
+        }
+    }
+
     Item
     {
         id: presetsArea
+        y: dragTopBar.height
         width: parent.width
         height: UISettings.bigItemHeight * 3
 
@@ -128,8 +171,6 @@ Rectangle
                             id: prMouseArea
                             anchors.fill: parent
                             hoverEnabled: true
-                            drag.target: toolRoot.dragTarget ? toolRoot.dragTarget : toolRoot
-                            drag.axis: Drag.XAndYAxis
 
                             onClicked:
                             {
@@ -193,7 +234,7 @@ Rectangle
     {
         id: paletteBox
         visible: toolRoot.showPalette
-        y: presetsArea.height
+        y: presetsArea.y + presetsArea.height
         width: parent.width
         paletteType: toolRoot.paletteType
     }

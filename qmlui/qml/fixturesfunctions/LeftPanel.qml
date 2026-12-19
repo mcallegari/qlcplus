@@ -207,6 +207,7 @@ SidePanel
                     showPalette: true
                     paletteType: QLCPalette.Shutter
                     onVisibleChanged: if (visible) updatePresets(fixtureManager.shutterChannels)
+                    onClose: shutterToolButton.checked = false
                     onPresetSelected:
                         function(cap, fxID, chIdx, value)
                         {
@@ -308,6 +309,7 @@ SidePanel
                     y: UISettings.bigItemHeight
                     visible: cWheelToolButton.checked
                     onVisibleChanged: if (visible) updatePresets(fixtureManager.colorWheelChannels)
+                    onClose: cWheelToolButton.checked = false
                     onPresetSelected:
                         function(cap, fxID, chIdx, value)
                         {
@@ -338,6 +340,7 @@ SidePanel
                     y: UISettings.bigItemHeight
                     visible: goboToolButton.checked
                     onVisibleChanged: if (visible) updatePresets(fixtureManager.goboChannels)
+                    onClose: goboToolButton.checked = false
                     onPresetSelected:
                         function(cap, fxID, chIdx, value)
                         {
