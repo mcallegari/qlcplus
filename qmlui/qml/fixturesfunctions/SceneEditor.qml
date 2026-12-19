@@ -44,6 +44,14 @@ Rectangle
 
     CustomPopupDialog
     {
+        id: pasteConfirmPopup
+        title: qsTr("Paste values")
+        message: ""
+        onAccepted: sceneEditor.pasteSceneContent()
+    }
+
+    CustomPopupDialog
+    {
         id: deleteItemsPopup
         title: qsTr("Delete items")
         message: qsTr("Are you sure you want to remove the selected items?")
@@ -224,6 +232,35 @@ Rectangle
                             sideLoader.source = ""
                             sideLoader.visible = false
                         }
+                    }
+                }
+
+                IconButton
+                {
+                    id: copySceneButton
+                    width: height
+                    height: UISettings.iconSizeMedium
+                    faSource: FontAwesome.fa_copy
+                    faColor: UISettings.fgMain
+                    tooltip: qsTr("Copy all the values of this scene")
+                    onClicked: sceneEditor.copySceneContent()
+                }
+
+                IconButton
+                {
+                    id: pasteSceneButton
+                    width: height
+                    height: UISettings.iconSizeMedium
+                    faSource: FontAwesome.fa_paste
+                    faColor: UISettings.fgMain
+                    enabled: sceneEditor ? sceneEditor.hasSceneClipboard : false
+                    tooltip: qsTr("Replace the content of this scene with the copied values")
+                    onClicked:
+                    {
+                        pasteConfirmPopup.message =
+                            qsTr("The content of the scene \"%1\" will be replaced\nby the values copied from \"%2\". Continue?")
+                                .arg(sceneEditor.functionName).arg(sceneEditor.sceneClipboardName())
+                        pasteConfirmPopup.open()
                     }
                 }
 
