@@ -1042,7 +1042,15 @@ void SceneEditor::selectCurrentPageFixture()
         contextManager->setFixtureIDSelection(target.fxi, true);
     }
 
-    /** Highlight the Fixture in the side panel component list too */
+    highlightFixture(target.fxi);
+}
+
+void SceneEditor::highlightFixture(quint32 fxID)
+{
+    if (m_scene == nullptr)
+        return;
+
+    /** Highlight the Fixture in the side panel component list */
     for (int i = 0; i < m_componentList->rowCount(); i++)
     {
         QVariantMap dataMap = m_componentList->itemAt(i).toMap();
@@ -1050,14 +1058,14 @@ void SceneEditor::selectCurrentPageFixture()
             continue;
 
         Fixture *fixture = dataMap["cRef"].value<Fixture *>();
-        bool selected = (fixture != nullptr && fixture->id() == target.fxi);
+        bool selected = (fixture != nullptr && fixture->id() == fxID);
 
         m_componentList->setDataWithRole(m_componentList->index(i, 0, QModelIndex()),
                                          "isSelected", selected);
     }
 
     /** ...and scroll the bottom panel to it */
-    setFixtureSelection(target.fxi);
+    setFixtureSelection(fxID);
 }
 
 void SceneEditor::applyFaderValue(int faderIndex, uchar value)

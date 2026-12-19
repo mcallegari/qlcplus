@@ -742,6 +742,9 @@ void ContextManager::setItemSelection(quint32 itemID, bool enable, int keyModifi
         setFixtureSelection(itemID, -1, enable);
     }
     setLastClickedType(App::FixtureDragItem);
+
+    if (enable)
+        emit fixtureItemClicked(fxID);
 }
 
 void ContextManager::setFixtureSelection(quint32 itemID, int headIndex, bool enable)
