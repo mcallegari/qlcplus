@@ -18,6 +18,7 @@
 */
 
 #include <QDebug>
+#include <QSettings>
 #include <QByteArray>
 #include <QQuickItem>
 #include <QQmlContext>
@@ -29,6 +30,9 @@
 #include "monitorproperties.h"
 #include "doc.h"
 
+#define SETTINGS_DMX_SHOWADDRESSES     "dmxview/showaddresses"
+#define SETTINGS_DMX_RELATIVEADDRESSES "dmxview/relativeaddresses"
+
 MainViewDMX::MainViewDMX(QQuickView *view, Doc *doc, QObject *parent)
     : PreviewContext(view, doc, "DMX", parent)
     , m_showAddresses(false)
@@ -36,6 +40,10 @@ MainViewDMX::MainViewDMX(QQuickView *view, Doc *doc, QObject *parent)
 {
     setContextResource("qrc:/DMXView.qml");
     setContextTitle(tr("DMX View"));
+
+    QSettings settings;
+    m_showAddresses = settings.value(SETTINGS_DMX_SHOWADDRESSES, false).toBool();
+    m_relativeAddresses = settings.value(SETTINGS_DMX_RELATIVEADDRESSES, false).toBool();
 
     fixtureComponent = new QQmlComponent(m_view->engine(), QUrl("qrc:/FixtureDMXItem.qml"));
     if (fixtureComponent->isError())
@@ -111,6 +119,23 @@ void MainViewDMX::createFixtureItem(quint32 fxID)
         monProps->setFixturePosition(fxID, 0, 0, QVector3D(0, 0, 0));
 
     newFixtureItem->setParentItem(contextItem());
+
+    // keep the items sorted by universe and DMX address
+    quint64 newKey = (quint64(fixture->universe()) << 32) | fixture->address();
+    for (QQuickItem *child : contextItem()->childItems())
+    {
+        if (child == newFixtureItem)
+            continue;
+        Fixture *other = child->property("fixtureObj").value<Fixture *>();
+        if (other == nullptr)
+            continue;
+        quint64 otherKey = (quint64(other->universe()) << 32) | other->address();
+        if (otherKey > newKey)
+        {
+            newFixtureItem->stackBefore(child);
+            break;
+        }
+    }
     newFixtureItem->setProperty("fixtureObj", QVariant::fromValue(fixture));
     bool isVisible = !(itemFlags & MonitorProperties::HiddenFlag) &&
                      (m_universeFilter == Universe::invalid() || fixture->universe() == m_universeFilter);
@@ -211,6 +236,8 @@ void MainViewDMX::setShowAddresses(bool showAddresses)
         return;
 
     m_showAddresses = showAddresses;
+    QSettings settings;
+    settings.setValue(SETTINGS_DMX_SHOWADDRESSES, m_showAddresses);
     emit showAddressesChanged(m_showAddresses);
 }
 
@@ -225,6 +252,8 @@ void MainViewDMX::setRelativeAddresses(bool relativeAddresses)
         return;
 
     m_relativeAddresses = relativeAddresses;
+    QSettings settings;
+    settings.setValue(SETTINGS_DMX_RELATIVEADDRESSES, m_relativeAddresses);
     emit relativeAddressesChanged(m_relativeAddresses);
 }
 
