@@ -102,7 +102,7 @@
   <Group Byte="1">Beam</Group>
   <Capability Min="0" Max="255">Shutter C In/Out</Capability>
  </Channel>
- <Channel Name="Shutter D In/Out 3">
+ <Channel Name="Shutter D In/Out">
   <Group Byte="1">Beam</Group>
   <Capability Min="0" Max="255">Shutter D In/Out</Capability>
  </Channel>
@@ -135,13 +135,13 @@
   <Group Byte="0">Nothing</Group>
   <Capability Min="0" Max="255">External DMX output (e.g. color changer) (Channel 1)</Capability>
  </Channel>
- <Channel Name="External DMX output (e.g. color changer) (Channe 2)">
+ <Channel Name="External DMX output (e.g. color changer) (Channel 2)">
   <Group Byte="0">Nothing</Group>
   <Capability Min="0" Max="255">External DMX output (e.g. color changer) (Channel 2)</Capability>
  </Channel>
  <Channel Name="External DMX output (e.g. color changer) (Channel 3)">
   <Group Byte="0">Nothing</Group>
-  <Capability Min="0" Max="255">External DMX output (e.g. color changer) (Channel 1)</Capability>
+  <Capability Min="0" Max="255">External DMX output (e.g. color changer) (Channel 3)</Capability>
  </Channel>
  <Channel Name="External DMX output (e.g. color changer) (Channel 4)">
   <Group Byte="0">Nothing</Group>
@@ -182,7 +182,7 @@
   <Channel Number="15">Shutter D Rotation/Index Fine</Channel>
   <Channel Number="16">Shutter B In/Out</Channel>
   <Channel Number="17">Shutter C In/Out</Channel>
-  <Channel Number="18">Shutter D In/Out 3</Channel>
+  <Channel Number="18">Shutter D In/Out</Channel>
   <Channel Number="19">Shutter All rotation offset Coarse</Channel>
   <Channel Number="20">Shutter All rotation offset Fine</Channel>
   <Channel Number="21">Gobo 1 rotation Coarse</Channel>
@@ -191,7 +191,7 @@
   <Channel Number="24">Iris fine, or fine rotation of Gobo 2</Channel>
   <Channel Number="25">External dimmer (optional)</Channel>
   <Channel Number="26">External DMX output (e.g. color changer) (Channel 1)</Channel>
-  <Channel Number="27">External DMX output (e.g. color changer) (Channe 2)</Channel>
+  <Channel Number="27">External DMX output (e.g. color changer) (Channel 2)</Channel>
   <Channel Number="28">External DMX output (e.g. color changer) (Channel 3)</Channel>
   <Channel Number="29">External DMX output (e.g. color changer) (Channel 4)</Channel>
   <Channel Number="30">External DMX output (e.g. color changer) (Channel 5)</Channel>
