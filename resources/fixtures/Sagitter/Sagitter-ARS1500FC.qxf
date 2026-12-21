@@ -11,7 +11,7 @@
  <Type>Smoke</Type>
  <Channel Name="Smoke">
   <Group Byte="0">Effect</Group>
-  <Capability Min="0" Max="9">No funcion</Capability>
+  <Capability Min="0" Max="9">No function</Capability>
   <Capability Min="10" Max="255">Smoke output</Capability>
  </Channel>
  <Channel Name="Dimmer" Preset="IntensityMasterDimmer"/>

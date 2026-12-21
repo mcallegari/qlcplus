@@ -22,7 +22,7 @@
  </Channel>
  <Channel Name="Speed/Sound Control">
   <Group Byte="0">Speed</Group>
-  <Capability Min="0" Max="250" Preset="SlowToFast">Speed Automaitc Show</Capability>
+  <Capability Min="0" Max="250" Preset="SlowToFast">Speed Automatic Show</Capability>
   <Capability Min="251" Max="255">Sound Control</Capability>
  </Channel>
  <Channel Name="Derby Color">

@@ -76,7 +76,7 @@
   <Group Byte="0">Maintenance</Group>
   <Capability Min="0" Max="7">No function</Capability>
   <Capability Min="8" Max="27">Blackout while pan/tilt moving</Capability>
-  <Capability Min="28" Max="47">Blsckout while moving Gobo wheel</Capability>
+  <Capability Min="28" Max="47">Blackout while moving Gobo wheel</Capability>
   <Capability Min="48" Max="67">Disable Blackout while pan/tilt/moving gobo wheel</Capability>
   <Capability Min="68" Max="87">Blackout while moving color wheel</Capability>
   <Capability Min="88" Max="107">Disable Blackout while pan/tilt/moving color wheel</Capability>

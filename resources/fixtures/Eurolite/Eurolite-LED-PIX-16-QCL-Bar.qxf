@@ -72,7 +72,7 @@
  <Channel Name="Direction Forwards">
   <Group Byte="0">Intensity</Group>
   <Capability Min="0" Max="127">Run Direction Forwards</Capability>
-  <Capability Min="128" Max="255">Run Direction Backards</Capability>
+  <Capability Min="128" Max="255">Run Direction Backwards</Capability>
  </Channel>
  <Channel Name="R1/R2/R3/R4 Dimmer">
   <Group Byte="0">Intensity</Group>

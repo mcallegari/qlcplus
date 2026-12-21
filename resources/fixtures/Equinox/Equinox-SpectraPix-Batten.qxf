@@ -50,7 +50,7 @@
  <Channel Name="Program">
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="9">No Function</Capability>
-  <Capability Min="10" Max="13">Static Color (use channnel 2 for Color Setection)</Capability>
+  <Capability Min="10" Max="13">Static Color (use channel 2 for Color Selection)</Capability>
   <Capability Min="14" Max="17">Buit-in Program 1</Capability>
   <Capability Min="18" Max="21">Buit-in Program 2</Capability>
   <Capability Min="22" Max="25">Buit-in Program 3</Capability>

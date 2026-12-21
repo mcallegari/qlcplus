@@ -86,7 +86,7 @@
   <Capability Min="246" Max="249">Gobo 16 Slow Swining</Capability>
   <Capability Min="250" Max="250">Gobo 16 Fast Swining</Capability>
   <Capability Min="251" Max="251">Gobo 17 Slow Swining</Capability>
-  <Capability Min="252" Max="255">Gobo 17 Fast Swinig</Capability>
+  <Capability Min="252" Max="255">Gobo 17 Fast Swing</Capability>
  </Channel>
  <Channel Name="Prism">
   <Group Byte="0">Prism</Group>

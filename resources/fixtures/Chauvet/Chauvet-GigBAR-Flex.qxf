@@ -85,7 +85,7 @@
  </Channel>
  <Channel Name="Strobe Patterns">
   <Group Byte="0">Effect</Group>
-  <Capability Min="0" Max="9">Blackoout</Capability>
+  <Capability Min="0" Max="9">Blackout</Capability>
   <Capability Min="10" Max="29">Auto 1</Capability>
   <Capability Min="30" Max="50">Auto 2</Capability>
   <Capability Min="51" Max="69">Auto 3</Capability>

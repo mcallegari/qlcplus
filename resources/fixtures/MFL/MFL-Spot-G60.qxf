@@ -72,7 +72,7 @@
   <Capability Min="71" Max="89">Enable Blackout White Pan/Tilt Move</Capability>
   <Capability Min="90" Max="109">Disable Blackout While Pan/Tilt Move</Capability>
   <Capability Min="110" Max="129">Enable Blackout While Color Wheel Move</Capability>
-  <Capability Min="130" Max="149">Disable Blacout While Color Wheel Move</Capability>
+  <Capability Min="130" Max="149">Disable Blackout While Color Wheel Move</Capability>
   <Capability Min="150" Max="169">Enable Blackout While Pattern Plate Move</Capability>
   <Capability Min="170" Max="189">Disable Blackout While Pattern Plate Move</Capability>
   <Capability Min="190" Max="199">No function</Capability>

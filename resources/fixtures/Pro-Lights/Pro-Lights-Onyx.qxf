@@ -53,7 +53,7 @@
   <Capability Min="185" Max="197" Preset="ColorMacro" Res1="#7de3ff">Indexed with bounce sky blue</Capability>
   <Capability Min="198" Max="210" Preset="ColorMacro" Res1="#ffaa00">Indexed with bounce orange</Capability>
   <Capability Min="211" Max="223" Preset="ColorMacro" Res1="#ff00ff">Indexed with bounce magenta</Capability>
-  <Capability Min="224" Max="239">Forward wheel spind stop to fast</Capability>
+  <Capability Min="224" Max="239">Forward wheel spin stop to fast</Capability>
   <Capability Min="240" Max="255">Reverse wheel spin stop to fast</Capability>
  </Channel>
  <Channel Name="Gobo">
@@ -93,7 +93,7 @@
   <Capability Min="191" Max="201" Preset="GoboShakeMacro" Res1="Chauvet/gobo00036.svg">Indexed with shake gobo 9</Capability>
   <Capability Min="202" Max="212" Preset="GoboShakeMacro" Res1="GLP/gobo00014.svg">Indexed with shake gobo 10</Capability>
   <Capability Min="213" Max="223" Preset="GoboShakeMacro" Res1="Chauvet/gobo00023.svg">Indexed with shake gobo 11</Capability>
-  <Capability Min="224" Max="239">Forward wheel spind stop to fast</Capability>
+  <Capability Min="224" Max="239">Forward wheel spin stop to fast</Capability>
   <Capability Min="240" Max="255">Reverse wheel spin stop to fast</Capability>
  </Channel>
  <Channel Name="Prism &amp; Prism Rotation">

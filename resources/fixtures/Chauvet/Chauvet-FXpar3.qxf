@@ -26,7 +26,7 @@
   <Capability Min="22" Max="37" Preset="ColorMacro" Res1="#00ff00">Green</Capability>
   <Capability Min="38" Max="53" Preset="ColorMacro" Res1="#0000ff">Blue</Capability>
   <Capability Min="54" Max="69" Preset="ColorMacro" Res1="#ffff00">Red + Green (Yellow)</Capability>
-  <Capability Min="70" Max="101" Preset="ColorMacro" Res1="#ff00ff">Red + Blue (Magneta)</Capability>
+  <Capability Min="70" Max="101" Preset="ColorMacro" Res1="#ff00ff">Red + Blue (Magenta)</Capability>
   <Capability Min="102" Max="117" Preset="ColorMacro" Res1="#00ffff">Green + Blue (Cyan)</Capability>
   <Capability Min="118" Max="133" Preset="ColorMacro" Res1="#ffffff">Red + Green + Blue (White)</Capability>
   <Capability Min="134" Max="149">Auto Program 1</Capability>

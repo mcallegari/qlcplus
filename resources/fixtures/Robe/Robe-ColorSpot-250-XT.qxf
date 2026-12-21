@@ -23,7 +23,7 @@
   <Group Byte="0">Maintenance</Group>
   <Capability Min="0" Max="127">Fan Speed Max to Min</Capability>
   <Capability Min="128" Max="139">Lamp On/Reset</Capability>
-  <Capability Min="140" Max="229">No Funtction</Capability>
+  <Capability Min="140" Max="229">No Function</Capability>
   <Capability Min="230" Max="239">Lamp Off (3 sec)</Capability>
   <Capability Min="240" Max="255">No function</Capability>
  </Channel>

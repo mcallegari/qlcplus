@@ -102,7 +102,7 @@
   <Capability Min="63" Max="64">SMOOTH 20</Capability>
   <Capability Min="65" Max="74">GAMMA CORRECTION QUADRATIC (DEFAULT)</Capability>
   <Capability Min="75" Max="84">GAMMA CORRECTION LINEAR</Capability>
-  <Capability Min="85" Max="104">Ouput Frequency 610 Hz (DEFAULT)</Capability>
+  <Capability Min="85" Max="104">Output Frequency 610 Hz (DEFAULT)</Capability>
   <Capability Min="105" Max="105">Output Frequency 800 Hz</Capability>
   <Capability Min="106" Max="106">Output Frequency 1000Hz</Capability>
   <Capability Min="107" Max="107">Output Frequency 1500Hz</Capability>

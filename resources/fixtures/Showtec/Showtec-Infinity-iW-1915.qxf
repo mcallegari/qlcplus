@@ -201,7 +201,7 @@
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="9">No function</Capability>
   <Capability Min="10" Max="14">Blackout during Pan/Tilt movement</Capability>
-  <Capability Min="15" Max="19">Reserver</Capability>
+  <Capability Min="15" Max="19">Reserved</Capability>
   <Capability Min="20" Max="24">Reserved</Capability>
   <Capability Min="25" Max="29">Reserved</Capability>
   <Capability Min="30" Max="34">Reserved</Capability>

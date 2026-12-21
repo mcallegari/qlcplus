@@ -29,7 +29,7 @@
   <Capability Min="100" Max="109">Theatre Mode OFF</Capability>
   <Capability Min="110" Max="139">Reserved</Capability>
   <Capability Min="140" Max="149" Preset="ResetPanTilt">P/T Reset</Capability>
-  <Capability Min="150" Max="179">Reseved</Capability>
+  <Capability Min="150" Max="179">Reserved</Capability>
   <Capability Min="180" Max="189" Preset="ResetZoom">Zoom Reset</Capability>
   <Capability Min="190" Max="199">Reserved</Capability>
   <Capability Min="200" Max="209" Preset="ResetAll">Total Reset</Capability>

@@ -108,7 +108,7 @@
  <Channel Name="Motor auto">
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="7">No function</Capability>
-  <Capability Min="8" Max="255">Macro motor ato run</Capability>
+  <Capability Min="8" Max="255">Macro motor auto run</Capability>
  </Channel>
  <Channel Name="Reset">
   <Group Byte="0">Maintenance</Group>

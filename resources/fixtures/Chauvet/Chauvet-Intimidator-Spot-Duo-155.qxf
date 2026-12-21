@@ -102,7 +102,7 @@
   <Capability Min="120" Max="124">Cancel reverse tilt for head 2</Capability>
   <Capability Min="125" Max="129">Cancel reverse pan/tilt for both heads</Capability>
   <Capability Min="130" Max="135">No function</Capability>
-  <Capability Min="136" Max="175">Strone pattern 1 (Slow to fast)</Capability>
+  <Capability Min="136" Max="175">Strobe pattern 1 (Slow to fast)</Capability>
   <Capability Min="176" Max="215">Strobe pattern 2 (Slow to fast)</Capability>
   <Capability Min="216" Max="255">Strobe pattern 3 (Slow to fast)</Capability>
  </Channel>

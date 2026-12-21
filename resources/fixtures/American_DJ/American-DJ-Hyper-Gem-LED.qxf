@@ -15,7 +15,7 @@
   <Capability Min="10" Max="85">Sync. show</Capability>
   <Capability Min="86" Max="160">2-light show</Capability>
   <Capability Min="161" Max="239">4-light show</Capability>
-  <Capability Min="240" Max="255">Sound atcive</Capability>
+  <Capability Min="240" Max="255">Sound active</Capability>
  </Channel>
  <Channel Name="Chase">
   <Group Byte="0">Effect</Group>

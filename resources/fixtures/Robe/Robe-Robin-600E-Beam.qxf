@@ -70,7 +70,7 @@
   <Capability Min="182" Max="189" Preset="ColorMacro" Res1="#7f00ff">UV Filter</Capability>
   <Capability Min="190" Max="215">Fwd Rainbow &lt;&lt;&lt;</Capability>
   <Capability Min="216" Max="217">No Rotation</Capability>
-  <Capability Min="218" Max="243">Bwd Rinbow &gt;&gt;&gt;</Capability>
+  <Capability Min="218" Max="243">Bwd Rainbow &gt;&gt;&gt;</Capability>
   <Capability Min="244" Max="249">Rndm Colour Audio</Capability>
   <Capability Min="250" Max="255">Auto Rndm selection &lt;&lt;&lt;</Capability>
  </Channel>

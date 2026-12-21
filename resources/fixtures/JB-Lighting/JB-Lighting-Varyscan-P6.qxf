@@ -57,13 +57,13 @@
   <Capability Min="175" Max="175">Open</Capability>
   <Capability Min="176" Max="190">Periodic ramp open/snap shut (slow to fast)</Capability>
   <Capability Min="191" Max="191">Closed</Capability>
-  <Capability Min="192" Max="206">Random openig pulse (slow to fast)</Capability>
+  <Capability Min="192" Max="206">Random opening pulse (slow to fast)</Capability>
   <Capability Min="207" Max="207">Open</Capability>
   <Capability Min="208" Max="222">Random closing pulse (slow to fast)</Capability>
   <Capability Min="223" Max="223">Closed</Capability>
-  <Capability Min="224" Max="238">Randon snap open/ramp shut (slow to fast)</Capability>
+  <Capability Min="224" Max="238">Random snap open/ramp shut (slow to fast)</Capability>
   <Capability Min="239" Max="239">Open</Capability>
-  <Capability Min="240" Max="254">Randon ramp open/snap shut (slow to fast)</Capability>
+  <Capability Min="240" Max="254">Random ramp open/snap shut (slow to fast)</Capability>
   <Capability Min="255" Max="255">Open</Capability>
  </Channel>
  <Channel Name="Focus" Preset="BeamFocusNearFar"/>

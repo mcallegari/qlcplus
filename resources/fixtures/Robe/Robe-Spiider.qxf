@@ -87,7 +87,7 @@
   <Capability Min="61" Max="62" Preset="ColorMacro" Res1="#aaaaff">Pale Lavender</Capability>
   <Capability Min="63" Max="64" Preset="ColorMacro" Res1="#aaaaff">Special Lavender</Capability>
   <Capability Min="65" Max="66" Preset="ColorMacro" Res1="#98fb98">Pale Green</Capability>
-  <Capability Min="67" Max="68" Preset="ColorMacro" Res1="#ffaaff">Crysalis Pink</Capability>
+  <Capability Min="67" Max="68" Preset="ColorMacro" Res1="#ffaaff">Chrysalis Pink</Capability>
   <Capability Min="69" Max="70" Preset="ColorMacro" Res1="#00aaff">Bright Blue</Capability>
   <Capability Min="71" Max="72" Preset="ColorMacro" Res1="#d76a05">Apricot</Capability>
   <Capability Min="73" Max="74" Preset="ColorMacro" Res1="#ff0f0c">Bright Rose</Capability>
@@ -119,7 +119,7 @@
   <Capability Min="125" Max="126" Preset="ColorMacro" Res1="#208440">Lighter Blue</Capability>
   <Capability Min="127" Max="128" Preset="ColorMacro" Res1="#ff1f00">Madge</Capability>
   <Capability Min="129" Max="130" Preset="ColorMacro" Res1="#ff4100">Millennium Gold</Capability>
-  <Capability Min="131" Max="132" Preset="ColorMacro" Res1="#ff0512">Vaniti Fair</Capability>
+  <Capability Min="131" Max="132" Preset="ColorMacro" Res1="#ff0512">Vanity Fair</Capability>
   <Capability Min="133" Max="235">Raw DMX</Capability>
   <Capability Min="236" Max="245" Preset="GoboMacro" Res1="Others/rainbow.png">Rainbow Effect Faded (Slow to Fast)</Capability>
   <Capability Min="246" Max="255" Preset="GoboMacro" Res1="Others/rainbow.png">Rainbow Effect Stepped (Slow to Fast)</Capability>

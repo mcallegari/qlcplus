@@ -53,7 +53,7 @@
   <Capability Min="100" Max="119" Preset="ColorMacro" Res1="#ffd940">Orange</Capability>
   <Capability Min="120" Max="139" Preset="ColorMacro" Res1="#55aaff">Blue</Capability>
   <Capability Min="140" Max="159" Preset="ColorMacro" Res1="#ff55ff">Pink</Capability>
-  <Capability Min="160" Max="179" Preset="ColorMacro" Res1="#ff0062">Firefly Ligth</Capability>
+  <Capability Min="160" Max="179" Preset="ColorMacro" Res1="#ff0062">Firefly Light</Capability>
   <Capability Min="180" Max="199" Preset="ColorMacro" Res1="#d94800">Dark Orange</Capability>
   <Capability Min="200" Max="255">Slow-Fast CW</Capability>
  </Channel>
@@ -86,7 +86,7 @@
   <Capability Min="0" Max="4" Preset="RotationStop">Stop</Capability>
   <Capability Min="5" Max="127" Preset="RotationClockwiseSlowToFast">Slow-Fast CW</Capability>
   <Capability Min="128" Max="132" Preset="RotationStop">Stop</Capability>
-  <Capability Min="133" Max="255">Slow-FAst CCW</Capability>
+  <Capability Min="133" Max="255">Slow-Fast CCW</Capability>
  </Channel>
  <Channel Name="Zoom">
   <Group Byte="0">Beam</Group>

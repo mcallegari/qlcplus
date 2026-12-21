@@ -11,7 +11,7 @@
  <Type>Fan</Type>
  <Channel Name="Safety">
   <Group Byte="0">Maintenance</Group>
-  <Capability Min="0" Max="99">disbale</Capability>
+  <Capability Min="0" Max="99">disable</Capability>
   <Capability Min="100" Max="154">enable</Capability>
   <Capability Min="155" Max="255">disable</Capability>
  </Channel>

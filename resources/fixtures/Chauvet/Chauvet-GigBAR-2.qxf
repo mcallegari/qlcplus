@@ -185,7 +185,7 @@
   <Capability Min="20" Max="29">Derby Lights on ONLY</Capability>
   <Capability Min="30" Max="39">Laser on ONLY</Capability>
   <Capability Min="40" Max="49">Strobes on ONLY</Capability>
-  <Capability Min="50" Max="59">Auto Pars amd Derby Lights ONLY</Capability>
+  <Capability Min="50" Max="59">Auto Pars and Derby Lights ONLY</Capability>
   <Capability Min="60" Max="69">Auto Pars and Laser ONLY</Capability>
   <Capability Min="70" Max="79">Auto Pars and Strobes ONLY</Capability>
   <Capability Min="80" Max="89">Auto Derby Lights and Laser ONLY</Capability>

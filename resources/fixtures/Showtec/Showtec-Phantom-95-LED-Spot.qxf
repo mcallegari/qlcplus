@@ -80,7 +80,7 @@
   <Capability Min="0" Max="7">Not functional</Capability>
   <Capability Min="8" Max="15">Blackout during pan/tilt movement</Capability>
   <Capability Min="16" Max="23">Blackout during color wheel movement</Capability>
-  <Capability Min="24" Max="31">Blackout during gobo color aheel movement</Capability>
+  <Capability Min="24" Max="31">Blackout during gobo color wheel movement</Capability>
   <Capability Min="32" Max="39">Disabled blackout during pan/tilt/color wheel movement</Capability>
   <Capability Min="40" Max="47">Disabled blackout during pan/tilt/gobo wheel movement</Capability>
   <Capability Min="48" Max="55">Disabled blackout during pan/tilt/gobo wheel/color wheel movement</Capability>

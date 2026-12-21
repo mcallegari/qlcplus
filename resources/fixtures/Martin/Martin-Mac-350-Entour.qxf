@@ -256,7 +256,7 @@
   <Capability Min="100" Max="104">No function</Capability>
   <Capability Min="105" Max="109">Dimmer Curve SQR</Capability>
   <Capability Min="110" Max="114">No function</Capability>
-  <Capability Min="115" Max="119">Dimmer curv ISQR</Capability>
+  <Capability Min="115" Max="119">Dimmer curve ISQR</Capability>
   <Capability Min="120" Max="124">No function</Capability>
   <Capability Min="125" Max="129">Dimmer Curve SCUR</Capability>
   <Capability Min="130" Max="134">No function</Capability>

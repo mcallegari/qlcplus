@@ -94,7 +94,7 @@
  <Channel Name="Fixture Control">
   <Group Byte="0">Maintenance</Group>
   <Capability Min="0" Max="9">No function</Capability>
-  <Capability Min="10" Max="14">Reset enttire fixture</Capability>
+  <Capability Min="10" Max="14">Reset entire fixture</Capability>
   <Capability Min="15" Max="19">No function</Capability>
   <Capability Min="20" Max="24">Reset effects only</Capability>
   <Capability Min="25" Max="29">No function</Capability>
@@ -118,7 +118,7 @@
   <Capability Min="115" Max="119">Dimmer curve = ISQR</Capability>
   <Capability Min="120" Max="124">No function</Capability>
   <Capability Min="125" Max="129">Dimmer curve = SCUR</Capability>
-  <Capability Min="130" Max="249">No function, resurved for future use</Capability>
+  <Capability Min="130" Max="249">No function, reserved for future use</Capability>
   <Capability Min="250" Max="255">Illuminate display</Capability>
  </Channel>
  <Channel Name="No function" Preset="NoFunction"/>

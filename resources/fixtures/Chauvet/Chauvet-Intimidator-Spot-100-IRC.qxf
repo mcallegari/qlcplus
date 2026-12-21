@@ -65,7 +65,7 @@
   <Capability Min="68" Max="87">Blackout while moving color wheel</Capability>
   <Capability Min="88" Max="107">Disable blackout while panning/tilting/moving color wheel</Capability>
   <Capability Min="108" Max="127">Disable blackout while moving gobo/color wheel</Capability>
-  <Capability Min="128" Max="147">Diable blackout while moving all options</Capability>
+  <Capability Min="128" Max="147">Disable blackout while moving all options</Capability>
   <Capability Min="148" Max="167" Preset="ResetPan">Reset pan</Capability>
   <Capability Min="168" Max="187" Preset="ResetTilt">Reset tilt</Capability>
   <Capability Min="188" Max="207" Preset="ResetColor">Reset color wheel</Capability>

@@ -83,7 +83,7 @@
   <Capability Min="135" Max="159">R57 - Lavander</Capability>
   <Capability Min="160" Max="184">R55 - lilac</Capability>
   <Capability Min="185" Max="209">R4790 - calcolor 90 magenta</Capability>
-  <Capability Min="210" Max="234">R92 - turquise</Capability>
+  <Capability Min="210" Max="234">R92 - turquoise</Capability>
   <Capability Min="235" Max="255">R370 - italian blue</Capability>
  </Channel>
  <Channel Name="White Tone">

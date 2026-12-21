@@ -28,7 +28,7 @@
   <Capability Min="21" Max="25">Dim curve: linear</Capability>
   <Capability Min="26" Max="30">Dim curve: square</Capability>
   <Capability Min="31" Max="35">Dim curve: inverse square</Capability>
-  <Capability Min="36" Max="40">Dim curve: s-cuve</Capability>
+  <Capability Min="36" Max="40">Dim curve: s-curve</Capability>
   <Capability Min="41" Max="60">No function</Capability>
   <Capability Min="61" Max="65">Dim behavior: led</Capability>
   <Capability Min="66" Max="70">Dim behavior: halogen</Capability>

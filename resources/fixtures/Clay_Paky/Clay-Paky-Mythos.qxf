@@ -207,7 +207,7 @@
   <Capability Min="16" Max="45">Zoom IN Faded</Capability>
   <Capability Min="46" Max="75">Zoom OUT Faded</Capability>
   <Capability Min="76" Max="105">Zoom IN OUT</Capability>
-  <Capability Min="106" Max="135">Stanby black 1</Capability>
+  <Capability Min="106" Max="135">Standby black 1</Capability>
   <Capability Min="136" Max="165">Zoom IN Faded Random</Capability>
   <Capability Min="166" Max="195">Zoom OUT Faded Random</Capability>
   <Capability Min="196" Max="225">Zoom IN OUT Random</Capability>

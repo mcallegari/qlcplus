@@ -79,7 +79,7 @@
   <Capability Min="94" Max="96" Preset="ResetMotors">Shutter/dimmer motor reset</Capability>
   <Capability Min="97" Max="99" Preset="RotationStop">No rotation</Capability>
   <Capability Min="100" Max="119">Internal program 1</Capability>
-  <Capability Min="120" Max="139">Internal progarm 2</Capability>
+  <Capability Min="120" Max="139">Internal program 2</Capability>
   <Capability Min="140" Max="159">Internal program 3</Capability>
   <Capability Min="160" Max="179">Internal program 4</Capability>
   <Capability Min="180" Max="199">Internal program 5</Capability>

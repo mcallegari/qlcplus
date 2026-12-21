@@ -11,7 +11,7 @@
  <Type>Hazer</Type>
  <Channel Name="Fog">
   <Group Byte="0">Effect</Group>
-  <Capability Min="0" Max="0">No Fucntion</Capability>
+  <Capability Min="0" Max="0">No Function</Capability>
   <Capability Min="1" Max="255">Adjust Fog Output</Capability>
  </Channel>
  <Channel Name="Dimmer" Preset="IntensityDimmer"/>

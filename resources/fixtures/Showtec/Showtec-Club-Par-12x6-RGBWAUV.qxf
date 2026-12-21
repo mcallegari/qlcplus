@@ -19,7 +19,7 @@
  <Channel Name="Strobe">
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="12" Preset="ShutterOpen">Closed</Capability>
-  <Capability Min="13" Max="255" Preset="StrobeSlowToFast">Strobe flash frequancy, from slow to fast</Capability>
+  <Capability Min="13" Max="255" Preset="StrobeSlowToFast">Strobe flash frequency, from slow to fast</Capability>
  </Channel>
  <Channel Name="Built-in Programs">
   <Group Byte="0">Effect</Group>

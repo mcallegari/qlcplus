@@ -26,7 +26,7 @@
   <Capability Res="Others/rainbow.png" Min="156" Max="168">Red + Blue + White</Capability>
   <Capability Res="Others/rainbow.png" Min="169" Max="181">Red + Green + White</Capability>
   <Capability Res="Others/rainbow.png" Min="182" Max="194">Red + Green + Blue</Capability>
-  <Capability Res="Others/rainbow.png" Min="195" Max="207">Red + Greeen + Blue + White</Capability>
+  <Capability Res="Others/rainbow.png" Min="195" Max="207">Red + Green + Blue + White</Capability>
   <Capability Res="Others/rainbow.png" Min="208" Max="255">Colour chase</Capability>
  </Channel>
  <Channel Name="Colour 2">
@@ -46,7 +46,7 @@
   <Capability Res="Others/rainbow.png" Min="156" Max="168">Red + Blue + White</Capability>
   <Capability Res="Others/rainbow.png" Min="169" Max="181">Red + Green + White</Capability>
   <Capability Res="Others/rainbow.png" Min="182" Max="194">Red + Green + Blue</Capability>
-  <Capability Res="Others/rainbow.png" Min="195" Max="207">Red + Greeen + Blue + White</Capability>
+  <Capability Res="Others/rainbow.png" Min="195" Max="207">Red + Green + Blue + White</Capability>
   <Capability Res="Others/rainbow.png" Min="208" Max="255">Colour chase</Capability>
  </Channel>
  <Channel Name="Strobo">

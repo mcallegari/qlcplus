@@ -100,7 +100,7 @@
   <Capability Min="168" Max="175">Pan &amp; Tilt forward spin</Capability>
   <Capability Min="176" Max="183">Pan &amp; Tilt reverse spin</Capability>
   <Capability Min="184" Max="191">Pan forward spin and Tilt reverse spin</Capability>
-  <Capability Min="192" Max="199">Pan reverse spin and Tolt forward spin</Capability>
+  <Capability Min="192" Max="199">Pan reverse spin and Tilt forward spin</Capability>
   <Capability Min="200" Max="255">None</Capability>
  </Channel>
  <Channel Name="Virtual Color Wheel">

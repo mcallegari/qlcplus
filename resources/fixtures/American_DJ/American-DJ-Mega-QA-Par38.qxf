@@ -68,7 +68,7 @@
   <Capability Min="160" Max="175" Preset="ColorMacro" Res1="#ffbfff">Blue &amp; amber/Color change/Color fade/Sound active 11</Capability>
   <Capability Min="176" Max="191" Preset="ColorMacro" Res1="#ffffff">Red &amp; green &amp; blue/Color change/Color fade/Sound active 12</Capability>
   <Capability Min="192" Max="207" Preset="ColorMacro" Res1="#ffdf00">Red &amp; green &amp; amber/Color change/Color fade/Sound active 13</Capability>
-  <Capability Min="208" Max="223" Preset="ColorMacro" Res1="#ff6080">Red &amp; bue &amp; amber/Color change/Color fade/Sound active 14</Capability>
+  <Capability Min="208" Max="223" Preset="ColorMacro" Res1="#ff6080">Red &amp; blue &amp; amber/Color change/Color fade/Sound active 14</Capability>
   <Capability Min="224" Max="239" Preset="ColorMacro" Res1="#92ff92">Green &amp; blue &amp; amber/Color change/Color fade/Sound active 15</Capability>
   <Capability Min="240" Max="255" Preset="ColorMacro" Res1="#ffdf80">Red &amp; green &amp; blue &amp; amber/Color change/Color fade/Sound active 16</Capability>
  </Channel>

@@ -215,7 +215,7 @@
  </Channel>
  <Channel Name="Auto speed">
   <Group Byte="0">Speed</Group>
-  <Capability Min="0" Max="255">0-100% (only when unsing Ch.51)</Capability>
+  <Capability Min="0" Max="255">0-100% (only when using Ch.51)</Capability>
  </Channel>
  <Channel Name="Movements macros">
   <Group Byte="0">Effect</Group>
@@ -270,7 +270,7 @@
   <Capability Min="120" Max="124">Economy fan (5s activation delay)</Capability>
   <Capability Min="125" Max="129">Full fan (5s activation delay)</Capability>
   <Capability Min="130" Max="134">Auto fan (5 s activation delay)</Capability>
-  <Capability Min="135" Max="139">Fast dimmer curve (5s acitvation delay)</Capability>
+  <Capability Min="135" Max="139">Fast dimmer curve (5s activation delay)</Capability>
   <Capability Min="140" Max="144">Smooth dimmer curve (5s activation delay)</Capability>
   <Capability Min="145" Max="255">No function</Capability>
  </Channel>

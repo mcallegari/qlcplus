@@ -49,7 +49,7 @@
  <Channel Name="Strobe">
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="7" Preset="ShutterOpen">No function</Capability>
-  <Capability Min="8" Max="247" Preset="StrobeSlowToFast">Stobing Slow - Fast</Capability>
+  <Capability Min="8" Max="247" Preset="StrobeSlowToFast">Strobing Slow - Fast</Capability>
   <Capability Min="248" Max="255">Sound Active Strobing</Capability>
  </Channel>
  <Mode Name="Normal">

@@ -59,11 +59,11 @@
   <Capability Min="2" Max="3">Red</Capability>
   <Capability Min="4" Max="5">Green</Capability>
   <Capability Min="6" Max="7">Blue</Capability>
-  <Capability Min="8" Max="9">Cvan</Capability>
+  <Capability Min="8" Max="9">Cyan</Capability>
   <Capability Min="10" Max="11">Magenta</Capability>
   <Capability Min="12" Max="13">Yellow</Capability>
   <Capability Min="14" Max="15">Dirty White</Capability>
-  <Capability Min="16" Max="17">Alice Bllue</Capability>
+  <Capability Min="16" Max="17">Alice Blue</Capability>
   <Capability Min="18" Max="19">Congo Blue</Capability>
   <Capability Min="20" Max="21">Dark Steel Blue</Capability>
   <Capability Min="22" Max="23">Deep Lavender</Capability>
@@ -71,7 +71,7 @@
   <Capability Min="26" Max="27">Daylight Blue</Capability>
   <Capability Min="28" Max="29">Flame Red</Capability>
   <Capability Min="30" Max="31">Bastard Amber</Capability>
-  <Capability Min="32" Max="33">Deep Oranqe</Capability>
+  <Capability Min="32" Max="33">Deep Orange</Capability>
   <Capability Min="34" Max="35">Pale Gold</Capability>
   <Capability Min="36" Max="37">Apricot</Capability>
   <Capability Min="38" Max="39">Bright Blue</Capability>

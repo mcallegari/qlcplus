@@ -35,9 +35,9 @@
   <Capability Min="30" Max="59">Mode A5 1: Alternating colors at speed 1</Capability>
   <Capability Min="60" Max="89">Mode A5 4: Alternating colors at speed 4</Capability>
   <Capability Min="90" Max="119">Mode A5 9: Alternating colors at speed 9</Capability>
-  <Capability Min="120" Max="149">Mode A7 1: Alterating colors at speed 1</Capability>
-  <Capability Min="150" Max="179">Mode A7 4: Alterating colors at speed 4</Capability>
-  <Capability Min="180" Max="209">Mode A7 9: Alterating colors at speed 9</Capability>
+  <Capability Min="120" Max="149">Mode A7 1: Alternating colors at speed 1</Capability>
+  <Capability Min="150" Max="179">Mode A7 4: Alternating colors at speed 4</Capability>
+  <Capability Min="180" Max="209">Mode A7 9: Alternating colors at speed 9</Capability>
   <Capability Min="210" Max="239">Mode SO1: sound controlled color mode</Capability>
   <Capability Min="240" Max="249">Mode SO2: sound controlled strobe mode</Capability>
   <Capability Min="250" Max="255">Random changing sound controlled show (A1 to A7)</Capability>

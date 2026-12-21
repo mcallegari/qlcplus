@@ -15,7 +15,7 @@
  <Channel Name="Flash/strobe" Preset="ShutterStrobeSlowFast"/>
  <Channel Name="Dimming curve modes">
   <Group Byte="0">Maintenance</Group>
-  <Capability Min="0" Max="41">stamdard</Capability>
+  <Capability Min="0" Max="41">standard</Capability>
   <Capability Min="42" Max="84">stage</Capability>
   <Capability Min="85" Max="127">tv</Capability>
   <Capability Min="128" Max="170">architectural</Capability>

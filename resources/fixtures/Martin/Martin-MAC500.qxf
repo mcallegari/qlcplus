@@ -160,7 +160,7 @@
   <Capability Min="230" Max="243">Pulse Close</Capability>
   <Capability Min="244" Max="246">Random Pulse Open Fast</Capability>
   <Capability Min="247" Max="249">Random Pulse Open Slow</Capability>
-  <Capability Min="250" Max="252">Randm Pulse Close Fast</Capability>
+  <Capability Min="250" Max="252">Random Pulse Close Fast</Capability>
   <Capability Min="253" Max="255">Random Pulse Close Slow</Capability>
  </Channel>
  <Channel Name="Prism">

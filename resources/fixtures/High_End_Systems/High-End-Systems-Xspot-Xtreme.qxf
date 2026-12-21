@@ -22,7 +22,7 @@
   <Capability Min="128" Max="159" Preset="ShutterOpen">Electronic Dimming Only Lamp output varies from a minimum?700W; does not go to black</Capability>
   <Capability Min="160" Max="191">Reserved</Capability>
   <Capability Min="192" Max="223">Reserved</Capability>
-  <Capability Min="224" Max="255" Preset="ShutterOpen">Normal Shutter Fuctions</Capability>
+  <Capability Min="224" Max="255" Preset="ShutterOpen">Normal Shutter Functions</Capability>
  </Channel>
  <Channel Name="Shutter Functions">
   <Group Byte="0">Shutter</Group>

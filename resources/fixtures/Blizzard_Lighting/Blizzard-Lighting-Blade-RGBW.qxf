@@ -30,7 +30,7 @@
  <Channel Name="Dimmer" Preset="IntensityMasterDimmer"/>
  <Channel Name="Programs">
   <Group Byte="0">Effect</Group>
-  <Capability Min="0" Max="25">256-step linear dimmming</Capability>
+  <Capability Min="0" Max="25">256-step linear dimming</Capability>
   <Capability Min="26" Max="50">Fade step increase</Capability>
   <Capability Min="51" Max="90">Color macros, ch 14 chooses</Capability>
   <Capability Min="91" Max="130">Color fade in/out, ch 14 speed</Capability>

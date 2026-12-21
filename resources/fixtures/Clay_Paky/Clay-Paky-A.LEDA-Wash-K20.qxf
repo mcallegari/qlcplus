@@ -236,11 +236,11 @@
  <Channel Name="Shape white" Preset="IntensityWhite"/>
  <Channel Name="Shape intensity">
   <Group Byte="0">Intensity</Group>
-  <Capability Min="0" Max="255">Colour (exluded to inserted)</Capability>
+  <Capability Min="0" Max="255">Colour (excluded to inserted)</Capability>
  </Channel>
  <Channel Name="Background intensity">
   <Group Byte="0">Intensity</Group>
-  <Capability Min="0" Max="255">Colour (exluded to inserted)</Capability>
+  <Capability Min="0" Max="255">Colour (excluded to inserted)</Capability>
  </Channel>
  <Channel Name="Shape transition">
   <Group Byte="0">Speed</Group>

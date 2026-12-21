@@ -17,7 +17,7 @@
  <Channel Name="Strobe">
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="9" Preset="ShutterOpen">No Function</Capability>
-  <Capability Min="10" Max="255" Preset="StrobeSlowToFast">Strobe increasng speed</Capability>
+  <Capability Min="10" Max="255" Preset="StrobeSlowToFast">Strobe increasing speed</Capability>
  </Channel>
  <Channel Name="Color Presets">
   <Group Byte="0">Colour</Group>
@@ -57,7 +57,7 @@
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="9">No function</Capability>
   <Capability Min="10" Max="69">Automatic color fade increasing speed</Capability>
-  <Capability Min="70" Max="129">Automatic clor change increasing speedK</Capability>
+  <Capability Min="70" Max="129">Automatic color change increasing speedK</Capability>
   <Capability Min="130" Max="189">Sound controlled color fade increasing speed</Capability>
   <Capability Min="190" Max="255">Sound controlled color change increasing speed</Capability>
  </Channel>

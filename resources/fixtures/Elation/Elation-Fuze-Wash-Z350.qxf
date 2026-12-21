@@ -117,7 +117,7 @@
   <Capability Min="201" Max="230">color macro 11</Capability>
   <Capability Min="231" Max="240">color macro 12</Capability>
   <Capability Min="241" Max="250">color macro 13</Capability>
-  <Capability Min="251" Max="255">gardient color macro</Capability>
+  <Capability Min="251" Max="255">gradient color macro</Capability>
  </Channel>
  <Channel Name="Program macros speed">
   <Group Byte="0">Speed</Group>

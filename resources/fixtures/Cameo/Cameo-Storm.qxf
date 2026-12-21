@@ -27,7 +27,7 @@
   <Capability Min="65" Max="69" Preset="ColorDoubleMacro" Res1="#00ff00" Res2="#ff5500">Green Amber</Capability>
   <Capability Min="70" Max="74" Preset="ColorDoubleMacro" Res1="#ff5500" Res2="#ff0000">Amber Red</Capability>
   <Capability Min="75" Max="79" Preset="ColorDoubleMacro" Res1="#ff0000" Res2="#0000ff">Red Blue</Capability>
-  <Capability Min="80" Max="84" Preset="ColorDoubleMacro" Res1="#0000ff" Res2="#ffffff">Bliue White</Capability>
+  <Capability Min="80" Max="84" Preset="ColorDoubleMacro" Res1="#0000ff" Res2="#ffffff">Blue White</Capability>
   <Capability Min="85" Max="89">Red Green Blue</Capability>
   <Capability Min="90" Max="94">Red Green Amber</Capability>
   <Capability Min="95" Max="99">Red Green White</Capability>

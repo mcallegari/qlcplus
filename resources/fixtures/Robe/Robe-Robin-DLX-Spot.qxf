@@ -167,7 +167,7 @@
   <Capability Min="200" Max="201" Preset="GoboMacro" Res1="Others/open.svg">Open/hole</Capability>
   <Capability Min="202" Max="221">Forwards gobo wheel rotation from fast to slow</Capability>
   <Capability Min="222" Max="223">No rotation</Capability>
-  <Capability Min="224" Max="243">Bacwards gobo wheel rotation from slow to fast</Capability>
+  <Capability Min="224" Max="243">Backwards gobo wheel rotation from slow to fast</Capability>
   <Capability Min="244" Max="249">Random gobo selection by audio control</Capability>
   <Capability Min="250" Max="255">Auto random gobo selection from fast to slow</Capability>
  </Channel>

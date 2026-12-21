@@ -158,7 +158,7 @@
  <Channel Name="Fixture Control">
   <Group Byte="0">Maintenance</Group>
   <Capability Min="0" Max="9">No function</Capability>
-  <Capability Min="10" Max="14">Reset enttire fixture</Capability>
+  <Capability Min="10" Max="14">Reset entire fixture</Capability>
   <Capability Min="15" Max="19">No function</Capability>
   <Capability Min="20" Max="24">Reset effects only</Capability>
   <Capability Min="25" Max="29">No function</Capability>
@@ -182,7 +182,7 @@
   <Capability Min="115" Max="119">Dimmer curve = ISQR</Capability>
   <Capability Min="120" Max="124">No function</Capability>
   <Capability Min="125" Max="129">Dimmer curve = SCUR</Capability>
-  <Capability Min="130" Max="249">No function, resurved for future use</Capability>
+  <Capability Min="130" Max="249">No function, reserved for future use</Capability>
   <Capability Min="250" Max="255">Illuminate display</Capability>
  </Channel>
  <Channel Name="Colour Wheel Effect">
@@ -193,7 +193,7 @@
   <Capability Min="20" Max="24" Preset="ColorMacro" Res1="#ff010c">LEE 332 - Special rose pink</Capability>
   <Capability Min="25" Max="29" Preset="ColorMacro" Res1="#ff0d19">LEE 328 - Follies pink</Capability>
   <Capability Min="30" Max="34" Preset="ColorMacro" Res1="#ff2e3f">LEE 345 - Fuchsia pink</Capability>
-  <Capability Min="35" Max="39" Preset="ColorMacro" Res1="#ff5144">LEE 194 - Suprise pink</Capability>
+  <Capability Min="35" Max="39" Preset="ColorMacro" Res1="#ff5144">LEE 194 - Surprise pink</Capability>
   <Capability Min="40" Max="44" Preset="ColorMacro" Res1="#5c02ff">LEE 181 - Congo blue</Capability>
   <Capability Min="45" Max="49" Preset="ColorMacro" Res1="#1e00ff">LEE 071 - Tokyo blue</Capability>
   <Capability Min="50" Max="54" Preset="ColorMacro" Res1="#131aff">LEE 120 - Deep blue</Capability>
@@ -218,7 +218,7 @@
   <Capability Min="145" Max="149" Preset="ColorMacro" Res1="#ff3800">LEE 179 - Chrome orange</Capability>
   <Capability Min="150" Max="154" Preset="ColorMacro" Res1="#ff2a00">LEE 105 - Orange</Capability>
   <Capability Min="155" Max="159" Preset="ColorMacro" Res1="#ff1f00">LEE 021 - Gold amber</Capability>
-  <Capability Min="160" Max="164" Preset="ColorMacro" Res1="#ff1900">LEE 778 - Milennium gold</Capability>
+  <Capability Min="160" Max="164" Preset="ColorMacro" Res1="#ff1900">LEE 778 - Millennium gold</Capability>
   <Capability Min="165" Max="169" Preset="ColorMacro" Res1="#ff1100">LEE 135 - Deep golden amber</Capability>
   <Capability Min="170" Max="174" Preset="ColorMacro" Res1="#ff0a01">LEE 164 - Flame red</Capability>
   <Capability Min="175" Max="179" Preset="ColorMacro" Res1="#ffffff">Open (white)</Capability>

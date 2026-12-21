@@ -76,7 +76,7 @@
   <Capability Min="61" Max="70">Preprogrammed automatic show 6</Capability>
   <Capability Min="71" Max="80">Preprogrammed automatic show 7</Capability>
   <Capability Min="81" Max="90">Preprogrammed automatic show 8</Capability>
-  <Capability Min="91" Max="230">ound control, from sound control off to high microphone sensitivity</Capability>
+  <Capability Min="91" Max="230">Sound control, from sound control off to high microphone sensitivity</Capability>
   <Capability Min="231" Max="240">Reset, if the value is transmitted for at least 3 seconds</Capability>
   <Capability Min="241" Max="255">No function</Capability>
  </Channel>

@@ -38,7 +38,7 @@
  </Channel>
  <Channel Name="Speed">
   <Group Byte="0">Speed</Group>
-  <Capability Min="0" Max="255">Gradual sdjustment from 0 - 100%</Capability>
+  <Capability Min="0" Max="255">Gradual adjustment from 0 - 100%</Capability>
  </Channel>
  <Channel Name="Fade time">
   <Group Byte="0">Effect</Group>

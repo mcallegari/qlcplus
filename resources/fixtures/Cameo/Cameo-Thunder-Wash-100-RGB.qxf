@@ -30,12 +30,12 @@
   <Capability Min="22" Max="29" Preset="ColorMacro" Res1="#fec409">Yellow Warm</Capability>
   <Capability Min="30" Max="37" Preset="ColorMacro" Res1="#ffff0a">Yellow</Capability>
   <Capability Min="38" Max="45" Preset="ColorMacro" Res1="#21ff06">Green</Capability>
-  <Capability Min="46" Max="53" Preset="ColorMacro" Res1="#1de183">Turqoise</Capability>
+  <Capability Min="46" Max="53" Preset="ColorMacro" Res1="#1de183">Turquoise</Capability>
   <Capability Min="54" Max="61" Preset="ColorMacro" Res1="#20ffff">Cyan</Capability>
   <Capability Min="62" Max="69" Preset="ColorMacro" Res1="#0000ff">Blue</Capability>
   <Capability Min="70" Max="77" Preset="ColorMacro" Res1="#7100ff">Lavender</Capability>
   <Capability Min="78" Max="85" Preset="ColorMacro" Res1="#a300ff">Mauve</Capability>
-  <Capability Min="86" Max="93" Preset="ColorMacro" Res1="#fc02ff">Magente</Capability>
+  <Capability Min="86" Max="93" Preset="ColorMacro" Res1="#fc02ff">Magenta</Capability>
   <Capability Min="94" Max="101" Preset="ColorMacro" Res1="#fc008c">Pink</Capability>
   <Capability Min="102" Max="109" Preset="ColorMacro" Res1="#fec8a2">Warm White</Capability>
   <Capability Min="110" Max="117" Preset="ColorMacro" Res1="#ffffff">White</Capability>

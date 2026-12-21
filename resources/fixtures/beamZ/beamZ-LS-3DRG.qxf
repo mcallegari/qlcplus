@@ -27,7 +27,7 @@
  <Channel Name="Y axis moving">
   <Group Byte="0">Tilt</Group>
   <Capability Min="0" Max="127">Manual up to down moving</Capability>
-  <Capability Min="128" Max="191">Auto down moving (under dunamic pattern)</Capability>
+  <Capability Min="128" Max="191">Auto down moving (under dynamic pattern)</Capability>
   <Capability Min="192" Max="255">Auto up moving (under dynamic pattern)</Capability>
  </Channel>
  <Channel Name="X axis moving">

@@ -76,12 +76,12 @@
   <Group Byte="0">Maintenance</Group>
   <Capability Min="0" Max="7">No function</Capability>
   <Capability Min="8" Max="27">Blackout while moving Pan/Tilt</Capability>
-  <Capability Min="28" Max="47">Blackout while moving Gobo Gheel</Capability>
+  <Capability Min="28" Max="47">Blackout while moving Gobo Wheel</Capability>
   <Capability Min="48" Max="67">Disable blackout while Pan/Tilt / moving Gobo Wheel</Capability>
   <Capability Min="68" Max="87">Blackout while moving Color Wheel</Capability>
   <Capability Min="88" Max="107">Disable blackout while Pan/Tilt / moving Color Wheel</Capability>
   <Capability Min="108" Max="127">Disable blackout while moving Gobo/Color Wheel</Capability>
-  <Capability Min="128" Max="147">Diable blackout while moving all options</Capability>
+  <Capability Min="128" Max="147">Disable blackout while moving all options</Capability>
   <Capability Min="148" Max="167" Preset="ResetPan">Reset Pan</Capability>
   <Capability Min="168" Max="187" Preset="ResetTilt">Reset Tilt</Capability>
   <Capability Min="188" Max="207" Preset="ResetColor">Reset Color Wheel</Capability>

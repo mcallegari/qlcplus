@@ -17,13 +17,13 @@
  <Channel Name="Strobe">
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="3" Preset="ShutterClose">Light Off</Capability>
-  <Capability Min="4" Max="103" Preset="StrobeFreqRange" Res1="1" Res2="25">Strobe frenquency from slow (1Hz) to fast (25Hz)</Capability>
+  <Capability Min="4" Max="103" Preset="StrobeFreqRange" Res1="1" Res2="25">Strobe frequency from slow (1Hz) to fast (25Hz)</Capability>
   <Capability Min="104" Max="107" Preset="ShutterOpen">Light On</Capability>
   <Capability Min="108" Max="207" Preset="PulseFreqRange" Res1="0.5" Res2="25">Pulsation from slow (0.5Hz) to fast (25Hz)</Capability>
   <Capability Min="208" Max="212" Preset="ShutterOpen">Light On</Capability>
-  <Capability Min="213" Max="225" Preset="StrobeRandom">Random Slow Strobe offect</Capability>
-  <Capability Min="226" Max="238" Preset="StrobeRandom">Random Medium Strobe offect</Capability>
-  <Capability Min="239" Max="251" Preset="StrobeRandom">Random Fast Strobe offect</Capability>
+  <Capability Min="213" Max="225" Preset="StrobeRandom">Random Slow Strobe effect</Capability>
+  <Capability Min="226" Max="238" Preset="StrobeRandom">Random Medium Strobe effect</Capability>
+  <Capability Min="239" Max="251" Preset="StrobeRandom">Random Fast Strobe effect</Capability>
   <Capability Min="252" Max="255" Preset="ShutterOpen">Light on</Capability>
  </Channel>
  <Channel Name="Dimmer" Preset="IntensityMasterDimmer"/>
@@ -35,9 +35,9 @@
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="1">Unused range</Capability>
   <Capability Min="2" Max="3">Auto: (default) Fans increase/decrease according to the LEDs temperature</Capability>
-  <Capability Min="4" Max="5">Sln: Fans power always at a minimun range, light output constantly reduced</Capability>
+  <Capability Min="4" Max="5">Sln: Fans power always at a minimum range, light output constantly reduced</Capability>
   <Capability Min="6" Max="7">Theatre: Fans power always at a constant range, light output constantly reduced</Capability>
-  <Capability Min="8" Max="9">Constant: Fans power at maximun range</Capability>
+  <Capability Min="8" Max="9">Constant: Fans power at maximum range</Capability>
   <Capability Min="10" Max="11">Unused range</Capability>
   <Capability Min="12" Max="24">Tilt speed: Fast (default)</Capability>
   <Capability Min="25" Max="37">Tilt speed: Standard</Capability>
@@ -149,7 +149,7 @@
  <Channel Name="Shape Strobe">
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="3">Light Off</Capability>
-  <Capability Min="4" Max="103">Srtobe effect linearly variable from slow to fast</Capability>
+  <Capability Min="4" Max="103">Strobe effect linearly variable from slow to fast</Capability>
   <Capability Min="104" Max="107">Light On</Capability>
   <Capability Min="108" Max="207">Pulsation linearly variable speed from slow to fast</Capability>
   <Capability Min="208" Max="212">Light On (shape slave)</Capability>
@@ -268,7 +268,7 @@
  <Channel Name="Layer 2 Strobe">
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="3">Light Off</Capability>
-  <Capability Min="4" Max="103">Srtobe effect linearly variable from slow to fast</Capability>
+  <Capability Min="4" Max="103">Strobe effect linearly variable from slow to fast</Capability>
   <Capability Min="104" Max="107">Light On</Capability>
   <Capability Min="108" Max="207">Pulsation linearly variable speed from slow to fast</Capability>
   <Capability Min="208" Max="212">Light On (shape slave)</Capability>

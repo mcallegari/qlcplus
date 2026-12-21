@@ -82,7 +82,7 @@
  <Channel Name="Gobo Rotation">
   <Group Byte="0">Gobo</Group>
   <Capability Min="0" Max="63" Preset="RotationIndexed">Gobo Index</Capability>
-  <Capability Min="64" Max="190" Preset="RotationClockwiseSlowToFast">Gobo Rotaion CW</Capability>
+  <Capability Min="64" Max="190" Preset="RotationClockwiseSlowToFast">Gobo Rotation CW</Capability>
   <Capability Min="191" Max="255" Preset="RotationCounterClockwiseSlowToFast">Gobo Rotation CCW</Capability>
  </Channel>
  <Channel Name="Prism">

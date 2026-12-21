@@ -126,7 +126,7 @@
   <Capability Min="83" Max="84" Preset="ColorMacro" Res1="#e07408">Filter 162 (Bastard Amber)</Capability>
   <Capability Min="85" Max="86" Preset="ColorMacro" Res1="#ff1e00">Filter 164 (Flame Red)</Capability>
   <Capability Min="87" Max="88" Preset="ColorMacro" Res1="#33ff4a">Filter 165 (Daylight Blue)</Capability>
-  <Capability Min="89" Max="90" Preset="ColorMacro" Res1="#ff8410">Filter 169 (Lilay Tint)</Capability>
+  <Capability Min="89" Max="90" Preset="ColorMacro" Res1="#ff8410">Filter 169 (Lilac Tint)</Capability>
   <Capability Min="91" Max="92" Preset="ColorMacro" Res1="#ff7c1a">Filter 170 (Deep Lavender)</Capability>
   <Capability Min="93" Max="94" Preset="ColorMacro" Res1="#00ff28">Filter 172 (Lagoon Blue)</Capability>
   <Capability Min="95" Max="96" Preset="ColorMacro" Res1="#a03030">Filter 196 (Surprise Pink)</Capability>
@@ -177,10 +177,10 @@
  </Channel>
  <Channel Name="Rotating Prism">
   <Group Byte="0">Prism</Group>
-  <Capability Min="0" Max="0" Preset="PrismEffectOff">Open position-withour prism (0=default)</Capability>
+  <Capability Min="0" Max="0" Preset="PrismEffectOff">Open position-without prism (0=default)</Capability>
   <Capability Min="1" Max="127" Preset="PrismEffectOn" Res1="3">Prism inserted, forwards rotation from fast to slow</Capability>
   <Capability Min="128" Max="128" Preset="PrismEffectOff">No rotation-prism inserted</Capability>
-  <Capability Min="129" Max="255" Preset="PrismEffectOn" Res1="3">Prism inserted, backwards rotation frm slow to fast</Capability>
+  <Capability Min="129" Max="255" Preset="PrismEffectOn" Res1="3">Prism inserted, backwards rotation from slow to fast</Capability>
  </Channel>
  <Channel Name="Flower Effect">
   <Group Byte="0">Effect</Group>

@@ -58,7 +58,7 @@
  </Channel>
  <Channel Name="Dimmer Speed">
   <Group Byte="0">Maintenance</Group>
-  <Capability Min="0" Max="51">Preset dimmer speed frmo display menu</Capability>
+  <Capability Min="0" Max="51">Preset dimmer speed from display menu</Capability>
   <Capability Min="52" Max="101">Dimmer speed mode off</Capability>
   <Capability Min="102" Max="152">Dimmer speed mode 1 (fast speed)</Capability>
   <Capability Min="153" Max="203">Dimmer speed mode 2 (middle speed)</Capability>

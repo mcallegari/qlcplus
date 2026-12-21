@@ -235,7 +235,7 @@
  <Channel Name="Master Strobe">
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="3">Light Off</Capability>
-  <Capability Min="4" Max="103">Strobe frenquency from slow (1Hz) to fast (25Hz)</Capability>
+  <Capability Min="4" Max="103">Strobe frequency from slow (1Hz) to fast (25Hz)</Capability>
   <Capability Min="104" Max="107">Light On</Capability>
   <Capability Min="108" Max="207">Pulsation from slow (0.5Hz) to fast (25Hz)</Capability>
   <Capability Min="208" Max="212">Light On</Capability>
@@ -334,9 +334,9 @@
  </Channel>
  <Channel Name="Layer 2 Shape Indexing speed Dynamic">
   <Group Byte="0">Speed</Group>
-  <Capability Min="0" Max="124">Speed fast to slow, foeward</Capability>
+  <Capability Min="0" Max="124">Speed fast to slow, forward</Capability>
   <Capability Min="125" Max="130">Stop</Capability>
-  <Capability Min="131" Max="255">Speed slow to fast, bachward</Capability>
+  <Capability Min="131" Max="255">Speed slow to fast, backward</Capability>
  </Channel>
  <Channel Name="Layer 2 Indexing Speed Staic">
   <Group Byte="0">Speed</Group>
@@ -344,7 +344,7 @@
  </Channel>
  <Channel Name="Layer 2 Indexing Speed Dynamic">
   <Group Byte="0">Speed</Group>
-  <Capability Min="0" Max="124">Speed from fast to slow, forwadd</Capability>
+  <Capability Min="0" Max="124">Speed from fast to slow, forward</Capability>
   <Capability Min="125" Max="130">Stop</Capability>
   <Capability Min="131" Max="255">Speed from slow to fast, backward</Capability>
  </Channel>

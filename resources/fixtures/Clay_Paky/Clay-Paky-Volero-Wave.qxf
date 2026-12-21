@@ -20,7 +20,7 @@
  <Channel Name="CTO Raw mode">
   <Group Byte="0">Colour</Group>
   <Capability Min="0" Max="9" Preset="ColorMacro" Res1="#ffffff">Colour temperature control deactivated</Capability>
-  <Capability Min="10" Max="255" Preset="ColorMacro" Res1="#ffe8b8">Colour temperature cotrol from 8000k to 2500k</Capability>
+  <Capability Min="10" Max="255" Preset="ColorMacro" Res1="#ffe8b8">Colour temperature control from 8000k to 2500k</Capability>
  </Channel>
  <Channel Name="Color macro">
   <Group Byte="0">Colour</Group>
@@ -94,9 +94,9 @@
  <Channel Name="Strobe">
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="3" Preset="ShutterClose">Light Off</Capability>
-  <Capability Min="4" Max="103" Preset="StrobeFreqRange" Res1="1" Res2="25">Strobe at lineraly variable frequency from low (1flash/sec) to high (25 flash sec)</Capability>
+  <Capability Min="4" Max="103" Preset="StrobeFreqRange" Res1="1" Res2="25">Strobe at linearly variable frequency from low (1flash/sec) to high (25 flash sec)</Capability>
   <Capability Min="104" Max="107" Preset="ShutterOpen">Light On</Capability>
-  <Capability Min="108" Max="207" Preset="PulseFreqRange" Res1="1" Res2="25">Pulsation at linearly variable frequecy from slow (1 flash/sec) to fast (25 flash/sec)</Capability>
+  <Capability Min="108" Max="207" Preset="PulseFreqRange" Res1="1" Res2="25">Pulsation at linearly variable frequency from slow (1 flash/sec) to fast (25 flash/sec)</Capability>
   <Capability Min="208" Max="212" Preset="ShutterOpen">Light On</Capability>
   <Capability Min="213" Max="225" Preset="StrobeRandom">Random strobe at low frequency</Capability>
   <Capability Min="226" Max="238" Preset="StrobeRandom">Random strobe at medium frequency</Capability>
@@ -169,7 +169,7 @@
  <Channel Name="White 8" Preset="IntensityWhite"/>
  <Channel Name="CTO Calibrated White mode">
   <Group Byte="0">Colour</Group>
-  <Capability Min="0" Max="255">Colour temperature controlo from 8000k to 2500k</Capability>
+  <Capability Min="0" Max="255">Colour temperature control from 8000k to 2500k</Capability>
  </Channel>
  <Channel Name="Pixel Macro">
   <Group Byte="0">Effect</Group>

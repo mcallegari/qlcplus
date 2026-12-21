@@ -54,7 +54,7 @@
   <Group Byte="0">Gobo</Group>
   <Capability Min="0" Max="9">stopped</Capability>
   <Capability Min="10" Max="120">fastest to slowest counter clockwise</Capability>
-  <Capability Min="121" Max="134">stoped</Capability>
+  <Capability Min="121" Max="134">stopped</Capability>
   <Capability Min="135" Max="245">slowest to fastest speed clockwise</Capability>
   <Capability Min="246" Max="255">stopped</Capability>
  </Channel>

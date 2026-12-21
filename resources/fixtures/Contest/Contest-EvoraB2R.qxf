@@ -61,7 +61,7 @@
   <Capability Min="194" Max="203" Preset="GoboShakeMacro" Res1="SGM/gobo00093.svg">Vent shake</Capability>
   <Capability Min="204" Max="210" Preset="GoboShakeMacro" Res1="SGM/gobo00025.svg">Vent inv. shake</Capability>
   <Capability Min="211" Max="217" Preset="GoboShakeMacro" Res1="Others/gobo00024.svg">Star shake</Capability>
-  <Capability Min="218" Max="255">Gobo scrol F&gt;S</Capability>
+  <Capability Min="218" Max="255">Gobo scroll F&gt;S</Capability>
  </Channel>
  <Channel Name="Gobo Index" Preset="GoboIndex"/>
  <Channel Name="Pan" Preset="PositionPan"/>

@@ -27,7 +27,7 @@
   <Capability Min="96" Max="143">Color Change</Capability>
   <Capability Min="144" Max="191">Color AUTO Dimming, speed controlled by CH7</Capability>
   <Capability Min="192" Max="223">Color AUTO Jumping, speed controlled by CH7</Capability>
-  <Capability Min="224" Max="255">COlor Sound Jumping</Capability>
+  <Capability Min="224" Max="255">Color Sound Jumping</Capability>
  </Channel>
  <Channel Name="Static Color Selection and Speed Control">
   <Group Byte="0">Effect</Group>

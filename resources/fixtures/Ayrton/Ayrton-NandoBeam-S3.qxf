@@ -106,7 +106,7 @@
  <Channel Name="Color Presets Dimmer" Preset="IntensityDimmer"/>
  <Channel Name="Chase Patterns">
   <Group Byte="0">Effect</Group>
-  <Capability Min="0" Max="14">Led trun off</Capability>
+  <Capability Min="0" Max="14">Led turn off</Capability>
   <Capability Min="15" Max="30">Chase 1</Capability>
   <Capability Min="31" Max="46">Chase 2</Capability>
   <Capability Min="47" Max="62">Chase 3</Capability>
@@ -151,7 +151,7 @@
   <Capability Min="180" Max="199">Internal Program 5</Capability>
   <Capability Min="200" Max="219">Internal Program 6</Capability>
   <Capability Min="220" Max="239">Internal Program 7</Capability>
-  <Capability Min="240" Max="255">Music Control (secne of Program 1)</Capability>
+  <Capability Min="240" Max="255">Music Control (scene of Program 1)</Capability>
  </Channel>
  <Mode Name="Extended">
   <Channel Number="0">Pan</Channel>

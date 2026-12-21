@@ -81,7 +81,7 @@
   <Group Byte="0">Maintenance</Group>
   <Capability Min="0" Max="19">Colour Change normal</Capability>
   <Capability Min="20" Max="29">Color Change to any position</Capability>
-  <Capability Min="30" Max="39">Color and Gobo Chane to any Position</Capability>
+  <Capability Min="30" Max="39">Color and Gobo Change to any Position</Capability>
   <Capability Min="40" Max="59" Preset="LampOn">Lamp On</Capability>
   <Capability Min="60" Max="79" Preset="LampOff">Lamp Off</Capability>
   <Capability Min="80" Max="84" Preset="ResetAll">All Motor Reset</Capability>

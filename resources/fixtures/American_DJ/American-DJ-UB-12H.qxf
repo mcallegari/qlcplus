@@ -133,7 +133,7 @@
  </Channel>
  <Channel Name="Program Speed/Sound Sense">
   <Group Byte="0">Effect</Group>
-  <Capability Min="0" Max="255">Speed/Sound Sence</Capability>
+  <Capability Min="0" Max="255">Speed/Sound Sense</Capability>
  </Channel>
  <Channel Name="Red Section 1" Preset="IntensityRed"/>
  <Channel Name="Red Section 2" Preset="IntensityRed"/>

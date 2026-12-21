@@ -51,7 +51,7 @@
   <Capability Min="194" Max="209">sound control 1</Capability>
   <Capability Min="210" Max="225">sound control 2</Capability>
   <Capability Min="226" Max="241">sound control 3</Capability>
-  <Capability Min="242" Max="255">sound contorl 4</Capability>
+  <Capability Min="242" Max="255">sound control 4</Capability>
  </Channel>
  <Channel Name="Effect">
   <Group Byte="0">Effect</Group>

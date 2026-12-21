@@ -59,7 +59,7 @@
   <Capability Min="221" Max="222">Gobo Rot: Follow Speed+Direction</Capability>
   <Capability Min="223" Max="224">Gobo Rot: Max Speed+Follow Direction</Capability>
   <Capability Min="225" Max="229">RoboSpot enabled</Capability>
-  <Capability Min="230" Max="234">RoboSpot disabled - exept faders+P/T</Capability>
+  <Capability Min="230" Max="234">RoboSpot disabled - except faders+P/T</Capability>
   <Capability Min="235" Max="239">RoboSpot disabled</Capability>
   <Capability Min="240" Max="240">Quiet mode Off</Capability>
   <Capability Min="241" Max="255">Quiet mode fan noise min&gt;max</Capability>

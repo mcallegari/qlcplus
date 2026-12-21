@@ -105,7 +105,7 @@
   <Capability Min="108" Max="207" Preset="PulseSlowToFast">Slow to fast Pulse</Capability>
   <Capability Min="208" Max="212" Preset="ShutterOpen">Open</Capability>
   <Capability Min="213" Max="225" Preset="StrobeRandom">Random Slow Strobe</Capability>
-  <Capability Min="226" Max="238" Preset="StrobeRandom">Randum Medium Strobe</Capability>
+  <Capability Min="226" Max="238" Preset="StrobeRandom">Random Medium Strobe</Capability>
   <Capability Min="239" Max="251" Preset="StrobeRandom">Random Fast Strobe</Capability>
   <Capability Min="252" Max="255" Preset="ShutterOpen">Open</Capability>
  </Channel>

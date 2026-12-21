@@ -101,7 +101,7 @@
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="5" Preset="ShutterOpen">No function</Capability>
   <Capability Min="6" Max="250" Preset="StrobeSlowToFast">Strobe, slow to fast</Capability>
-  <Capability Min="251" Max="255">Sount-active strobe</Capability>
+  <Capability Min="251" Max="255">Sound-active strobe</Capability>
  </Channel>
  <Channel Name="Motor">
   <Group Byte="0">Pan</Group>
