@@ -950,7 +950,26 @@ void App::updateRecentFilesList(QString filename)
 
 QStringList App::recentFiles() const
 {
-    return m_recentFiles;
+    // hide the files that don't exist anymore, and the duplicates
+    // reached through different paths (e.g. symbolic links)
+    QStringList existing;
+    QStringList canonicalPaths;
+
+    for (const QString &file : m_recentFiles)
+    {
+        QFileInfo fi(file);
+        if (fi.exists() == false)
+            continue;
+
+        QString canonical = fi.canonicalFilePath();
+        if (canonicalPaths.contains(canonical))
+            continue;
+
+        canonicalPaths.append(canonical);
+        existing.append(file);
+    }
+
+    return existing;
 }
 
 void App::loadLastWorkspace()
