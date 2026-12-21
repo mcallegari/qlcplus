@@ -65,7 +65,7 @@
   <Capability Min="176" Max="176" Preset="ColorMacro" Res1="#f4e44e">Slot 14</Capability>
   <Capability Min="177" Max="177" Preset="ColorMacro" Res1="#5656a0">Slot 15</Capability>
   <Capability Min="178" Max="178" Preset="ColorMacro" Res1="#912d27">Slot 16</Capability>
-  <Capability Min="179" Max="192">Open Continuous sheel rotation</Capability>
+  <Capability Min="179" Max="192">Open Continuous wheel rotation</Capability>
   <Capability Min="193" Max="214" Preset="RotationClockwiseFastToSlow">CW, fast -&gt; slow</Capability>
   <Capability Min="215" Max="221" Preset="RotationStop">Stop (wheel stops at its current position)</Capability>
   <Capability Min="222" Max="243" Preset="RotationCounterClockwiseSlowToFast">CCW ,slow -&gt; fast Random slots</Capability>

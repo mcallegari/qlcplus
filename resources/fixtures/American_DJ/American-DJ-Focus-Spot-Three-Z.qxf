@@ -73,7 +73,7 @@
   <Capability Min="0" Max="127" Preset="RotationIndexed">Indexing</Capability>
   <Capability Min="128" Max="189" Preset="RotationClockwiseSlowToFast">Clockwise rotation slow - fast</Capability>
   <Capability Min="190" Max="193" Preset="RotationStop">No rotation</Capability>
-  <Capability Min="194" Max="255" Preset="RotationCounterClockwiseFastToSlow">Counter-clockise rotation fast - slow</Capability>
+  <Capability Min="194" Max="255" Preset="RotationCounterClockwiseFastToSlow">Counter-clockwise rotation fast - slow</Capability>
  </Channel>
  <Channel Name="Prism">
   <Group Byte="0">Prism</Group>

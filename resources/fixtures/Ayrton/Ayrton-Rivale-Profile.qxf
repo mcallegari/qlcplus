@@ -142,7 +142,7 @@
  </Channel>
  <Channel Name="Prism1 Rotation">
   <Group Byte="0">Speed</Group>
-  <Capability Min="0" Max="127" Preset="RotationIndexed">Prism indexin</Capability>
+  <Capability Min="0" Max="127" Preset="RotationIndexed">Prism indexing</Capability>
   <Capability Min="128" Max="189" Preset="RotationClockwiseFastToSlow">W fast…slow</Capability>
   <Capability Min="190" Max="193" Preset="RotationStop">Prism rotation stop</Capability>
   <Capability Min="194" Max="255" Preset="RotationCounterClockwiseSlowToFast">CCW slow…fast</Capability>
@@ -270,7 +270,7 @@
  </Channel>
  <Channel Name="Prism2 Rotation">
   <Group Byte="0">Speed</Group>
-  <Capability Min="0" Max="127" Preset="RotationIndexed">Prism indexin</Capability>
+  <Capability Min="0" Max="127" Preset="RotationIndexed">Prism indexing</Capability>
   <Capability Min="128" Max="189" Preset="RotationClockwiseFastToSlow">CW fast…slow</Capability>
   <Capability Min="190" Max="193" Preset="RotationStop">stop</Capability>
   <Capability Min="194" Max="255" Preset="RotationCounterClockwiseSlowToFast">CCW slow…fast</Capability>
@@ -359,7 +359,7 @@
   <Group Byte="0">Pan</Group>
   <Capability Min="0" Max="63">stop rotation by spinout</Capability>
   <Capability Min="64" Max="127">stop rotation by shortcut</Capability>
-  <Capability Min="128" Max="189">orwards Pan rotation from fast to slow</Capability>
+  <Capability Min="128" Max="189">Forwards Pan rotation from fast to slow</Capability>
   <Capability Min="190" Max="193">No rotation</Capability>
   <Capability Min="194" Max="255">Backwards Pan rotation from slow to fast</Capability>
  </Channel>
@@ -367,7 +367,7 @@
   <Group Byte="0">Tilt</Group>
   <Capability Min="0" Max="63">stop rotation by spinout</Capability>
   <Capability Min="64" Max="127">stop rotation by shortcut</Capability>
-  <Capability Min="128" Max="189">orwards Tilt rotation from fast to slow</Capability>
+  <Capability Min="128" Max="189">Forwards Tilt rotation from fast to slow</Capability>
   <Capability Min="190" Max="193">No rotation</Capability>
   <Capability Min="194" Max="255">Backwards Tilt rotation from slow to fast</Capability>
  </Channel>

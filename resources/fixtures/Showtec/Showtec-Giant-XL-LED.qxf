@@ -88,7 +88,7 @@
   <Capability Min="104" Max="111" Preset="ResetTilt">Reset Tilt (activated after 5 seconds)</Capability>
   <Capability Min="112" Max="119" Preset="ResetColor">Reset Colorwheel (activated after 5 seconds)</Capability>
   <Capability Min="120" Max="127">Reset Rotating Gobowheel (activated after 5 seconds)</Capability>
-  <Capability Min="128" Max="135">Reset Gobowheel Roatation (activated after 5 seconds)</Capability>
+  <Capability Min="128" Max="135">Reset Gobowheel Rotation (activated after 5 seconds)</Capability>
   <Capability Min="136" Max="143" Preset="ResetPrism">Reset Prism (activated after 5 seconds)</Capability>
   <Capability Min="144" Max="151">Reset Focus (activated after 5 seconds)</Capability>
   <Capability Min="152" Max="159" Preset="ResetAll">Reset All Channels</Capability>

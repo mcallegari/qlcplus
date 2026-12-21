@@ -19,7 +19,7 @@
   <Group Byte="0">Speed</Group>
   <Capability Min="0" Max="64">Real Time</Capability>
   <Capability Min="65" Max="128">Fast Controlled Response</Capability>
-  <Capability Min="129" Max="192">Medium Controlled Responnse</Capability>
+  <Capability Min="129" Max="192">Medium Controlled Response</Capability>
   <Capability Min="193" Max="255">Slow Controlled Response</Capability>
  </Channel>
  <Mode Name="3 Channel">

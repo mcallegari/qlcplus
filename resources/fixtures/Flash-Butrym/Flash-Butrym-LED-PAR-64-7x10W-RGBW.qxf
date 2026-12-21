@@ -22,7 +22,7 @@
  <Channel Name="Mode / Color Change">
   <Group Byte="0">Colour</Group>
   <Capability Min="0" Max="50">RGB Mode (CH 1-5)</Capability>
-  <Capability Min="51" Max="100" Preset="ColorMacro" Res1="#ff0004">Variuous Static Colors</Capability>
+  <Capability Min="51" Max="100" Preset="ColorMacro" Res1="#ff0004">Various Static Colors</Capability>
   <Capability Min="101" Max="150">Smooth color change, slow-fast</Capability>
   <Capability Min="151" Max="200">Pulse change, slow-fast</Capability>
   <Capability Min="201" Max="251">Color change, slow-fast</Capability>

@@ -53,7 +53,7 @@
  <Channel Name="Focus Fine" Preset="BeamFocusFine"/>
  <Channel Name="Color Wheel">
   <Group Byte="0">Colour</Group>
-  <Capability Min="0" Max="3" Preset="ColorMacro" Res1="#ffffff">Oopen/White</Capability>
+  <Capability Min="0" Max="3" Preset="ColorMacro" Res1="#ffffff">Open/White</Capability>
   <Capability Min="4" Max="5" Preset="ColorMacro" Res1="#b73a2f">Color1</Capability>
   <Capability Min="6" Max="7" Preset="ColorMacro" Res1="#5b77b1">Color2</Capability>
   <Capability Min="8" Max="9" Preset="ColorMacro" Res1="#d36c3d">Color3</Capability>
@@ -232,7 +232,7 @@
   <Capability Min="63" Max="66">16K</Capability>
   <Capability Min="67" Max="69">25K</Capability>
   <Capability Min="70" Max="74">unused</Capability>
-  <Capability Min="75" Max="79">nused</Capability>
+  <Capability Min="75" Max="79">unused</Capability>
   <Capability Min="80" Max="84" Preset="ResetAll">All motor reset</Capability>
   <Capability Min="85" Max="87" Preset="ResetEffects">Scan motor reset</Capability>
   <Capability Min="88" Max="90" Preset="ResetColor">Colors motor reset</Capability>

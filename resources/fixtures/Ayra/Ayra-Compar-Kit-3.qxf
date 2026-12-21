@@ -68,7 +68,7 @@
   <Capability Min="158" Max="187">Show 06</Capability>
   <Capability Min="188" Max="217">Show 07</Capability>
   <Capability Min="218" Max="247">Show 08</Capability>
-  <Capability Min="248" Max="255">Randow Show 01-08</Capability>
+  <Capability Min="248" Max="255">Random Show 01-08</Capability>
  </Channel>
  <Mode Name="16 Channel">
   <Channel Number="0">Red 1</Channel>

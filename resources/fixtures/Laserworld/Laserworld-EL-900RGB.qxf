@@ -46,7 +46,7 @@
   <Capability Min="130" Max="134">+</Capability>
   <Capability Min="135" Max="139">x</Capability>
   <Capability Min="140" Max="144">Fan Horizontal Fast</Capability>
-  <Capability Min="145" Max="149">Fan Horizonttal Slow</Capability>
+  <Capability Min="145" Max="149">Fan Horizontal Slow</Capability>
   <Capability Min="150" Max="154">Fan Shake Horizontal Fast</Capability>
   <Capability Min="155" Max="159">Fan Shake Horizontal Slow</Capability>
   <Capability Min="160" Max="164">Fan Shake Vertical Fast 1</Capability>

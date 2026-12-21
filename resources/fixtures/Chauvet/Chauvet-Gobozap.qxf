@@ -53,7 +53,7 @@
   <Capability Min="85" Max="89" Preset="ColorDoubleMacro" Res1="#00ffff" Res2="#ffa500">Cyan + Orange</Capability>
   <Capability Min="90" Max="94" Preset="ColorDoubleMacro" Res1="#ff00ff" Res2="#00ffff">Magenta + Cyan</Capability>
   <Capability Min="95" Max="99" Preset="ColorDoubleMacro" Res1="#add8e6" Res2="#ff00ff">Light Blue + Magenta</Capability>
-  <Capability Min="100" Max="104" Preset="ColorDoubleMacro" Res1="#32cd32" Res2="#add8e6">Lime Green + Light BLue</Capability>
+  <Capability Min="100" Max="104" Preset="ColorDoubleMacro" Res1="#32cd32" Res2="#add8e6">Lime Green + Light Blue</Capability>
   <Capability Min="105" Max="109" Preset="ColorDoubleMacro" Res1="#ffc0cb" Res2="#32cd32">Pink + Lime Green</Capability>
   <Capability Min="110" Max="114" Preset="ColorDoubleMacro" Res1="#ffbf00" Res2="#ffc0cb">Amber + Pink</Capability>
   <Capability Min="115" Max="119" Preset="ColorDoubleMacro" Res1="#ffff00" Res2="#ffbf00">Yellow + Amber</Capability>
@@ -86,7 +86,7 @@
   <Capability Min="85" Max="89" Preset="ColorDoubleMacro" Res1="#00ffff" Res2="#ffa500">Cyan + Orange</Capability>
   <Capability Min="90" Max="94" Preset="ColorDoubleMacro" Res1="#ff00ff" Res2="#00ffff">Magenta + Cyan</Capability>
   <Capability Min="95" Max="99" Preset="ColorDoubleMacro" Res1="#add8e6" Res2="#ff00ff">Light Blue + Magenta</Capability>
-  <Capability Min="100" Max="104" Preset="ColorDoubleMacro" Res1="#32cd32" Res2="#add8e6">Lime Green + Light BLue</Capability>
+  <Capability Min="100" Max="104" Preset="ColorDoubleMacro" Res1="#32cd32" Res2="#add8e6">Lime Green + Light Blue</Capability>
   <Capability Min="105" Max="109" Preset="ColorDoubleMacro" Res1="#ffc0cb" Res2="#32cd32">Pink + Lime Green</Capability>
   <Capability Min="110" Max="114" Preset="ColorDoubleMacro" Res1="#ffbf00" Res2="#ffc0cb">Amber + Pink</Capability>
   <Capability Min="115" Max="119" Preset="ColorDoubleMacro" Res1="#ffff00" Res2="#ffbf00">Yellow + Amber</Capability>

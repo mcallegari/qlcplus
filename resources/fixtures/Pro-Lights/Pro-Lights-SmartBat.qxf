@@ -26,7 +26,7 @@
   <Capability Min="131" Max="150" Preset="ColorDoubleMacro" Res1="#ff0000" Res2="#ffffff">R: 100% / G: Up / B: Up</Capability>
   <Capability Min="151" Max="170" Preset="ColorDoubleMacro" Res1="#ffffff" Res2="#ff00ff">R 100% G 100%~0 B 100%</Capability>
   <Capability Min="171" Max="200" Preset="ColorMacro" Res1="#ffffff">R 100% G 100% B 100% W 100%</Capability>
-  <Capability Min="201" Max="205" Preset="ColorMacro" Res1="#ffc076">Colot temperature 1: 3200K</Capability>
+  <Capability Min="201" Max="205" Preset="ColorMacro" Res1="#ffc076">Color temperature 1: 3200K</Capability>
   <Capability Min="206" Max="210" Preset="ColorMacro" Res1="#ffc61e">Color temperature 2: 3400K</Capability>
   <Capability Min="211" Max="215" Preset="ColorMacro" Res1="#ffd9ab">Color temperature 3: 4200K</Capability>
   <Capability Min="216" Max="220" Preset="ColorMacro" Res1="#ffe5c8">Color temperature 4: 4900K</Capability>

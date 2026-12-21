@@ -78,7 +78,7 @@
   <Capability Min="177" Max="189" Preset="GoboShakeMacro" Res1="Others/gobo00008.svg">shake fixed gobo 7</Capability>
   <Capability Min="190" Max="221">clockwise gobo rotation</Capability>
   <Capability Min="222" Max="223">no rotation</Capability>
-  <Capability Min="224" Max="255">conterclockwise gobo rotation</Capability>
+  <Capability Min="224" Max="255">counterclockwise gobo rotation</Capability>
  </Channel>
  <Channel Name="3 facet rotating prism">
   <Group Byte="0">Prism</Group>

@@ -37,7 +37,7 @@
   <Group Byte="0">Colour</Group>
   <Capability Min="0" Max="35" Preset="ColorMacro" Res1="#ffffff">White | White+Yellow</Capability>
   <Capability Min="36" Max="71" Preset="ColorMacro" Res1="#ffff00">Yellow | Yellow+Magenta</Capability>
-  <Capability Min="72" Max="107" Preset="ColorMacro" Res1="#ff00ff">Magenta | Mgenta+Cyan</Capability>
+  <Capability Min="72" Max="107" Preset="ColorMacro" Res1="#ff00ff">Magenta | Magenta+Cyan</Capability>
   <Capability Min="108" Max="143" Preset="ColorMacro" Res1="#00ffff">Cyan | Cyan+Green</Capability>
   <Capability Min="144" Max="179" Preset="ColorMacro" Res1="#00cf00">Green | Green+Blue</Capability>
   <Capability Min="180" Max="215" Preset="ColorMacro" Res1="#0000ff">Blue | Blue+Red</Capability>

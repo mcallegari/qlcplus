@@ -66,7 +66,7 @@
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="31" Preset="ShutterClose">Shutter Closed</Capability>
   <Capability Min="32" Max="95" Preset="ShutterOpen">Shutter Open</Capability>
-  <Capability Min="96" Max="127" Preset="StrobeSlowToFast">Slow &gt; Fast Strobe Effect (max 10 flases to sec)</Capability>
+  <Capability Min="96" Max="127" Preset="StrobeSlowToFast">Slow &gt; Fast Strobe Effect (max 10 flashes to sec)</Capability>
   <Capability Min="128" Max="159" Preset="ShutterClose">Shutter Closed</Capability>
   <Capability Min="160" Max="175" Preset="PulseSlowToFast">Pulse Effect in sequence with increasing speed</Capability>
   <Capability Min="176" Max="191" Preset="PulseFastToSlow">Pulse Effect in sequence with decreasing speed</Capability>

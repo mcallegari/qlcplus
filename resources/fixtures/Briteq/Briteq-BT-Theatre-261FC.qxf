@@ -46,7 +46,7 @@
   <Capability Min="16" Max="17" Preset="ColorMacro" Res1="#ff6e46">Filter LEE 025 (Sunset red)</Capability>
   <Capability Min="18" Max="19" Preset="ColorMacro" Res1="#fa1414">Filter LEE 26 (Bright red)</Capability>
   <Capability Min="20" Max="21" Preset="ColorMacro" Res1="#e6002d">Filter LEE 29 (Plasa red)</Capability>
-  <Capability Min="22" Max="23" Preset="ColorMacro" Res1="#ffc8d2">Filter LEE 35 (Lignt pink)</Capability>
+  <Capability Min="22" Max="23" Preset="ColorMacro" Res1="#ffc8d2">Filter LEE 35 (Light pink)</Capability>
   <Capability Min="24" Max="25" Preset="ColorMacro" Res1="#ffa5be">Filter LEE 36 (Medium pink)</Capability>
   <Capability Min="26" Max="27" Preset="ColorMacro" Res1="#8c28c8">Filter LEE 49 (Medium purple)</Capability>
   <Capability Min="28" Max="29" Preset="ColorMacro" Res1="#dcc8f0">Filter LEE 52 (Light lavender)</Capability>
@@ -119,7 +119,7 @@
   <Capability Min="162" Max="163" Preset="ColorMacro" Res1="#f5d7ec">Filter LEE 248 (Half minus green)</Capability>
   <Capability Min="164" Max="165" Preset="ColorMacro" Res1="#8cbaf5">Filter LEE 281 (Three Quarter C.T. Blue)</Capability>
   <Capability Min="166" Max="167" Preset="ColorMacro" Res1="#ffb87d">Filter LEE 285 (Three Quarter C.T. Orange)</Capability>
-  <Capability Min="168" Max="169" Preset="ColorMacro" Res1="#ff64c8">Filter LEE 328 (Folies pink)</Capability>
+  <Capability Min="168" Max="169" Preset="ColorMacro" Res1="#ff64c8">Filter LEE 328 (Follies pink)</Capability>
   <Capability Min="170" Max="171" Preset="ColorMacro" Res1="#b4e6f5">Filter LEE 352 (Glacier blue)</Capability>
   <Capability Min="172" Max="173" Preset="ColorMacro" Res1="#82d7f0">Filter LEE 353 (Lighter blue)</Capability>
   <Capability Min="174" Max="175" Preset="ColorMacro" Res1="#1464c8">Filter LEE 363 (Special medium blue)</Capability>

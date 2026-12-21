@@ -51,7 +51,7 @@
  <Channel Name="Strobe">
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="9" Preset="ShutterOpen">no stroboscope</Capability>
-  <Capability Min="10" Max="255" Preset="StrobeFreqRange" Res1="1" Res2="25">frecuency 1- 25Hz</Capability>
+  <Capability Min="10" Max="255" Preset="StrobeFreqRange" Res1="1" Res2="25">frequency 1- 25Hz</Capability>
  </Channel>
  <Channel Name="Programs">
   <Group Byte="0">Effect</Group>

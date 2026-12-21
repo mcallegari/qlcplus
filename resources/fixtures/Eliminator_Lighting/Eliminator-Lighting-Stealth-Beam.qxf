@@ -47,7 +47,7 @@
   <Capability Min="163" Max="188">Program 7</Capability>
   <Capability Min="189" Max="214">Program 8</Capability>
   <Capability Min="215" Max="240">Program 9</Capability>
-  <Capability Min="241" Max="255">Sond active</Capability>
+  <Capability Min="241" Max="255">Sound active</Capability>
  </Channel>
  <Channel Name="Pan Fine" Preset="PositionPanFine"/>
  <Channel Name="Tilt Fine" Preset="PositionTiltFine"/>

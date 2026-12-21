@@ -77,7 +77,7 @@
   <Capability Min="184" Max="191">Crossed Lines</Capability>
   <Capability Min="192" Max="199">Offset Lines (Pong)</Capability>
   <Capability Min="200" Max="207">Four Corners</Capability>
-  <Capability Min="208" Max="215">Offeset Boxes</Capability>
+  <Capability Min="208" Max="215">Offset Boxes</Capability>
   <Capability Min="216" Max="223">Four Boxes</Capability>
   <Capability Min="224" Max="231">Small Circle</Capability>
   <Capability Min="232" Max="239">Dotted Line</Capability>

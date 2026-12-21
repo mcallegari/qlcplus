@@ -40,7 +40,7 @@
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="1">Unused range</Capability>
   <Capability Min="2" Max="3">Auto (default): Speed fans increase/decrease according to the leds temperature</Capability>
-  <Capability Min="4" Max="5">Sln: Speed fans always at minimun range, light output change accordingly with anìmbient temperature</Capability>
+  <Capability Min="4" Max="5">Sln: Speed fans always at minimum range, light output change accordingly with ambient temperature</Capability>
   <Capability Min="6" Max="7">Theatre: Speed fans always at a constant range, light output constantly reduced.</Capability>
   <Capability Min="8" Max="9">Constant: Speed fans at maximum range.</Capability>
   <Capability Min="10" Max="37">Unused range</Capability>

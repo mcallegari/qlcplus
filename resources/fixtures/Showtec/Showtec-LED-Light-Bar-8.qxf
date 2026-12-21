@@ -15,7 +15,7 @@
  <Channel Name="Master Dimmer" Preset="IntensityMasterDimmer"/>
  <Channel Name="Strobe">
   <Group Byte="0">Shutter</Group>
-  <Capability Min="0" Max="10">Shuter Open</Capability>
+  <Capability Min="0" Max="10">Shutter Open</Capability>
   <Capability Min="11" Max="255">Strobe effect from slow to fast</Capability>
  </Channel>
  <Channel Name="Red S1" Preset="IntensityRed"/>

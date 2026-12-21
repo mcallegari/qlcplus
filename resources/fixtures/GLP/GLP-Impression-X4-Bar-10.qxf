@@ -122,7 +122,7 @@
   <Capability Min="240" Max="243">Zoom inverse off</Capability>
   <Capability Min="244" Max="247">Zoom inverse on</Capability>
   <Capability Min="248" Max="251">Fixture default</Capability>
-  <Capability Min="252" Max="255" Preset="ResetAll">FIxture reset</Capability>
+  <Capability Min="252" Max="255" Preset="ResetAll">Fixture reset</Capability>
  </Channel>
  <Channel Name="Set 1 Red" Preset="IntensityRed"/>
  <Channel Name="Set 1 Green" Preset="IntensityGreen"/>

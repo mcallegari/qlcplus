@@ -42,7 +42,7 @@
   <Capability Min="96" Max="105" Preset="ColorMacro" Res1="#ffaaff">Pink</Capability>
   <Capability Min="106" Max="116" Preset="ColorMacro" Res1="#0000ff">Blue</Capability>
   <Capability Min="117" Max="127" Preset="ColorMacro" Res1="#ff0000">Red</Capability>
-  <Capability Min="128" Max="189" Preset="GoboMacro" Res1="Others/rainbow.png">Forwards rainbow effecr from slow to fast</Capability>
+  <Capability Min="128" Max="189" Preset="GoboMacro" Res1="Others/rainbow.png">Forwards rainbow effect from slow to fast</Capability>
   <Capability Min="190" Max="193">No rotation</Capability>
   <Capability Min="194" Max="255" Preset="GoboMacro" Res1="Others/rainbow.png">Backwards rainbow effect from slow to fast</Capability>
  </Channel>

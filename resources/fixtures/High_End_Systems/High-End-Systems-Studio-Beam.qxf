@@ -83,7 +83,7 @@
   <Capability Min="0" Max="0">Safe (disables all control settings)</Capability>
   <Capability Min="1" Max="1">Blink (continuous to discrete)</Capability>
   <Capability Min="2" Max="65">Color cycle (uses only the color mixing portion of all color wheels to cycle factory determined colors at variable speeds (slow to fast)</Capability>
-  <Capability Min="66" Max="129">Random (uses only the color mixing portion of all color wheels to cycle facotry determined colors at variable speeds (slow to fast)</Capability>
+  <Capability Min="66" Max="129">Random (uses only the color mixing portion of all color wheels to cycle factory determined colors at variable speeds (slow to fast)</Capability>
   <Capability Min="130" Max="255">To be determined, defaults to safe</Capability>
  </Channel>
  <Channel Name="Beam Shaping Standard (Default/Audio Modulation Mode)">
@@ -91,7 +91,7 @@
   <Capability Min="0" Max="7">Continuous positioning/Forward, slow decay</Capability>
   <Capability Min="8" Max="15">Continuous positioning/Forward, medium decay</Capability>
   <Capability Min="16" Max="23">Continuous positioning/Forward, fast decay</Capability>
-  <Capability Min="24" Max="31">Continuous positionng/Reverse, fast decay</Capability>
+  <Capability Min="24" Max="31">Continuous positioning/Reverse, fast decay</Capability>
   <Capability Min="32" Max="39">Continuous positioning/Reverse, medium decay</Capability>
   <Capability Min="40" Max="47">Continuous positioning/Reverse, slow decay</Capability>
   <Capability Min="48" Max="79">Continuous positioning/Forward</Capability>
@@ -221,7 +221,7 @@
   <Capability Min="170" Max="173">Cyan modulation</Capability>
   <Capability Min="174" Max="177">Magenta modulation</Capability>
   <Capability Min="178" Max="181">Yellow modulation</Capability>
-  <Capability Min="182" Max="185">Cyan &amp; yagenta modulation</Capability>
+  <Capability Min="182" Max="185">Cyan &amp; magenta modulation</Capability>
   <Capability Min="186" Max="189">Cyan &amp; yellow modulation</Capability>
   <Capability Min="190" Max="193">Magenta &amp; yellow modulation</Capability>
   <Capability Min="194" Max="197">Modulate all colors</Capability>

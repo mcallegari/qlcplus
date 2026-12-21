@@ -38,7 +38,7 @@
   <Capability Min="133" Max="139" Preset="ColorMacro" Res1="#ffffff">White (open)</Capability>
   <Capability Min="140" Max="195" Preset="GoboMacro" Res1="Others/rainbow.png">Forward rainbow effect with decreasing speed</Capability>
   <Capability Min="196" Max="199" Preset="GoboMacro" Res1="Others/rainbow.png">Stop</Capability>
-  <Capability Min="200" Max="255" Preset="GoboMacro" Res1="Others/rainbow.png">Backward rainbow effict with increasing speed</Capability>
+  <Capability Min="200" Max="255" Preset="GoboMacro" Res1="Others/rainbow.png">Backward rainbow effect with increasing speed</Capability>
  </Channel>
  <Channel Name="Rotating gobo-wheel, gobo shake">
   <Group Byte="0">Gobo</Group>

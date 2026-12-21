@@ -50,7 +50,7 @@
   <Capability Min="147" Max="154" Preset="ColorMacro" Res1="#46a3db">Blue Bell</Capability>
   <Capability Min="155" Max="162" Preset="ColorMacro" Res1="#46a3db">Daylight Blue</Capability>
   <Capability Min="163" Max="170" Preset="ColorMacro" Res1="#3c60ac">Primary Blue</Capability>
-  <Capability Min="171" Max="178" Preset="ColorMacro" Res1="#546eb5">Urband Blue</Capability>
+  <Capability Min="171" Max="178" Preset="ColorMacro" Res1="#546eb5">Urban Blue</Capability>
   <Capability Min="179" Max="186" Preset="ColorMacro" Res1="#5558a6">Surprise Blue</Capability>
   <Capability Min="187" Max="194" Preset="ColorMacro" Res1="#2a2368">Congo Blue</Capability>
   <Capability Min="195" Max="202" Preset="ColorMacro" Res1="#3b54a4">Medium Blue</Capability>
@@ -93,7 +93,7 @@
  </Channel>
  <Channel Name="Dimmer Speed">
   <Group Byte="0">Speed</Group>
-  <Capability Min="0" Max="51">Preset dimmmer speed from display</Capability>
+  <Capability Min="0" Max="51">Preset dimmer speed from display</Capability>
   <Capability Min="52" Max="101">Dimmer speed mode off</Capability>
   <Capability Min="102" Max="152">Dimmer speed mode 1 (fast)</Capability>
   <Capability Min="153" Max="203">Dimmer Speed mode 2</Capability>

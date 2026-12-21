@@ -33,7 +33,7 @@
  <Channel Name="Stroboscope effect - channel 1 from 10 to 229">
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="8" Preset="ShutterOpen">Stroboscope Effect off</Capability>
-  <Capability Min="9" Max="255" Preset="StrobeSlowToFast">Stoboscope effect on, increasing speed</Capability>
+  <Capability Min="9" Max="255" Preset="StrobeSlowToFast">Stroboscope effect on, increasing speed</Capability>
  </Channel>
  <Channel Name="Program Speed - channel 1 from 160 to 229">
   <Group Byte="0">Speed</Group>

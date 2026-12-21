@@ -16,7 +16,7 @@
  <Channel Name="Movement speed">
   <Group Byte="0">Speed</Group>
   <Capability Min="0" Max="10">Standard</Capability>
-  <Capability Min="11" Max="25">Fast movemet</Capability>
+  <Capability Min="11" Max="25">Fast movement</Capability>
   <Capability Min="26" Max="127">Vector mode from fast to slow</Capability>
   <Capability Min="128" Max="247">Variable time reaction to DMX signal (fast to slow)</Capability>
   <Capability Min="248" Max="255">Slow reaction time to DMX signal</Capability>

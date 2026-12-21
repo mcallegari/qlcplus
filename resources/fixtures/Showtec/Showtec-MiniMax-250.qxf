@@ -42,7 +42,7 @@
   <Capability Min="96" Max="119">Gobo 4 (Stars &amp; Spirals)</Capability>
   <Capability Min="120" Max="143">Gobo 5</Capability>
   <Capability Min="144" Max="167">Gobo 6</Capability>
-  <Capability Min="168" Max="191">Gobot 7</Capability>
+  <Capability Min="168" Max="191">Gobo 7</Capability>
   <Capability Min="192" Max="255">Wheel rotation</Capability>
  </Channel>
  <Channel Name="Strobe / Dimmer">

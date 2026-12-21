@@ -16,7 +16,7 @@
   <Capability Min="0" Max="31">Blackout</Capability>
   <Capability Min="32" Max="63">Dark-&gt;Bright from selected</Capability>
   <Capability Min="64" Max="95">Bright-&gt;Dark from selected</Capability>
-  <Capability Min="96" Max="127">Dark-Bright-Dark from seleted</Capability>
+  <Capability Min="96" Max="127">Dark-Bright-Dark from selected</Capability>
   <Capability Min="128" Max="164">FADE Auto Color</Capability>
   <Capability Min="165" Max="191">Dark-Bright-Dark Auto Color</Capability>
   <Capability Min="192" Max="223">Step Auto Color</Capability>

@@ -84,7 +84,7 @@
   <Capability Min="90" Max="94">Inversion of inclination direction</Capability>
   <Capability Min="95" Max="99">Cancel inversion of rotation direction</Capability>
   <Capability Min="100" Max="104">Cancel inversion on inclination direction</Capability>
-  <Capability Min="105" Max="109">Cancel inversion of rotatin and inclination direction</Capability>
+  <Capability Min="105" Max="109">Cancel inversion of rotation and inclination direction</Capability>
   <Capability Min="110" Max="114">Movement speed normal</Capability>
   <Capability Min="115" Max="119">Movement speed fast</Capability>
   <Capability Min="120" Max="124">Movement speed slow</Capability>

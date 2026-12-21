@@ -50,10 +50,10 @@
  </Channel>
  <Channel Name="Control">
   <Group Byte="0">Maintenance</Group>
-  <Capability Min="0" Max="9">ldle</Capability>
+  <Capability Min="0" Max="9">Idle</Capability>
   <Capability Min="10" Max="19">Led calibration off</Capability>
   <Capability Min="20" Max="29">Led calibration oN</Capability>
-  <Capability Min="30" Max="39">ldle</Capability>
+  <Capability Min="30" Max="39">Idle</Capability>
   <Capability Min="40" Max="49">Fan mode regulation</Capability>
   <Capability Min="50" Max="59">Fan silent mode</Capability>
   <Capability Min="60" Max="69">Idle</Capability>

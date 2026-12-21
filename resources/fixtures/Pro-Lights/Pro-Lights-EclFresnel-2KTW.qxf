@@ -157,7 +157,7 @@
  </Channel>
  <Channel Name="Color picker">
   <Group Byte="0">Colour</Group>
-  <Capability Min="0" Max="0">No Funciton</Capability>
+  <Capability Min="0" Max="0">No Function</Capability>
   <Capability Min="1" Max="3">3200K</Capability>
   <Capability Min="4" Max="7">71</Capability>
   <Capability Min="8" Max="11">97</Capability>

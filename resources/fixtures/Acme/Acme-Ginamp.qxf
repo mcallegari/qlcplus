@@ -67,7 +67,7 @@
   <Capability Min="6" Max="50" Preset="RampUpSlowToFast">Ramp up</Capability>
   <Capability Min="51" Max="100" Preset="RampDownSlowToFast">Ramp down</Capability>
   <Capability Min="101" Max="150">Ramp up-down</Capability>
-  <Capability Min="151" Max="200">Lightining</Capability>
+  <Capability Min="151" Max="200">Lightning</Capability>
   <Capability Min="201" Max="255" Preset="StrobeRandom">Random</Capability>
  </Channel>
  <Channel Name="Dimmer (RGB)" Preset="IntensityDimmer"/>
@@ -87,7 +87,7 @@
   <Capability Min="6" Max="50" Preset="RampUpSlowToFast">Ramp up</Capability>
   <Capability Min="51" Max="100" Preset="RampDownSlowToFast">Ramp down</Capability>
   <Capability Min="101" Max="150">Ramp up-down</Capability>
-  <Capability Min="151" Max="200">Lightining</Capability>
+  <Capability Min="151" Max="200">Lightning</Capability>
   <Capability Min="201" Max="255" Preset="StrobeRandom">Random</Capability>
  </Channel>
  <Channel Name="Macro (RGB)">
@@ -141,7 +141,7 @@
   <Capability Min="6" Max="50" Preset="RampUpSlowToFast">Ramp up</Capability>
   <Capability Min="51" Max="100" Preset="RampDownSlowToFast">Ramp down</Capability>
   <Capability Min="101" Max="150">Ramp up-down</Capability>
-  <Capability Min="151" Max="200">Lightining</Capability>
+  <Capability Min="151" Max="200">Lightning</Capability>
   <Capability Min="201" Max="255" Preset="StrobeRandom">Random</Capability>
  </Channel>
  <Channel Name="Macro (W)">

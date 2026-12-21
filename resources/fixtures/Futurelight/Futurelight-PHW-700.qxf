@@ -14,14 +14,14 @@
  <Channel Name="Pan/Tilt Speed">
   <Group Byte="0">Speed</Group>
   <Capability Min="0" Max="14">Maximum speed</Capability>
-  <Capability Min="15" Max="225">Decreading speed</Capability>
+  <Capability Min="15" Max="225">Decreasing speed</Capability>
   <Capability Min="226" Max="235">Blackout with pan/tilt movement</Capability>
   <Capability Min="236" Max="245">Blackout with colour-change</Capability>
   <Capability Min="246" Max="255">No function</Capability>
  </Channel>
  <Channel Name="Colour">
   <Group Byte="0">Colour</Group>
-  <Capability Min="0" Max="15">Open/hite</Capability>
+  <Capability Min="0" Max="15">Open/white</Capability>
   <Capability Min="16" Max="31" Preset="ColorMacro" Res1="#7f0000">Deep red</Capability>
   <Capability Min="32" Max="47" Preset="ColorMacro" Res1="#0000ff">Blue</Capability>
   <Capability Min="48" Max="63" Preset="ColorMacro" Res1="#00ff00">Green</Capability>

@@ -43,7 +43,7 @@
   <Capability Min="50" Max="59">Four dots</Capability>
   <Capability Min="60" Max="69">Lens flare</Capability>
   <Capability Min="70" Max="79">Four curved dash circle</Capability>
-  <Capability Min="80" Max="89">Four curved dash dircle dither slow to fast</Capability>
+  <Capability Min="80" Max="89">Four curved dash circle dither slow to fast</Capability>
   <Capability Min="90" Max="99">Lens flare dither slow to fast</Capability>
   <Capability Min="100" Max="109">Four dot dither slow to fast</Capability>
   <Capability Min="110" Max="119">Star dither slow to fast</Capability>

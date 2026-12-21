@@ -258,7 +258,7 @@
   <Capability Min="180" Max="189">Frost 100%</Capability>
   <Capability Min="190" Max="211">Pulse closing from slow to fast</Capability>
   <Capability Min="212" Max="233">Pulse opening from slow to fast</Capability>
-  <Capability Min="234" Max="255">Raming from fast to slow</Capability>
+  <Capability Min="234" Max="255">Ramping from fast to slow</Capability>
  </Channel>
  <Channel Name="Zoom" Preset="BeamZoomSmallBig"/>
  <Channel Name="Zoom fine" Preset="BeamZoomFine"/>

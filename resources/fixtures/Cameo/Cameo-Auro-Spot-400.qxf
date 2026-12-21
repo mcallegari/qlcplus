@@ -185,7 +185,7 @@
   <Capability Min="48" Max="89">Tilt, small -&gt; big</Capability>
   <Capability Min="90" Max="131">Pan/Tilt, small -&gt; big</Capability>
   <Capability Min="132" Max="173">Pan/Tilt (inverse), small -&gt; big</Capability>
-  <Capability Min="174" Max="215">Elipse, small -&gt; big</Capability>
+  <Capability Min="174" Max="215">Ellipse, small -&gt; big</Capability>
   <Capability Min="216" Max="255">Random, small -&gt; big</Capability>
  </Channel>
  <Channel Name="Pan/Tilt Macro Speed">
@@ -217,7 +217,7 @@
   <Capability Min="0" Max="5">No function</Capability>
   <Capability Min="6" Max="127" Preset="ResetPanTilt">Reset Pan/Tilt</Capability>
   <Capability Min="128" Max="191" Preset="ResetEffects">Reset Effects (Iris, Prism, Gobo, ...)</Capability>
-  <Capability Min="192" Max="255" Preset="ResetAll">Resest All Functions</Capability>
+  <Capability Min="192" Max="255" Preset="ResetAll">Reset All Functions</Capability>
  </Channel>
  <Mode Name="5 channel">
   <Channel Number="0">Dimmer</Channel>

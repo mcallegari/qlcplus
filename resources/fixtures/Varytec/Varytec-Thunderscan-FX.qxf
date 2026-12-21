@@ -64,7 +64,7 @@
   <Capability Min="206" Max="215">Anim: Fill and Empty L to R</Capability>
   <Capability Min="216" Max="225">Anim: Spiral Single+Fill Combo</Capability>
   <Capability Min="226" Max="235">Anim: 4 Pixel Circle</Capability>
-  <Capability Min="236" Max="245">Anim: Lines Horisontal and Vertical</Capability>
+  <Capability Min="236" Max="245">Anim: Lines Horizontal and Vertical</Capability>
   <Capability Min="246" Max="255">Anim: 0 to 9</Capability>
  </Channel>
  <Channel Name="Mirror 2 Pattern">
@@ -112,7 +112,7 @@
   <Capability Min="206" Max="215">Anim: Fill and Empty L to R</Capability>
   <Capability Min="216" Max="225">Anim: Spiral Single+Fill Combo</Capability>
   <Capability Min="226" Max="235">Anim: 4 Pixel Circle</Capability>
-  <Capability Min="236" Max="245">Anim: Lines Horisontal and Vertical</Capability>
+  <Capability Min="236" Max="245">Anim: Lines Horizontal and Vertical</Capability>
   <Capability Min="246" Max="255">Anim: 0 to 9</Capability>
  </Channel>
  <Channel Name="Mirror Pattern Speed">

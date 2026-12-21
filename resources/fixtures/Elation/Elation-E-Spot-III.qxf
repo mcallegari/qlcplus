@@ -24,13 +24,13 @@
   <Capability Min="90" Max="104" Preset="ColorMacro" Res1="#ffa500">Orange</Capability>
   <Capability Min="105" Max="119" Preset="ColorMacro" Res1="#add8e6">Light blue</Capability>
   <Capability Min="120" Max="127" Preset="ColorMacro" Res1="#ffc0cb">Pink</Capability>
-  <Capability Min="128" Max="189" Preset="RotationClockwiseFastToSlow">Clockwise color wheel rotaion from fast to slow</Capability>
+  <Capability Min="128" Max="189" Preset="RotationClockwiseFastToSlow">Clockwise color wheel rotation from fast to slow</Capability>
   <Capability Min="190" Max="193" Preset="RotationStop">no rotation</Capability>
   <Capability Min="194" Max="255" Preset="RotationCounterClockwiseSlowToFast">Counterclockwise color wheel rotation from slow to fast</Capability>
  </Channel>
  <Channel Name="Color Wheel Fine Adjustment">
   <Group Byte="1">Colour</Group>
-  <Capability Min="0" Max="255">fine adjustment of color wheell to any position</Capability>
+  <Capability Min="0" Max="255">fine adjustment of color wheel to any position</Capability>
  </Channel>
  <Channel Name="Rotating Gobo">
   <Group Byte="0">Gobo</Group>

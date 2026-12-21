@@ -270,7 +270,7 @@
   <Capability Min="98" Max="99">Stand alone color macros</Capability>
   <Capability Min="100" Max="101">Stand alone manual colors</Capability>
   <Capability Min="102" Max="249">Reserved</Capability>
-  <Capability Min="250" Max="251">Reset all channel controled</Capability>
+  <Capability Min="250" Max="251">Reset all channel controlled</Capability>
   <Capability Min="252" Max="255">Reserved</Capability>
  </Channel>
  <Mode Name="Uno">

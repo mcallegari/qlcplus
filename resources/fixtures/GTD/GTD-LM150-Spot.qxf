@@ -25,7 +25,7 @@
   <Capability Min="16" Max="29" Preset="ColorMacro" Res1="#fc0006">Red</Capability>
   <Capability Min="30" Max="43" Preset="ColorMacro" Res1="#fea608">Amber</Capability>
   <Capability Min="44" Max="57" Preset="ColorMacro" Res1="#ffff00">Yellow</Capability>
-  <Capability Min="58" Max="71" Preset="ColorMacro" Res1="#00ff00">Geen</Capability>
+  <Capability Min="58" Max="71" Preset="ColorMacro" Res1="#00ff00">Green</Capability>
   <Capability Min="72" Max="85" Preset="ColorMacro" Res1="#0000ff">Blue</Capability>
   <Capability Min="86" Max="99" Preset="ColorMacro" Res1="#ff00ff">Magenta</Capability>
   <Capability Min="100" Max="113" Preset="ColorMacro" Res1="#ff80ff">Pink</Capability>

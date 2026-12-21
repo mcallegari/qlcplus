@@ -38,7 +38,7 @@
   <Capability Min="136" Max="152" Preset="ColorMacro" Res1="#aaaaff">Lavender</Capability>
   <Capability Min="153" Max="169" Preset="ColorMacro" Res1="#aaff7f">Light green</Capability>
   <Capability Min="170" Max="186" Preset="ColorMacro" Res1="#ff00ff">Magenta</Capability>
-  <Capability Min="187" Max="203" Preset="ColorMacro" Res1="#aaffff">Torquoise</Capability>
+  <Capability Min="187" Max="203" Preset="ColorMacro" Res1="#aaffff">Turquoise</Capability>
   <Capability Min="204" Max="220" Preset="ColorMacro" Res1="#ff6e07">Orange</Capability>
   <Capability Min="221" Max="237" Preset="ColorMacro" Res1="#f0f0ff">Cold white</Capability>
   <Capability Min="238" Max="255" Preset="ColorMacro" Res1="#ffeee5">Warm white</Capability>

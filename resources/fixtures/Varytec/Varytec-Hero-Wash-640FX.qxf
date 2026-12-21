@@ -18,8 +18,8 @@
  <Channel Name="Shutter" Default="255">
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="10" Preset="ShutterClose">Shutter close</Capability>
-  <Capability Min="11" Max="80" Preset="RampUpSlowToFast">Costant ramp up - slow to fast rate</Capability>
-  <Capability Min="81" Max="140" Preset="RampDownSlowToFast">Costant ramp down - slow to fast rate</Capability>
+  <Capability Min="11" Max="80" Preset="RampUpSlowToFast">Constant ramp up - slow to fast rate</Capability>
+  <Capability Min="81" Max="140" Preset="RampDownSlowToFast">Constant ramp down - slow to fast rate</Capability>
   <Capability Min="141" Max="200" Preset="PulseSlowToFast">Pulse effect - slow to fast rate</Capability>
   <Capability Min="201" Max="250" Preset="StrobeFreqRange" Res1="0.5" Res2="10">Strobe regular - 0.5&gt;10 Hz</Capability>
   <Capability Min="251" Max="255" Preset="ShutterOpen">Shutter open</Capability>

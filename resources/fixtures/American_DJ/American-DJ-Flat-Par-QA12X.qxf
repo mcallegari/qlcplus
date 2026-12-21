@@ -51,7 +51,7 @@
   <Capability Min="176" Max="191">Red &amp; Green &amp; Blue</Capability>
   <Capability Min="192" Max="207">Red &amp; Green &amp; Amber</Capability>
   <Capability Min="208" Max="223">Red &amp; Blue &amp; Amber</Capability>
-  <Capability Min="224" Max="239">Green &amp; Bue &amp; Amber</Capability>
+  <Capability Min="224" Max="239">Green &amp; Blue &amp; Amber</Capability>
   <Capability Min="240" Max="255">Red &amp; Green &amp; Blue &amp; Amber</Capability>
  </Channel>
  <Channel Name="Color change mode">

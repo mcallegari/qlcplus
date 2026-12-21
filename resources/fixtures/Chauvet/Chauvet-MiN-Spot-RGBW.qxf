@@ -73,7 +73,7 @@
  <Channel Name="Gobo">
   <Group Byte="0">Gobo</Group>
   <Capability Min="0" Max="12" Preset="GoboMacro" Res1="Others/open.svg">Round</Capability>
-  <Capability Min="13" Max="25" Preset="GoboMacro" Res1="Chauvet/gobo00039.svg">Lighning</Capability>
+  <Capability Min="13" Max="25" Preset="GoboMacro" Res1="Chauvet/gobo00039.svg">Lightning</Capability>
   <Capability Min="26" Max="38" Preset="GoboMacro" Res1="Robe/gobo00005.png">Ring (approx)</Capability>
   <Capability Min="39" Max="51" Preset="GoboMacro" Res1="ClayPaky/gobo00063.svg">Rose (approx)</Capability>
   <Capability Min="52" Max="64" Preset="GoboMacro" Res1="SGM/gobo00033.png">Lace</Capability>

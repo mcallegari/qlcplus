@@ -113,7 +113,7 @@
   <Capability Min="29" Max="29">Diagonal shade, white --&gt; cyan</Capability>
   <Capability Min="30" Max="30">Diagonal shade, cyan --&gt; white</Capability>
   <Capability Min="31" Max="31">Horizontal linear shade, white --&gt; magenta</Capability>
-  <Capability Min="32" Max="32">Horizontal linear shade, magent --&gt; white</Capability>
+  <Capability Min="32" Max="32">Horizontal linear shade, magenta --&gt; white</Capability>
   <Capability Min="33" Max="33">Vertical linear shade, magenta --&gt; white</Capability>
   <Capability Min="34" Max="34">Vertical linear shade, white --&gt; magenta</Capability>
   <Capability Min="35" Max="35">Diagonal shade, white --&gt; magenta</Capability>

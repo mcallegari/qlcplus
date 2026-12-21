@@ -82,7 +82,7 @@
   <Capability Min="223" Max="223">Closed</Capability>
   <Capability Min="224" Max="238">Random snap open / ramp shut fast-slow</Capability>
   <Capability Min="239" Max="239">Open</Capability>
-  <Capability Min="240" Max="254">Random ramo open / snap shut fast-slow</Capability>
+  <Capability Min="240" Max="254">Random ramp open / snap shut fast-slow</Capability>
   <Capability Min="255" Max="255">Open</Capability>
  </Channel>
  <Channel Name="Gobo Wheel 1">
@@ -156,7 +156,7 @@
  <Channel Name="Yellow fine" Preset="IntensityYellowFine"/>
  <Channel Name="Sparkle">
   <Group Byte="0">Effect</Group>
-  <Capability Min="0" Max="0">Sparke off</Capability>
+  <Capability Min="0" Max="0">Sparkle off</Capability>
   <Capability Min="1" Max="255">Sparkle intensity 0-100%</Capability>
  </Channel>
  <Channel Name="Sparkle Speed">

@@ -173,7 +173,7 @@
   <Capability Min="30" Max="39">Multiply mode (multiply Virtual and Colour Mix)</Capability>
   <Capability Min="40" Max="49">Addition mode (Virtual + Colour mix)</Capability>
   <Capability Min="50" Max="59">Subtraction mode (Virtual - Colour mix)</Capability>
-  <Capability Min="60" Max="69">Inverted Subtration mode (Virtual - Colour mix)</Capability>
+  <Capability Min="60" Max="69">Inverted Subtraction mode (Virtual - Colour mix)</Capability>
   <Capability Min="70" Max="128">Reserved</Capability>
   <Capability Min="129" Max="129">Virtual colors (virtual has priority)</Capability>
   <Capability Min="130" Max="254">Crossfade (crossfade between Virtual and Colour mix)</Capability>

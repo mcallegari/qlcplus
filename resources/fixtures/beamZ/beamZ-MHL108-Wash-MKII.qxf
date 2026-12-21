@@ -46,7 +46,7 @@
   <Capability Min="190" Max="197" Preset="ColorMacro" Res1="#9900ff">Violet</Capability>
   <Capability Min="198" Max="204" Preset="ColorMacro" Res1="#cc00ff">Medium Orchid</Capability>
   <Capability Min="205" Max="211" Preset="ColorMacro" Res1="#ff00ff">Magenta</Capability>
-  <Capability Min="212" Max="218" Preset="ColorMacro" Res1="#ff00cc">Fuchcia</Capability>
+  <Capability Min="212" Max="218" Preset="ColorMacro" Res1="#ff00cc">Fuchsia</Capability>
   <Capability Min="219" Max="225" Preset="ColorMacro" Res1="#ff0099">Rose</Capability>
   <Capability Min="226" Max="232" Preset="ColorMacro" Res1="#ff0066">Mulberry</Capability>
   <Capability Min="233" Max="240" Preset="ColorMacro" Res1="#ff0033">Amaranth</Capability>

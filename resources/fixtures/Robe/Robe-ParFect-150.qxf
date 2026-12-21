@@ -123,7 +123,7 @@
  </Channel>
  <Channel Name="Color mix control" Default="255">
   <Group Byte="0">Maintenance</Group>
-  <Capability Min="0" Max="9">virtual color weel has priority</Capability>
+  <Capability Min="0" Max="9">virtual color wheel has priority</Capability>
   <Capability Min="10" Max="19">MAX mode highest value has priority</Capability>
   <Capability Min="20" Max="29">LOW mode lowest value has priority</Capability>
   <Capability Min="30" Max="39">multiply mode</Capability>
@@ -137,7 +137,7 @@
  </Channel>
  <Channel Name="ZOOM" Default="128">
   <Group Byte="0">Beam</Group>
-  <Capability Min="0" Max="255" Preset="SmallToBig">128 defaut</Capability>
+  <Capability Min="0" Max="255" Preset="SmallToBig">128 default</Capability>
  </Channel>
  <Channel Name="ZOOM FINE" Preset="BeamZoomFine"/>
  <Channel Name="shutter / strobe" Default="255">

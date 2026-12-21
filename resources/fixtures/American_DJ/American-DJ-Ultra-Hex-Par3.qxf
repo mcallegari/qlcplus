@@ -31,7 +31,7 @@
  </Channel>
  <Channel Name="Color macros/programs/sound activity">
   <Group Byte="0">Effect</Group>
-  <Capability Min="0" Max="255">Color macros/programs/sound activivty</Capability>
+  <Capability Min="0" Max="255">Color macros/programs/sound activity</Capability>
  </Channel>
  <Channel Name="Program speed/sound sensitive">
   <Group Byte="0">Effect</Group>

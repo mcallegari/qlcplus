@@ -45,7 +45,7 @@
   <Capability Min="144" Max="159" Preset="GoboShakeMacro" Res1="">Rotating Gobo 5 Shake</Capability>
   <Capability Min="160" Max="175" Preset="GoboShakeMacro" Res1="">Rotating Gobo 6 Shake</Capability>
   <Capability Min="176" Max="191" Preset="GoboShakeMacro" Res1="">Rotating Gobo 7 Shake</Capability>
-  <Capability Min="192" Max="255" Preset="RotationClockwiseSlowToFast">Continious Rotation of Gobo Wheel (Slow - Fast)</Capability>
+  <Capability Min="192" Max="255" Preset="RotationClockwiseSlowToFast">Continuous Rotation of Gobo Wheel (Slow - Fast)</Capability>
  </Channel>
  <Channel Name="Gobo Rotation">
   <Group Byte="0">Gobo</Group>

@@ -19,7 +19,7 @@
  <Channel Name="Strobe" Preset="ShutterStrobeSlowFast"/>
  <Channel Name="Function selection">
   <Group Byte="0">Maintenance</Group>
-  <Capability Min="0" Max="4">Settings of color and birghtness via channels 1...8</Capability>
+  <Capability Min="0" Max="4">Settings of color and brightness via channels 1...8</Capability>
   <Capability Min="5" Max="80">Selection of a mixed color</Capability>
   <Capability Min="81" Max="150">Color change effect</Capability>
   <Capability Min="151" Max="220">Color transition effect</Capability>

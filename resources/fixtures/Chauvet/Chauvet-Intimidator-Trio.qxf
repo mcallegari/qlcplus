@@ -117,7 +117,7 @@
   <Capability Min="165" Max="169" Preset="ShutterOpen">Open</Capability>
   <Capability Min="170" Max="184" Preset="PulseFastToSlow">Pulse effect (decreasing speed)</Capability>
   <Capability Min="185" Max="189" Preset="ShutterOpen">Open</Capability>
-  <Capability Min="190" Max="204" Preset="PulseSlowToFast">Pulse efect 2 (decreasing speed)</Capability>
+  <Capability Min="190" Max="204" Preset="PulseSlowToFast">Pulse effect 2 (decreasing speed)</Capability>
   <Capability Min="205" Max="209" Preset="ShutterOpen">Open</Capability>
   <Capability Min="210" Max="224" Preset="StrobeRandom">Gradually on and off (decreasing speed)</Capability>
   <Capability Min="225" Max="229" Preset="ShutterOpen">Open</Capability>

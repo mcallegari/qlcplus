@@ -11,7 +11,7 @@
  <Type>Moving Head</Type>
  <Channel Name="Color Wheel">
   <Group Byte="0">Colour</Group>
-  <Capability Min="0" Max="4">Empty posistion</Capability>
+  <Capability Min="0" Max="4">Empty position</Capability>
   <Capability Min="5" Max="9" Preset="ColorDoubleMacro" Res1="#ffffff" Res2="#8b0000">White + Dark red</Capability>
   <Capability Min="10" Max="14" Preset="ColorMacro" Res1="#8b0000">Dark Red</Capability>
   <Capability Min="15" Max="19" Preset="ColorDoubleMacro" Res1="#8b0000" Res2="#3333ff">Dark Red + Brilliant Blue</Capability>

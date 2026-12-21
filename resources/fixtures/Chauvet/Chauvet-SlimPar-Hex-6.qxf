@@ -42,10 +42,10 @@
  </Channel>
  <Channel Name="Dimmer Mode">
   <Group Byte="0">Effect</Group>
-  <Capability Min="0" Max="51">Dimmer mode is manually set in Menue Options</Capability>
+  <Capability Min="0" Max="51">Dimmer mode is manually set in Menu Options</Capability>
   <Capability Min="52" Max="101">Dimmer mode off</Capability>
   <Capability Min="102" Max="152">Dimmer Mode 1 (fast speed)</Capability>
-  <Capability Min="153" Max="203">Dimmer Mode 2 (meduim speed)</Capability>
+  <Capability Min="153" Max="203">Dimmer Mode 2 (medium speed)</Capability>
   <Capability Min="204" Max="255">Dimmer Mode 3 (slow speed)</Capability>
  </Channel>
  <Mode Name="6 Channel">

@@ -235,11 +235,11 @@
   <Capability Min="51" Max="60">Dimmer curve 2</Capability>
   <Capability Min="61" Max="70">Dimmer curve 3</Capability>
   <Capability Min="71" Max="80">Dimmer curve 4</Capability>
-  <Capability Min="81" Max="90">Fan mode: 1200w Copnstant</Capability>
+  <Capability Min="81" Max="90">Fan mode: 1200w Constant</Capability>
   <Capability Min="91" Max="100">Fan mode: 1200w Auto (Default)</Capability>
   <Capability Min="101" Max="110">Fan mode: 800w Constant</Capability>
   <Capability Min="111" Max="120">Fan mode: 800w Auto</Capability>
-  <Capability Min="121" Max="130">Fan mode: 600w Consatant</Capability>
+  <Capability Min="121" Max="130">Fan mode: 600w Constant</Capability>
   <Capability Min="131" Max="140">Fan mode: 600w Auto</Capability>
   <Capability Min="141" Max="150">Fan mode: SLN</Capability>
   <Capability Min="151" Max="160">Fan mode: Theatre</Capability>
@@ -306,7 +306,7 @@
   <Capability Min="60" Max="68" Preset="ColorMacro" Res1="#000080">Navy Blue</Capability>
   <Capability Min="69" Max="69" Preset="ColorMacro" Res1="#ffffff">White</Capability>
   <Capability Min="70" Max="127">CW rotation from slow to fast</Capability>
-  <Capability Min="128" Max="255">Linera color insertion</Capability>
+  <Capability Min="128" Max="255">Linear color insertion</Capability>
  </Channel>
  <Channel Name="Full Color mode">
   <Group Byte="0">Colour</Group>

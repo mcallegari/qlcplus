@@ -104,7 +104,7 @@
   <Group Byte="0">Maintenance</Group>
   <Capability Min="0" Max="47">Standby</Capability>
   <Capability Min="48" Max="95">Lamp on after 3s</Capability>
-  <Capability Min="96" Max="159">Standy</Capability>
+  <Capability Min="96" Max="159">Standby</Capability>
   <Capability Min="160" Max="207">Lamp off after 3s</Capability>
   <Capability Min="208" Max="255">Standby</Capability>
  </Channel>

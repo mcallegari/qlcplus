@@ -20,7 +20,7 @@
  </Channel>
  <Channel Name="Motor Function Control">
   <Group Byte="0">Speed</Group>
-  <Capability Min="0" Max="127">Select Postion</Capability>
+  <Capability Min="0" Max="127">Select Position</Capability>
   <Capability Min="128" Max="255">Rotation Slow - Fast</Capability>
  </Channel>
  <Channel Name="Color Selection">

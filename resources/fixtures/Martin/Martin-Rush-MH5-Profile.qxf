@@ -35,7 +35,7 @@
   <Capability Min="60" Max="60" Preset="ColorMacro" Res1="#ff00ff">Magenta (Color 4) - Continuous scrolling</Capability>
   <Capability Min="61" Max="74" Preset="ColorDoubleMacro" Res1="#ff00ff" Res2="#ffff00">Magenta to Yellow - Continuous scrolling</Capability>
   <Capability Min="75" Max="75" Preset="ColorMacro" Res1="#ffff00">Yellow (Color 5) - Continuous scrolling</Capability>
-  <Capability Min="76" Max="89" Preset="ColorDoubleMacro" Res1="#ffff00" Res2="#ff8000">Yelow to Orange - Continuous scrolling</Capability>
+  <Capability Min="76" Max="89" Preset="ColorDoubleMacro" Res1="#ffff00" Res2="#ff8000">Yellow to Orange - Continuous scrolling</Capability>
   <Capability Min="90" Max="90" Preset="ColorMacro" Res1="#ff8000">Orange (Color 6) - Continuous scrolling</Capability>
   <Capability Min="91" Max="104" Preset="ColorDoubleMacro" Res1="#ff8000" Res2="#80ff00">Orange to Light Green - Continuous scrolling</Capability>
   <Capability Min="105" Max="105" Preset="ColorMacro" Res1="#80ff00">Light Green (Color 7) - Continuous scrolling</Capability>

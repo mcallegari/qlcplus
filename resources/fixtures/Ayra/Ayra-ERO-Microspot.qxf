@@ -70,7 +70,7 @@
   <Capability Min="104" Max="111">Gobo 5 shake</Capability>
   <Capability Min="112" Max="119">Gobo 6 shake</Capability>
   <Capability Min="120" Max="127">Gobo 7 shake</Capability>
-  <Capability Min="128" Max="255">Gobo scroll sklow - fast</Capability>
+  <Capability Min="128" Max="255">Gobo scroll slow - fast</Capability>
  </Channel>
  <Channel Name="Sound-controlled show modes">
   <Group Byte="0">Effect</Group>

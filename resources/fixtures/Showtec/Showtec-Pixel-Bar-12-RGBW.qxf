@@ -180,7 +180,7 @@
  <Channel Name="Sound mode">
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="50">No function</Capability>
-  <Capability Min="51" Max="255">Gradual sensitivity adjuystment</Capability>
+  <Capability Min="51" Max="255">Gradual sensitivity adjustment</Capability>
  </Channel>
  <Channel Name="Pixel Programs">
   <Group Byte="0">Effect</Group>

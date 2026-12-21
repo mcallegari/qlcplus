@@ -61,7 +61,7 @@
   <Capability Min="20" Max="24" Preset="ColorMacro" Res1="#fe3887">LEE 332 - Special rose pink</Capability>
   <Capability Min="25" Max="29" Preset="ColorMacro" Res1="#ff64c9">LEE 328 - Follies pink</Capability>
   <Capability Min="30" Max="34" Preset="ColorMacro" Res1="#ce6ed9">LEE 345 - Fuchsia pink</Capability>
-  <Capability Min="35" Max="39" Preset="ColorMacro" Res1="#a31beb">LEE 194 - Suprise pink</Capability>
+  <Capability Min="35" Max="39" Preset="ColorMacro" Res1="#a31beb">LEE 194 - Surprise pink</Capability>
   <Capability Min="40" Max="44" Preset="ColorMacro" Res1="#4f00ab">LEE 181 - Congo blue</Capability>
   <Capability Min="45" Max="49" Preset="ColorMacro" Res1="#0001b4">LEE 071 - Tokyo blue</Capability>
   <Capability Min="50" Max="54" Preset="ColorMacro" Res1="#015fbf">LEE 120 - Deep blue</Capability>

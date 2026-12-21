@@ -99,7 +99,7 @@
   <Capability Min="135" Max="135">Deep Golden Amber</Capability>
   <Capability Min="136" Max="136">Pale Lavender</Capability>
   <Capability Min="137" Max="137">Special Lavender</Capability>
-  <Capability Min="138" Max="138">Pale Geen</Capability>
+  <Capability Min="138" Max="138">Pale Green</Capability>
   <Capability Min="139" Max="139">Primary Green</Capability>
   <Capability Min="140" Max="140">Summer Blue</Capability>
   <Capability Min="141" Max="141">Bright Blue</Capability>
@@ -120,7 +120,7 @@
   <Capability Min="162" Max="163">Bastard Amber</Capability>
   <Capability Min="164" Max="164">Flame Red</Capability>
   <Capability Min="165" Max="168">Daylight Blue</Capability>
-  <Capability Min="169" Max="169">Lilca Tint</Capability>
+  <Capability Min="169" Max="169">Lilac Tint</Capability>
   <Capability Min="170" Max="171">Deep Lavender</Capability>
   <Capability Min="172" Max="173">Lagoon Blue</Capability>
   <Capability Min="174" Max="175">Dark Steel Blue</Capability>

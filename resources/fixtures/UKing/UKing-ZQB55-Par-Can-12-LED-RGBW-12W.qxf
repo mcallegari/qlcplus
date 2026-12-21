@@ -24,7 +24,7 @@
   <Capability Min="40" Max="49">Red</Capability>
   <Capability Min="50" Max="59">Green</Capability>
   <Capability Min="60" Max="69">Blue</Capability>
-  <Capability Min="70" Max="79">Yello</Capability>
+  <Capability Min="70" Max="79">Yellow</Capability>
   <Capability Min="80" Max="89">Cyan</Capability>
   <Capability Min="90" Max="99">Purple</Capability>
   <Capability Min="100" Max="109">White</Capability>

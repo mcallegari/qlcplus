@@ -58,7 +58,7 @@
   <Capability Min="4" Max="7" Preset="ShutterOpen">Open</Capability>
   <Capability Min="8" Max="76" Preset="StrobeSlowToFast">Strobe light, increasing speed</Capability>
   <Capability Min="77" Max="145">Triple strobe, increasing speed</Capability>
-  <Capability Min="146" Max="215" Preset="StrobeRandomSlowToFast">Random strobe light, incresing speed</Capability>
+  <Capability Min="146" Max="215" Preset="StrobeRandomSlowToFast">Random strobe light, increasing speed</Capability>
   <Capability Min="216" Max="255" Preset="ShutterOpen">Open</Capability>
  </Channel>
  <Channel Name="Electronic Dimmer" Preset="IntensityDimmer"/>

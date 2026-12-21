@@ -230,8 +230,8 @@
   <Capability Min="77" Max="179">No function</Capability>
   <Capability Min="180" Max="191">Strobe (Double flash)</Capability>
   <Capability Min="192" Max="203">Strobe (Double flash, random)</Capability>
-  <Capability Min="204" Max="215">Strobe (Trriple flash)</Capability>
-  <Capability Min="216" Max="227">Strobe (Trriple flash, random)</Capability>
+  <Capability Min="204" Max="215">Strobe (Triple flash)</Capability>
+  <Capability Min="216" Max="227">Strobe (Triple flash, random)</Capability>
   <Capability Min="228" Max="239">Strobe (Quad flash)</Capability>
   <Capability Min="240" Max="251">Strobe (Quad flash, random)</Capability>
   <Capability Min="252" Max="255">No effect</Capability>

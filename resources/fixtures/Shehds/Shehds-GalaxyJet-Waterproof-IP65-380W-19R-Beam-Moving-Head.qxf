@@ -95,7 +95,7 @@
   <Capability Min="124" Max="127">Gobo 17 shake</Capability>
   <Capability Min="128" Max="189">Clockwise rotation</Capability>
   <Capability Min="190" Max="193">Stop</Capability>
-  <Capability Min="194" Max="255">Anti clockweise rotation</Capability>
+  <Capability Min="194" Max="255">Anti clockwise rotation</Capability>
  </Channel>
  <Channel Name="Prism 1">
   <Group Byte="0">Prism</Group>
@@ -119,7 +119,7 @@
   <Capability Min="0" Max="127" Preset="RotationIndexed">Prism rotation (0-360 degrees)</Capability>
   <Capability Min="128" Max="190" Preset="RotationClockwiseFastToSlow">Clockwise Rotation</Capability>
   <Capability Min="191" Max="192" Preset="RotationStop">Stop</Capability>
-  <Capability Min="193" Max="255" Preset="RotationCounterClockwiseSlowToFast">Anti clockweise rotation</Capability>
+  <Capability Min="193" Max="255" Preset="RotationCounterClockwiseSlowToFast">Anti clockwise rotation</Capability>
  </Channel>
  <Channel Name="Focus" Preset="BeamFocusNearFar"/>
  <Channel Name="Pan" Preset="PositionPan"/>
@@ -131,7 +131,7 @@
   <Group Byte="0">Beam</Group>
   <Capability Min="0" Max="127">No function</Capability>
   <Capability Min="128" Max="191">Frost</Capability>
-  <Capability Min="192" Max="255">Rianbow</Capability>
+  <Capability Min="192" Max="255">Rainbow</Capability>
  </Channel>
  <Channel Name="Lamp">
   <Group Byte="0">Effect</Group>

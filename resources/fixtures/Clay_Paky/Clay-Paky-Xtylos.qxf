@@ -55,7 +55,7 @@
  <Channel Name="Strobe">
   <Group Byte="0">Shutter</Group>
   <Capability Min="0" Max="3" Preset="ShutterClose">Light OFF</Capability>
-  <Capability Min="4" Max="103" Preset="StrobeFreqRange" Res1="1" Res2="12">Variable frenìquancy (1 flash sec) To (12 flash sec)</Capability>
+  <Capability Min="4" Max="103" Preset="StrobeFreqRange" Res1="1" Res2="12">Variable frequency (1 flash sec) To (12 flash sec)</Capability>
   <Capability Min="104" Max="107" Preset="ShutterOpen">Light ON</Capability>
   <Capability Min="108" Max="207" Preset="PulseSlowToFast">Pulsation slow to fast</Capability>
   <Capability Min="208" Max="212" Preset="ShutterOpen">Light ON</Capability>
@@ -188,7 +188,7 @@
   <Capability Min="12" Max="24">Fast pan-tilt speed</Capability>
   <Capability Min="25" Max="37">Normal pan-tilt speed</Capability>
   <Capability Min="38" Max="50">Conventional dimmer curve</Capability>
-  <Capability Min="51" Max="62">Standrd dimmer curve</Capability>
+  <Capability Min="51" Max="62">Standard dimmer curve</Capability>
   <Capability Min="63" Max="75">CMY shortcut ON</Capability>
   <Capability Min="76" Max="88">CMY shortcut OFF</Capability>
   <Capability Min="89" Max="101">Slow blades speed</Capability>

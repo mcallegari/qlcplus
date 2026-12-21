@@ -119,7 +119,7 @@
  <Channel Name="Reset">
   <Group Byte="0">Maintenance</Group>
   <Capability Min="0" Max="63">rien</Capability>
-  <Capability Min="64" Max="127">rerset petit moteur</Capability>
+  <Capability Min="64" Max="127">reset petit moteur</Capability>
   <Capability Min="128" Max="191">reset pan tilt</Capability>
   <Capability Min="192" Max="255">reset complet</Capability>
  </Channel>

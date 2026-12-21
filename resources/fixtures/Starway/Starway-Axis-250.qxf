@@ -61,7 +61,7 @@
   <Capability Min="0" Max="7">Off</Capability>
   <Capability Min="8" Max="127">RLoop Min&gt;Max</Capability>
   <Capability Min="128" Max="135">Off</Capability>
-  <Capability Min="136" Max="255">Lloop Max&lt;Min</Capability>
+  <Capability Min="136" Max="255">Loop Max&lt;Min</Capability>
  </Channel>
  <Channel Name="Shutter Strobe">
   <Group Byte="0">Shutter</Group>

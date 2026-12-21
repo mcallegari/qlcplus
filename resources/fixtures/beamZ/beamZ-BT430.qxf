@@ -18,7 +18,7 @@
   <Capability Min="96" Max="127" Preset="ShutterOpen">full on</Capability>
   <Capability Min="128" Max="159" Preset="PulseSlowToFast">pulse effect slow to fast</Capability>
   <Capability Min="160" Max="191" Preset="ShutterOpen">full on</Capability>
-  <Capability Min="192" Max="223" Preset="StrobeRandomSlowToFast">randon strobe effect slow to fast</Capability>
+  <Capability Min="192" Max="223" Preset="StrobeRandomSlowToFast">random strobe effect slow to fast</Capability>
   <Capability Min="224" Max="255" Preset="ShutterOpen">full on</Capability>
  </Channel>
  <Channel Name="Warm white" Preset="IntensityAmber"/>
