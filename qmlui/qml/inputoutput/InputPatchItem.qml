@@ -121,10 +121,38 @@ Rectangle
             }
         }
 
+        /* timecode source toggle, for plugins able to receive a timecode.
+         * The source is per plugin and drives all the Shows */
+        IconButton
+        {
+            id: tcButton
+            z: 2
+            anchors.right: valueChangeBox.left
+            anchors.rightMargin: 4
+            anchors.verticalCenter: valueChangeBox.verticalCenter
+            width: UISettings.iconSizeMedium * 0.85
+            height: UISettings.iconSizeMedium * 0.75
+            visible: patch ? ioManager.timeCodeSources().indexOf(patch.pluginName) >= 0 : false
+            checkedColor: "green"
+            checkable: true
+            checked: patch ? ioManager.timeCodeSource === patch.pluginName : false
+            tooltip: qsTr("Follow the timecode received by this plugin in the Shows")
+            onToggled: if (patch) ioManager.timeCodeSource = checked ? patch.pluginName : ""
+
+            RobotoText
+            {
+                anchors.centerIn: parent
+                label: "TC"
+                fontSize: UISettings.textSizeDefault * 0.8
+                fontBold: true
+            }
+        }
+
         RowLayout
         {
             x: 8
             width: parent.width - 16 - (fbLineButton.visible ? fbLineButton.width + 4 : 0)
+                   - (tcButton.visible ? tcButton.width + valueChangeBox.width + 8 : 0)
             anchors.verticalCenter: parent.verticalCenter
             spacing: 3
 

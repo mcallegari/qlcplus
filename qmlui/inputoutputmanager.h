@@ -248,6 +248,11 @@ public:
     /** Return the names of the plugins able to receive a timecode */
     Q_INVOKABLE QStringList timeCodeSources() const;
 
+private:
+    /** Disable the timecode source when its plugin has no input patch
+     *  left, since its toggle is not visible anymore */
+    void checkTimeCodeSource();
+
 signals:
     void beatTypeChanged(QString beatType);
     void beat();

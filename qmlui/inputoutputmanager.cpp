@@ -648,6 +648,7 @@ void InputOutputManager::removeOutputPatch(int universe, int index)
 void InputOutputManager::addInputPatch(int universe, QString plugin, QString line)
 {
     m_ioMap->setInputPatch(universe, plugin, "", "", line.toUInt());
+    checkTimeCodeSource();
     m_doc->setModified();
     emit inputCanConfigureChanged();
 }
@@ -696,6 +697,7 @@ void InputOutputManager::setFeedbackLine(int universe, QString plugin, int line)
 void InputOutputManager::removeInputPatch(int universe)
 {
     m_ioMap->setInputPatch(universe, KInputNone, "", "", QLCIOPlugin::invalidLine());
+    checkTimeCodeSource();
     if (m_ioMap->feedbackPatch(universe) != nullptr)
         m_ioMap->setOutputPatch(universe, KOutputNone, "", "", QLCIOPlugin::invalidLine(), true);
     m_doc->setModified();
@@ -1131,6 +1133,20 @@ void InputOutputManager::setTimeCodeSource(QString source)
 QStringList InputOutputManager::timeCodeSources() const
 {
     return m_ioMap->timeCodeSources();
+}
+
+void InputOutputManager::checkTimeCodeSource()
+{
+    if (timeCodeSource().isEmpty())
+        return;
+
+    for (Universe *uni : m_ioMap->universes())
+    {
+        if (uni->inputPatch() != nullptr && uni->inputPatch()->pluginName() == timeCodeSource())
+            return;
+    }
+
+    m_ioMap->setTimeCodeSource(QString());
 }
 
 int InputOutputManager::beatInBar() const
