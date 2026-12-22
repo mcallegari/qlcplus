@@ -39,7 +39,7 @@
  <Channel Name="Auto program">
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="127">No function</Capability>
-  <Capability Min="128" Max="255">Automatic program (not in the manual V1.2)</Capability>
+  <Capability Min="128" Max="255">Automatic program</Capability>
  </Channel>
  <Mode Name="All">
   <Channel Number="0">Master dimmer</Channel>
