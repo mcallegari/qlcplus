@@ -430,6 +430,10 @@ Item
             width: itemRoot.width
             height: itemRoot.height
             color: sfRef ? sfRef.color : UISettings.bgLight
+            // black text on bright colors, to keep it readable
+            property color textColor: (showItemBody.color.r * 0.299 + showItemBody.color.g * 0.587 +
+                                       showItemBody.color.b * 0.114) > 0.5 ?
+                                          "black" : UISettings.fgMain
             border.width: isSelected ? 2 : 1
             border.color: isSelected ? UISettings.selection : "white"
             clip: true
@@ -448,6 +452,7 @@ Item
                 textHAlign: Text.AlignLeft
                 wrapText: true
                 label: infoText
+                labelColor: showItemBody.textColor
             }
         }
 
@@ -615,6 +620,7 @@ Item
         width: itemRoot.width - 6
         height: itemRoot.height - 6
         label: funcRef ? funcRef.name : ""
+        labelColor: showItemBody.textColor
         fontSize: UISettings.textSizeDefault * 0.7
         textVAlign: Text.AlignTop
         wrapText: true
