@@ -1320,10 +1320,10 @@ void FixtureManager::slotFixtureAdded(quint32 id, QVector3D pos)
  *
  * TODO: handle multi-head fixture rotation (e.g. vertical bar)
 */
-void FixtureManager::addItemsToNewGroup(QList<quint32> itemIds)
+int FixtureManager::addItemsToNewGroup(QList<quint32> itemIds)
 {
     if (itemIds.isEmpty())
-        return;
+        return -1;
 
     struct Item {
         quint32 fxId{0};
@@ -1382,7 +1382,7 @@ void FixtureManager::addItemsToNewGroup(QList<quint32> itemIds)
         }
     }
     if (items.isEmpty())
-        return;
+        return -1;
 
     // Sort by X (then Y for stability)
     std::sort(items.begin(), items.end(), [](const Item &a, const Item &b) {
@@ -1520,6 +1520,8 @@ void FixtureManager::addItemsToNewGroup(QList<quint32> itemIds)
         Tardis::FixtureGroupCreate, group->id(), QVariant(),
         Tardis::instance()->actionToByteArray(Tardis::FixtureGroupCreate, group->id()));
     addFixtureGroupTreeNode(m_doc, m_fixtureTree, group, m_searchFilter);
+
+    return int(group->id());
 }
 
 void FixtureManager::updateFixtureGroup(quint32 groupID, quint32 itemID, int headIdx)
@@ -1573,6 +1575,12 @@ void FixtureManager::updateFixtureGroup(quint32 groupID, quint32 itemID, int hea
     }
 
     //m_fixtureTree->printTree(); // enable for debug purposes
+}
+
+QString FixtureManager::fixtureGroupName(quint32 groupID) const
+{
+    FixtureGroup *group = m_doc->fixtureGroup(groupID);
+    return group == nullptr ? QString() : group->name();
 }
 
 bool FixtureManager::renameFixtureGroup(quint32 groupID, QString newName)

@@ -286,11 +286,15 @@ private:
      *********************************************************************/
 public:
     /** Add a list of fixture item IDs to a new fixture group */
-    void addItemsToNewGroup(QList<quint32> itemIds);
+    /** Create a new group with $itemIds and return its ID, or -1 */
+    int addItemsToNewGroup(QList<quint32> itemIds);
 
     Q_INVOKABLE void updateFixtureGroup(quint32 groupID, quint32 itemID, int headIdx);
 
     Q_INVOKABLE bool renameFixtureGroup(quint32 groupID, QString newName);
+
+    /** Return the name of the fixture group with $groupID */
+    Q_INVOKABLE QString fixtureGroupName(quint32 groupID) const;
 
     /** Delete some existing Fixture Groups with IDs provided by $IDList */
     Q_INVOKABLE bool deleteFixtureGroups(QVariantList IDList);
