@@ -39,6 +39,7 @@ private slots:
     void customMenu();
     void handleWidgetSelection();
     void mouseMoveEvent();
+    void enableWithPages();
 
 private:
     Doc* m_doc;

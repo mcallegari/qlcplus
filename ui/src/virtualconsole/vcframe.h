@@ -193,6 +193,10 @@ protected:
      *  of pages/widgets to be shown/hidden when page is changed */
     QMap <VCWidget *, int> m_pagesMap;
 
+private:
+    /** Disable the widgets which are not on the current page */
+    void disableHiddenPages();
+
     /*************************************************************************
      * QLC+ mode
      *************************************************************************/
