@@ -435,4 +435,63 @@ void VCFrame_Test::mouseMoveEvent()
     QCOMPARE(child.pos(), QPoint(0, 0));
 }
 
+void VCFrame_Test::enableWithPages()
+{
+    QWidget w;
+    VCFrame frame(&w, m_doc, true);
+    frame.setMultipageMode(true);
+    frame.setTotalPagesNumber(2);
+
+    // a button on each page, and a frame with two pages of its own on page 0
+    VCButton *button0 = new VCButton(&frame, m_doc);
+    VCButton *button1 = new VCButton(&frame, m_doc);
+    button1->setPage(1);
+    VCFrame *inner = new VCFrame(&frame, m_doc, true);
+    inner->setMultipageMode(true);
+    inner->setTotalPagesNumber(2);
+    VCButton *innerButton0 = new VCButton(inner, m_doc);
+    VCButton *innerButton1 = new VCButton(inner, m_doc);
+    innerButton1->setPage(1);
+
+    frame.addWidgetToPageMap(button0);
+    frame.addWidgetToPageMap(button1);
+    frame.addWidgetToPageMap(inner);
+    inner->addWidgetToPageMap(innerButton0);
+    inner->addWidgetToPageMap(innerButton1);
+
+    m_doc->setMode(Doc::Operate);
+    inner->slotSetPage(0);
+    frame.slotSetPage(0);
+    QVERIFY(button0->acceptsInput());
+    QVERIFY(!button1->acceptsInput());
+
+    // a disabled frame stays disabled when its page changes
+    frame.setDisableState(true);
+    QVERIFY(!button0->isEnabled());
+    frame.slotSetPage(1);
+    QVERIFY(!button1->isEnabled());
+    QVERIFY(!button1->acceptsInput());
+    frame.slotSetPage(0);
+    QVERIFY(!button0->isEnabled());
+    QVERIFY(!innerButton0->isEnabled());
+
+    // enabling it wakes up only the widgets of the current pages
+    frame.setDisableState(false);
+    QVERIFY(button0->acceptsInput());
+    QVERIFY(!button1->acceptsInput());
+    QVERIFY(innerButton0->acceptsInput());
+    QVERIFY(!innerButton1->acceptsInput());
+
+    // the other page works again once it is shown
+    frame.slotSetPage(1);
+    QVERIFY(!button0->acceptsInput());
+    QVERIFY(button1->acceptsInput());
+
+    // everything on the current page can be edited in Design mode, even in a disabled frame
+    frame.setDisableState(true);
+    m_doc->setMode(Doc::Design);
+    frame.slotSetPage(0);
+    QVERIFY(button0->isEnabled());
+}
+
 QTEST_MAIN(VCFrame_Test)

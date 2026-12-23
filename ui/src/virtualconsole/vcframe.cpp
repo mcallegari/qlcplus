@@ -122,6 +122,14 @@ void VCFrame::setDisableState(bool disable)
             widget->adjustIntensity(intensity());
     }
 
+    if (!disable && mode() == Doc::Operate)
+    {
+        // the widgets on the pages not shown must keep ignoring the input signals
+        disableHiddenPages();
+        foreach (VCFrame *frame, this->findChildren<VCFrame*>())
+            frame->disableHiddenPages();
+    }
+
     m_disableState = disable;
 
     emit disableStateChanged(disable);
@@ -572,6 +580,21 @@ void VCFrame::removeWidgetFromPageMap(VCWidget *widget)
     m_pagesMap.remove(widget);
 }
 
+void VCFrame::disableHiddenPages()
+{
+    // like slotSetPage, pages count only when the frame has the page controls
+    if (m_pageCombo == NULL)
+        return;
+
+    QMapIterator <VCWidget*, int> it(m_pagesMap);
+    while (it.hasNext() == true)
+    {
+        it.next();
+        if (it.value() != m_currentPage)
+            it.key()->setEnabled(false);
+    }
+}
+
 void VCFrame::slotPreviousPage()
 {
     if (!m_pagesLoop && m_currentPage == 0)
@@ -618,7 +641,10 @@ void VCFrame::slotSetPage(int pageNum)
             VCWidget *widget = it.key();
             if (page == m_currentPage)
             {
-                widget->setEnabled(true);
+                // widgets of a disabled frame stay disabled on every page. A frame itself
+                // is left enabled, as setDisableState does, to keep its header usable
+                widget->setEnabled(mode() == Doc::Design || !widget->isDisabled() ||
+                                   qobject_cast<VCFrame*>(widget) != NULL);
                 widget->show();
                 widget->updateFeedback();
             }
