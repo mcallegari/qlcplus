@@ -65,6 +65,7 @@ MasterTimer::MasterTimer(Doc* doc)
     , m_currentBPM(120)
     , m_beatTimeDuration(500)
     , m_beatRequested(false)
+    , m_beatPending(false)
     , m_lastBeatOffset(0)
 {
     Q_ASSERT(doc != NULL);
@@ -116,10 +117,20 @@ void MasterTimer::timerTick()
     qDebug() << "[MasterTimer] *********** tick:" << ticksCount++ << "**********";
 #endif
 
+    // Consume a beat requested since the last tick only once, here at the start
+    // of the tick. A request arriving while the functions are processed below
+    // is then kept for the next tick, instead of being cleared and lost
+    bool beatPending = m_beatPending.exchange(false);
+    m_beatRequested = false;
+
     switch (m_beatSourceType)
     {
         case Internal:
         {
+            // a forced beat request
+            if (beatPending)
+                m_beatRequested = true;
+
             int elapsedTime = qRound((double)m_beatTimer.nsecsElapsed() / 1000000) + m_lastBeatOffset;
             //qDebug() << "Elapsed beat:" << elapsedTime;
             if (elapsedTime >= m_beatTimeDuration)
@@ -139,11 +150,19 @@ void MasterTimer::timerTick()
         }
         break;
         case External:
+            if (beatPending)
+            {
+                m_beatRequested = true;
+
+                // keep the beat clock in phase with the external beats,
+                // so that timeToNextBeat() is measured from the last beat
+                m_lastBeatOffset = 0;
+                m_beatTimer.restart();
+            }
         break;
 
         case None:
         default:
-            m_beatRequested = false;
         break;
     }
 
@@ -366,6 +385,7 @@ void MasterTimer::setBeatSourceType(MasterTimer::BeatsSourceType type)
     // alright, this causes a time drift of maximum 1ms per beat
     // but at the moment I am not looking for a better solution
     m_beatTimeDuration = 60000 / m_currentBPM;
+    m_lastBeatOffset = 0;
     m_beatTimer.restart();
 
     m_beatSourceType = type;
@@ -383,6 +403,7 @@ void MasterTimer::requestBpmNumber(int bpm)
 
     m_currentBPM = bpm;
     m_beatTimeDuration = 60000 / m_currentBPM;
+    m_lastBeatOffset = 0;
     m_beatTimer.restart();
 
     emit bpmNumberChanged(bpm);
@@ -400,7 +421,10 @@ int MasterTimer::beatTimeDuration() const
 
 int MasterTimer::timeToNextBeat() const
 {
-    return m_beatTimeDuration - m_beatTimer.elapsed();
+    // the next beat fires when elapsed + m_lastBeatOffset reaches the beat
+    // duration. A beat that is due but not processed yet (or an external
+    // beat that is late) is 0 ms away, never a negative time
+    return qMax(0, m_beatTimeDuration - int(m_beatTimer.elapsed()) - m_lastBeatOffset);
 }
 
 int MasterTimer::nextBeatTimeOffset() const
@@ -430,5 +454,5 @@ void MasterTimer::requestBeat()
 {
     // forceful request of a beat, processed at
     // the next timerTick call
-    m_beatRequested = true;
+    m_beatPending = true;
 }
