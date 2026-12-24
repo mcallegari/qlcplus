@@ -447,6 +447,105 @@ void SceneEditor::pasteToAllFixtureSameType()
     }
 }
 
+void SceneEditor::copySceneContent()
+{
+    if (m_scene == nullptr)
+        return;
+
+    m_clipboardFixtures = m_scene->fixtures();
+    m_clipboardGroups = m_scene->fixtureGroups();
+    m_clipboardPalettes = m_scene->palettes();
+    m_clipboardValues = m_scene->values();
+    m_clipboardName = m_scene->name();
+    m_clipboardFilled = true;
+
+    emit sceneClipboardChanged();
+}
+
+void SceneEditor::pasteSceneContent()
+{
+    if (m_scene == nullptr || m_clipboardFilled == false)
+        return;
+
+    TardisGroup undoStep;
+    quint32 sceneID = m_scene->id();
+
+    if (m_source->isOutputEnabled())
+        m_source->unsetAll();
+
+    /** 1- empty the Scene */
+    for (SceneValue &scv : m_scene->values())
+    {
+        QVariant currentVal;
+        currentVal.setValue(scv);
+        Tardis::instance()->enqueueAction(Tardis::SceneUnsetChannelValue, sceneID, currentVal, QVariant());
+        m_scene->unsetValue(scv.fxi, scv.channel);
+    }
+    for (quint32 &fxID : m_scene->fixtures())
+    {
+        Tardis::instance()->enqueueAction(Tardis::SceneRemoveFixture, sceneID, fxID, fxID);
+        m_scene->removeFixture(fxID);
+    }
+    for (quint32 &grpID : m_scene->fixtureGroups())
+    {
+        Tardis::instance()->enqueueAction(Tardis::SceneRemoveFixtureGroup, sceneID, grpID, grpID);
+        m_scene->removeFixtureGroup(grpID);
+    }
+    for (quint32 &palID : m_scene->palettes())
+    {
+        Tardis::instance()->enqueueAction(Tardis::SceneRemovePalette, sceneID, palID, palID);
+        m_scene->removePalette(palID);
+    }
+
+    /** 2- fill it with the clipboard content, skipping
+     *  items deleted from the project in the meantime */
+    for (quint32 &fxID : m_clipboardFixtures)
+    {
+        if (m_doc->fixture(fxID) == nullptr)
+            continue;
+        Tardis::instance()->enqueueAction(Tardis::SceneAddFixture, sceneID, fxID, fxID);
+        m_scene->addFixture(fxID);
+    }
+    for (quint32 &grpID : m_clipboardGroups)
+    {
+        if (m_doc->fixtureGroup(grpID) == nullptr)
+            continue;
+        Tardis::instance()->enqueueAction(Tardis::SceneAddFixtureGroup, sceneID, grpID, grpID);
+        m_scene->addFixtureGroup(grpID);
+    }
+    for (quint32 &palID : m_clipboardPalettes)
+    {
+        if (m_doc->palette(palID) == nullptr)
+            continue;
+        Tardis::instance()->enqueueAction(Tardis::SceneAddPalette, sceneID, palID, palID);
+        m_scene->addPalette(palID);
+    }
+    for (SceneValue &scv : m_clipboardValues)
+    {
+        if (m_doc->fixture(scv.fxi) == nullptr)
+            continue;
+        Tardis::instance()->enqueueAction(Tardis::SceneSetChannelValue, sceneID, QVariant(),
+                                          QVariant::fromValue(scv));
+        m_scene->setValue(scv);
+        if (m_source->isOutputEnabled())
+            m_source->set(scv.fxi, scv.channel, scv.value);
+    }
+
+    m_doc->setModified();
+
+    updateLists();
+}
+
+bool SceneEditor::hasSceneClipboard() const
+{
+    return m_clipboardFilled;
+}
+
+QString SceneEditor::sceneClipboardName() const
+{
+    return m_clipboardName;
+}
+
 void SceneEditor::deleteItems(QVariantList list)
 {
     if (m_scene == nullptr || list.isEmpty())

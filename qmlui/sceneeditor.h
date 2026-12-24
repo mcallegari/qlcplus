@@ -39,6 +39,7 @@ class SceneEditor final : public FunctionEditor
     Q_PROPERTY(QVariant fixtureList READ fixtureList NOTIFY fixtureListChanged)
     Q_PROPERTY(QVariant componentList READ componentList NOTIFY componentListChanged)
     Q_PROPERTY(int selectedChannelCount READ selectedChannelCount NOTIFY selectedChannelCountChanged)
+    Q_PROPERTY(bool hasSceneClipboard READ hasSceneClipboard NOTIFY sceneClipboardChanged)
 
     /** External controller properties. @see setExternalControlEnabled */
     Q_PROPERTY(bool externalControlEnabled READ externalControlEnabled WRITE setExternalControlEnabled NOTIFY externalControlEnabledChanged)
@@ -105,6 +106,20 @@ public:
     /** Paste all the values selected with setChannelSelection
      *  to all the fixture of the same type and mode */
     Q_INVOKABLE void pasteToAllFixtureSameType();
+
+    /** Copy the whole content of the current Scene (fixtures, groups,
+     *  palettes and channel values) to the Scene clipboard */
+    Q_INVOKABLE void copySceneContent();
+
+    /** Replace the whole content of the current Scene with the
+     *  Scene clipboard content */
+    Q_INVOKABLE void pasteSceneContent();
+
+    /** Return true if the Scene clipboard holds something to paste */
+    bool hasSceneClipboard() const;
+
+    /** Return the name of the Scene copied to the clipboard */
+    Q_INVOKABLE QString sceneClipboardName() const;
 
     /** @reimp */
     void deleteItems(QVariantList list) override;
@@ -237,6 +252,7 @@ signals:
     void fixtureListChanged();
     void componentListChanged();
     void selectedChannelCountChanged();
+    void sceneClipboardChanged();
     void externalControlEnabledChanged();
     void panTiltModeChanged();
     void externalMapChanged();
@@ -244,6 +260,15 @@ signals:
 private:
     /** Reference of the Scene currently being edited */
     Scene *m_scene;
+
+    /** Scene clipboard, filled by copySceneContent. Static, since
+     *  a new SceneEditor is created every time a Scene is edited */
+    static inline bool m_clipboardFilled = false;
+    static inline QList<quint32> m_clipboardFixtures;
+    static inline QList<quint32> m_clipboardGroups;
+    static inline QList<quint32> m_clipboardPalettes;
+    static inline QList<SceneValue> m_clipboardValues;
+    static inline QString m_clipboardName;
 
     /** A list of the $m_scene Fixture IDs for fast lookup */
     QList<quint32> m_fixtureIDs;
