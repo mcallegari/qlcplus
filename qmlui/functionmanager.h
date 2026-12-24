@@ -146,6 +146,11 @@ public:
     /** Set $fID as the current Function ID being edited */
     Q_INVOKABLE void setEditorFunction(quint32 fID, bool requestUI, bool back);
 
+    /** Return the ID of the Function of the same type and in the same folder
+     *  that comes before ($direction < 0) or after ($direction > 0) the Function
+     *  with ID $fID, in name order. Returns -1 if there is none */
+    Q_INVOKABLE int adjacentFunctionID(quint32 fID, int direction);
+
     /** Return a reference of the currently open Function editor */
     FunctionEditor *currentEditor() const;
 
