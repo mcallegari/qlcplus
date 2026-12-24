@@ -148,6 +148,8 @@ public:
 
     /** Reset the camera position to initial values */
     void resetCameraPosition();
+    Q_INVOKABLE float maximumCameraDistance(float aspect, float verticalFov) const;
+    Q_INVOKABLE QVector4D cameraFit(float aspect, float verticalFov) const;
 
     /** Get set the scene camera position */
     QVector3D cameraPosition() const;
@@ -193,6 +195,7 @@ private:
      *  asynchronous mesh loading callbacks belonging to a previous scene */
     quint32 m_sceneGeneration;
 
+    QVector3D stageExtents() const;
     QVector3D m_cameraPosition;
     QVector3D m_cameraUpVector;
     QVector3D m_cameraViewCenter;
