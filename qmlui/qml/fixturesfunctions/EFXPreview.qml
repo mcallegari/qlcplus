@@ -42,7 +42,17 @@ Rectangle
     property int animationInterval: 0
     property bool isRelative: false
 
-    property bool sphereView: false
+    // view modes, matching EFXEditor::PreviewMode
+    readonly property int modeNormal: 0
+    readonly property int modeSphere: 1
+    readonly property int modeRGB: 2
+
+    /** The current view mode. It is owned by the parent, which receives
+      * sphereToggleRequested() when the preview is clicked */
+    property int viewMode: modeNormal
+    readonly property bool sphereView: viewMode === modeSphere
+    readonly property bool rgbView: viewMode === modeRGB
+
     property int sphereRadius: 20
     property int sphereRings: 17
     property int sphereSlices: 16
@@ -50,7 +60,40 @@ Rectangle
     property int sphereRotationY: 90
     property bool isRotating: false
 
+    signal sphereToggleRequested()
+
     onEfxDataChanged: patternLayer.requestPaint()
+    onViewModeChanged:
+    {
+        bgLayer.requestPaint()
+        patternLayer.requestPaint()
+        headsLayer.requestPaint()
+    }
+
+    /** Fill the whole canvas with the color gradient used by the EFX RGB mode
+      * (see Gradient::initialize in the engine): hue along X, and along Y
+      * black at the top, full color in the middle and white at the bottom */
+    function fillRGBGradient(ctx, w, h)
+    {
+        var hueGrad = ctx.createLinearGradient(0, 0, w, 0);
+        var hues = [ "#FF0000", "#FFFF00", "#00FF00", "#00FFFF", "#0000FF", "#FF00FF", "#FF0000" ];
+        for (var i = 0; i < hues.length; i++)
+            hueGrad.addColorStop(i / (hues.length - 1), hues[i]);
+        ctx.fillStyle = hueGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        var blackGrad = ctx.createLinearGradient(0, 0, 0, h / 2);
+        blackGrad.addColorStop(0, Qt.rgba(0, 0, 0, 1));
+        blackGrad.addColorStop(1, Qt.rgba(0, 0, 0, 0));
+        ctx.fillStyle = blackGrad;
+        ctx.fillRect(0, 0, w, h / 2);
+
+        var whiteGrad = ctx.createLinearGradient(0, h / 2, 0, h);
+        whiteGrad.addColorStop(0, Qt.rgba(1, 1, 1, 0));
+        whiteGrad.addColorStop(1, Qt.rgba(1, 1, 1, 1));
+        ctx.fillStyle = whiteGrad;
+        ctx.fillRect(0, h / 2, w, h - h / 2);
+    }
 
     Timer
     {
@@ -88,7 +131,10 @@ Rectangle
             context.lineWidth = 1;
 
             context.clearRect(0, 0, width, height);
-            context.fillRect(0, 0, width, height);
+            if (rgbView)
+                fillRGBGradient(context, width, height);
+            else
+                context.fillRect(0, 0, width, height);
 
             if (sphereView == false)
             {
@@ -280,8 +326,6 @@ Rectangle
             if (sphereView == false)
             {
                 var scaleFactor = height / 255;
-                context.strokeStyle = "black";
-                context.lineWidth = 1;
 
                 context.beginPath();
 
@@ -305,6 +349,17 @@ Rectangle
                 context.moveTo(x1, y1);
                 context.lineTo(x2, y2);
 
+                // on the color gradient, give the path a white outline
+                // so it is also visible on the dark top half
+                if (rgbView)
+                {
+                    context.strokeStyle = "white";
+                    context.lineWidth = 3;
+                    context.stroke();
+                }
+
+                context.strokeStyle = "black";
+                context.lineWidth = 1;
                 context.stroke();
                 context.closePath();
             }
@@ -536,9 +591,7 @@ Rectangle
                 return
             }
 
-            sphereView = !sphereView
-            bgLayer.requestPaint()
-            patternLayer.requestPaint()
+            sphereToggleRequested()
         }
     }
 }
