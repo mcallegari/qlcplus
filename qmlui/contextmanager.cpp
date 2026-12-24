@@ -1486,12 +1486,12 @@ void ContextManager::getCurrentColors(QQuickItem *item) const
                               Q_ARG(QVariant, wauvColor));
 }
 
-void ContextManager::createFixtureGroup()
+int ContextManager::createFixtureGroup()
 {
     if (m_selectedFixtures.isEmpty())
-        return;
+        return -1;
 
-    m_fixtureManager->addItemsToNewGroup(m_selectedFixtures);
+    return m_fixtureManager->addItemsToNewGroup(m_selectedFixtures);
 }
 
 QVector3D ContextManager::fixturesRotation() const
