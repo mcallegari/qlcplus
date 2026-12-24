@@ -331,6 +331,8 @@ protected slots:
 
 signals:
     void selectedFixturesChanged();
+    /** Emitted when a Fixture has been selected by clicking it in a preview (2D/3D) */
+    void fixtureItemClicked(quint32 fixtureID);
     void selectedDimmersCountChanged();
     void fixturesPositionChanged();
     void fixturesRotationChanged();
