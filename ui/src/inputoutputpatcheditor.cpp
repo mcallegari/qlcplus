@@ -27,6 +27,7 @@
 #include <QComboBox>
 #include <QGroupBox>
 #include <QVariant>
+#include <QTimer>
 #include <QDebug>
 #include <QFile>
 #include <QDir>
@@ -434,8 +435,7 @@ void InputOutputPatchEditor::slotMapItemChanged(QTreeWidgetItem* item, int col)
             if (item->checkState(KMapColumnHasFeedback) == Qt::Checked)
             {
                 item->setCheckState(KMapColumnHasOutput, Qt::Unchecked);
-                QMessageBox::warning(this, tr("Error"),
-                                     tr("Output line already assigned"));
+                showMappingMessage(tr("Output line already assigned"));
             }
             else
             {
@@ -454,8 +454,7 @@ void InputOutputPatchEditor::slotMapItemChanged(QTreeWidgetItem* item, int col)
             if (item->checkState(KMapColumnHasOutput) == Qt::Checked)
             {
                 item->setCheckState(KMapColumnHasFeedback, Qt::Unchecked);
-                QMessageBox::warning(this, tr("Error"),
-                                     tr("Output line already assigned"));
+                showMappingMessage(tr("Output line already assigned"));
             }
             else
             {
@@ -561,12 +560,19 @@ QTreeWidgetItem* InputOutputPatchEditor::pluginItem(const QString& pluginName)
 
 void InputOutputPatchEditor::showPluginMappingError()
 {
-    QMessageBox::critical(this, tr("Error"),
-                          tr("An error occurred while trying to open the selected device line.\n"
-                             "This can be caused either by a wrong system configuration or "
-                             "an unsupported input/output mode.\n"
-                             "Please refer to the plugins documentation to troubleshoot this."),
-                          QMessageBox::Close);
+    showMappingMessage(tr("An error occurred while trying to open the selected device line.\n"
+                          "This can be caused either by a wrong system configuration or "
+                          "an unsupported input/output mode.\n"
+                          "Please refer to the plugins documentation to troubleshoot this."));
+}
+
+void InputOutputPatchEditor::showMappingMessage(const QString& message)
+{
+    // a hotplug event can rebuild the tree while the message is open
+    QTimer::singleShot(0, this, [this, message]()
+    {
+        QMessageBox::critical(window(), tr("Error"), message, QMessageBox::Close);
+    });
 }
 
 /****************************************************************************
