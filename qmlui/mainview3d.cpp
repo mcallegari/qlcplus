@@ -47,6 +47,7 @@
 #include "qlcconfig.h"
 #include "listmodel.h"
 #include "mainview3d.h"
+#include "camerafit.h"
 #include "fixtureutils.h"
 #include "qlccapability.h"
 #include "qlcfixturemode.h"
@@ -286,6 +287,58 @@ void MainView3D::resetItems()
     // (m_frameCountEnabled) so it is restored when the 3D scene is rebuilt,
     // e.g. after switching to another view and back.
     detachFrameAction();
+}
+
+QVector3D MainView3D::stageExtents() const
+{
+    QVector3D size = m_monProps->gridSize();
+    if (m_monProps->gridUnits() == MonitorProperties::Feet)
+        size *= 0.3048f;
+
+    // Include the stage shell, trusses and theatre wings around the working area.
+    // Only the rock stage converts its mesh dimensions to metres in QML.
+    QVector3D shell = m_monProps->gridSize();
+    switch (m_monProps->stageType())
+    {
+        case MonitorProperties::StageRock:
+        {
+            float truss = 2 * trussHalfSize();
+            shell = size + QVector3D(2 * truss, truss, 2 * truss);
+            break;
+        }
+        case MonitorProperties::StageTheatre:
+            shell += QVector3D(6.4f, 0, 2);
+            break;
+        case MonitorProperties::StageBox:
+            shell += QVector3D(0.4f, 0, 0.4f);
+            break;
+        default:
+            shell.setY(size.y());
+            break;
+    }
+    return shell + QVector3D(0, 0.2f, 0);
+}
+
+float MainView3D::maximumCameraDistance(float aspect, float verticalFov) const
+{
+    return CameraFit::maximumDistance(stageExtents(), aspect, verticalFov);
+}
+
+QVector4D MainView3D::cameraFit(float aspect, float verticalFov) const
+{
+    const QVector3D size = stageExtents();
+    const QVector3D center(0, size.y() / 2 - 0.2f, 0);
+    CameraFit fit(center, m_cameraPosition - m_cameraViewCenter, m_cameraUpVector, aspect, verticalFov);
+    fit.addBox(center, size);
+    for (const auto *items : {&m_entitiesMap, &m_genericMap})
+    {
+        for (const SceneItem *item : *items)
+        {
+            if (item && item->m_rootTransform)
+                fit.addBox(item->m_volume.m_center, item->m_volume.m_extents, item->m_rootTransform->matrix());
+        }
+    }
+    return QVector4D(center, fit.distance());
 }
 
 void MainView3D::resetCameraPosition()

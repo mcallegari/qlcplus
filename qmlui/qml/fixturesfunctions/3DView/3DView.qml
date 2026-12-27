@@ -65,13 +65,25 @@ Rectangle
         viewCamera.setZoom(-amount)
     }
 
+    function fitToView()
+    {
+        if (!View3D || scene3d.width <= 0 || scene3d.height <= 0)
+            return
+
+        var fit = View3D.cameraFit(viewCamera.aspectRatio, viewCamera.fieldOfView)
+        var center = Qt.vector3d(fit.x, fit.y, fit.z)
+        var back = viewCamera.position.minus(viewCamera.viewCenter).normalized()
+        View3D.cameraPosition = center.plus(back.times(fit.w))
+        View3D.cameraViewCenter = center
+    }
+
     Scene3D
     {
         id: scene3d
         objectName: "scene3DItem"
         z: 1
         anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.right: threeDSettings.visible ? threeDSettings.left : parent.right
         anchors.top: groupsBar.visible ? groupsBar.bottom : parent.top
         anchors.bottom: parent.bottom
         aspects: ["input", "logic"]
@@ -367,7 +379,7 @@ Rectangle
 
                 projectionType: CameraLens.PerspectiveProjection
                 fieldOfView: 45
-                aspectRatio: viewCamera.width / viewCamera.height
+                aspectRatio: scene3d.width / Math.max(1, scene3d.height)
                 nearPlane: 1.0
                 farPlane: 1000.0
                 position: View3D.cameraPosition
@@ -376,17 +388,20 @@ Rectangle
 
                 function setZoom(amount)
                 {
-                    // clamp on the actual distance to the view center, not on the
-                    // raw camera Z position, which drifts off-axis after panning
-                    // or rotating and would otherwise block zooming in one direction
-                    var distance = viewCamera.position.minus(viewCamera.viewCenter).length()
-
-                    if ((amount < 0 && distance < 1) ||
-                        (amount > 0 && distance > 30))
+                    if (!amount || scene3d.width <= 0 || scene3d.height <= 0)
                         return
 
-                    translate(Qt.vector3d(0, 0, -amount), Camera.DontTranslateViewCenter)
-                    View3D.cameraPosition = viewCamera.position
+                    var offset = position.minus(viewCenter)
+                    var distance = Math.max(1, offset.length() + amount)
+                    if (amount > 0)
+                    {
+                        var limit = View3D.maximumCameraDistance(aspectRatio, fieldOfView)
+                        // Fit may have included objects beyond the stage. Never snap inward.
+                        if (offset.length() >= limit)
+                            return
+                        distance = Math.min(distance, limit)
+                    }
+                    View3D.cameraPosition = viewCenter.plus(offset.normalized().times(distance))
                 }
             }
 

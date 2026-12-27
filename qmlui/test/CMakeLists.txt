@@ -56,6 +56,7 @@ target_link_libraries(qmluitestlib PUBLIC
     qlcplusengine
 )
 
+add_subdirectory(camerafit)
 add_subdirectory(vcanimation)
 add_subdirectory(vcaudiotriggers)
 add_subdirectory(vcbutton)

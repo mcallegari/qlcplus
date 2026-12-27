@@ -267,6 +267,16 @@ Rectangle
 
                 IconButton
                 {
+                    visible: previewLoader.item !== null && typeof previewLoader.item.fitToView === "function"
+                    implicitHeight: viewToolbar.height - 2
+                    tooltip: qsTr("Fit to view")
+                    faColor: "white"
+                    faSource: FontAwesome.fa_expand
+                    onClicked: previewLoader.item.fitToView()
+                }
+
+                IconButton
+                {
                     id: settingsButton
                     implicitHeight: viewToolbar.height - 2
                     checkable: true
