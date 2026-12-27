@@ -66,8 +66,8 @@
   <Capability Min="0" Max="15">None</Capability>
   <Capability Min="16" Max="255">Slow to fast</Capability>
  </Channel>
- <Channel Name="Mode">
-  <Group Byte="0">Maintenance</Group>
+ <Channel Name="Effect mode">
+  <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="31">RGBA</Capability>
   <Capability Min="32" Max="63">Fade out</Capability>
   <Capability Min="64" Max="95">Fade in</Capability>
@@ -99,7 +99,7 @@
   <Channel Number="3">White</Channel>
   <Channel Number="4">Macros</Channel>
   <Channel Number="5">Strobe / Fade speed</Channel>
-  <Channel Number="6">Mode</Channel>
+  <Channel Number="6">Effect mode</Channel>
   <Channel Number="7">Master</Channel>
  </Mode>
 <Physical>
