@@ -282,7 +282,8 @@ public:
     /** Get the RGB color of the current fixture selection */
     Q_INVOKABLE void getCurrentColors(QQuickItem *item) const;
 
-    Q_INVOKABLE void createFixtureGroup();
+    /** Create a group with the selected fixtures and return its ID, or -1 */
+    Q_INVOKABLE int createFixtureGroup();
 
     /** Set/Get the rotation of the currently selected fixtures */
     QVector3D fixturesRotation() const;

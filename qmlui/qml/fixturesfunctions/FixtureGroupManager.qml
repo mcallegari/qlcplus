@@ -216,7 +216,48 @@ Rectangle
                     faSource: FontAwesome.fa_plus
                     faColor: "limegreen"
                     tooltip: qsTr("Add a new fixture group")
-                    onClicked: contextManager.createFixtureGroup()
+                    onClicked:
+                    {
+                        var groupID = contextManager.createFixtureGroup()
+                        if (groupID < 0)
+                            return
+
+                        // ask for the name of the new group right away
+                        newGroupPopup.groupID = groupID
+                        newGroupPopup.defaultName = fixtureManager.fixtureGroupName(groupID)
+                        newGroupPopup.editText = newGroupPopup.defaultName
+                        newGroupPopup.open()
+                    }
+
+                    PopupRenameItems
+                    {
+                        id: newGroupPopup
+                        title: qsTr("Name of the new group")
+                        showNumbering: false
+
+                        property int groupID: -1
+                        property string defaultName: ""
+
+                        onAccepted:
+                        {
+                            // name left unchanged: keep the default name
+                            if (editText !== defaultName &&
+                                fixtureManager.renameFixtureGroup(groupID, editText) === false)
+                            {
+                                fmGenericPopup.message = qsTr("A group with the same name already exists.")
+                                fmGenericPopup.open()
+                            }
+                            groupID = -1
+                        }
+
+                        // creation cancelled: remove the new group
+                        onRejected:
+                        {
+                            if (groupID >= 0)
+                                fixtureManager.deleteFixtureGroups([groupID])
+                            groupID = -1
+                        }
+                    }
                 }
 
                 IconButton
