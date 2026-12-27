@@ -184,6 +184,7 @@ void QLCFile_Test::urlFromPath()
 {
     QVERIFY(QLCFile::urlFromPath(QString()).isEmpty());
     QCOMPARE(QLCFile::urlFromPath("http://host/video.mp4"), QUrl("http://host/video.mp4"));
+    QCOMPARE(QLCFile::urlFromPath("assets:/gobos/a.svg"), QUrl("assets:/gobos/a.svg"));
 #if !defined(WIN32) && !defined(Q_OS_WIN)
     QCOMPARE(QLCFile::urlFromPath("/home/user/a #1.png").toString(QUrl::FullyEncoded),
              QString("file:///home/user/a%20%231.png"));

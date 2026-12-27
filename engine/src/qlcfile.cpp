@@ -289,7 +289,8 @@ QUrl QLCFile::urlFromPath(const QString &path)
     if (path.isEmpty())
         return QUrl();
 
-    if (isContentUri(path) || path.contains("://"))
+    // "assets:" are the files packaged in the Android application
+    if (isContentUri(path) || path.startsWith("assets:") || path.contains("://"))
         return QUrl(path);
 
     return QUrl::fromLocalFile(path);

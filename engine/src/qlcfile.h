@@ -174,7 +174,8 @@ public:
 
     /**
      * Convert a path to a URL that can be loaded by QML and Qt Multimedia.
-     * Strings that already are URLs, like "content:" URIs, are preserved.
+     * Strings that already are URLs, like Android "content:" and "assets:"
+     * ones, are preserved.
      */
     static QUrl urlFromPath(const QString& path);
 
