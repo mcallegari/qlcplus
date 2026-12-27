@@ -113,7 +113,7 @@ bool FixtureBrowser::isUserDefinition(QString manufacturer, QString model)
 
 bool FixtureBrowser::importDefinition(QString fileUrl)
 {
-    QString path = fileUrl.startsWith("file:") ? QUrl(fileUrl).toLocalFile() : fileUrl;
+    QString path = QLCFile::pathFromUrl(fileUrl);
 
     QLCFixtureDef def;
     if (def.loadXML(path) != QFile::NoError || def.modes().isEmpty())
@@ -122,8 +122,8 @@ bool FixtureBrowser::importDefinition(QString fileUrl)
         return false;
     }
 
-    QFile file(path);
-    if (file.open(QIODevice::ReadOnly | QIODevice::Text) == false)
+    QFile file;
+    if (QLCFile::openFile(file, path, QIODevice::ReadOnly | QIODevice::Text) == false)
         return false;
     QString data = QString::fromUtf8(file.readAll());
     file.close();

@@ -86,9 +86,7 @@ ImportManager::~ImportManager()
 
 bool ImportManager::loadWorkspace(const QString &fileName)
 {
-    QString localFilename =  fileName;
-    if (localFilename.startsWith("file:"))
-        localFilename = QUrl(fileName).toLocalFile();
+    QString localFilename = QLCFile::pathFromUrl(fileName);
 
     bool retval = false;
 

@@ -49,6 +49,7 @@
 #include "scene.h"
 #include "chaser.h"
 #include "show.h"
+#include "qlcfile.h"
 #include "doc.h"
 #include "bus.h"
 
@@ -220,6 +221,10 @@ QString Doc::normalizeComponentPath(const QString& filePath) const
     if (filePath.isEmpty())
         return filePath;
 
+    /* Android content URIs must be preserved as they are */
+    if (QLCFile::isContentUri(filePath))
+        return filePath;
+
     QFileInfo f(filePath);
 
     if (f.absolutePath().startsWith(workspacePath()))
@@ -235,6 +240,9 @@ QString Doc::normalizeComponentPath(const QString& filePath) const
 QString Doc::denormalizeComponentPath(const QString& filePath) const
 {
     if (filePath.isEmpty())
+        return filePath;
+
+    if (QLCFile::isContentUri(filePath))
         return filePath;
 
     return QFileInfo(QDir(workspacePath()), filePath).absoluteFilePath();

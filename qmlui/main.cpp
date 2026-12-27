@@ -31,6 +31,7 @@
 #if defined(Q_OS_IOS)
 #include <QtPlugin>
 Q_IMPORT_PLUGIN(ArtNetPlugin)
+Q_IMPORT_PLUGIN(AudioDecoderMiniaudio)
 Q_IMPORT_PLUGIN(E131Plugin)
 Q_IMPORT_PLUGIN(Loopback)
 Q_IMPORT_PLUGIN(MidiPlugin)

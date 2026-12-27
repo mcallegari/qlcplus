@@ -22,6 +22,7 @@
 #include <QQmlContext>
 #include <QQmlComponent>
 
+#include "qlcfile.h"
 #include "doc.h"
 #include "tardis.h"
 #include "mainview2d.h"
@@ -890,8 +891,7 @@ QString MainView2D::backgroundImage() const
 
 void MainView2D::setBackgroundImage(QString path)
 {
-    if (path.startsWith("file:"))
-        path = QUrl(path).toLocalFile();
+    path = QLCFile::pathFromUrl(path);
     QString currentImage = m_monProps->commonBackgroundImage();
 
     if (path == currentImage)

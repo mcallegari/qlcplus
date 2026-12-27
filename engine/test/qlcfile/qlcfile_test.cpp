@@ -163,4 +163,47 @@ void QLCFile_Test::windowManager()
     QVERIFY(QLCFile::hasWindowManager() == false);
 }
 
+void QLCFile_Test::pathFromUrl()
+{
+    QCOMPARE(QLCFile::pathFromUrl(QString()), QString());
+    QCOMPARE(QLCFile::pathFromUrl("/home/user/a%20b.qxw"), QString("/home/user/a%20b.qxw"));
+#if !defined(WIN32) && !defined(Q_OS_WIN)
+    QCOMPARE(QLCFile::pathFromUrl("file:///home/user/a%20b.qxw"), QString("/home/user/a b.qxw"));
+#endif
+
+    // the URI granted by Android must be restored from the one decoded by QML
+    const QString uri("content://com.android.externalstorage.documents/document/primary%3AMusic%2F100%25%20%231%20I'm%20(a).mp3");
+    QCOMPARE(QLCFile::pathFromUrl(uri), uri);
+    QCOMPARE(QLCFile::pathFromUrl(QUrl(uri).toString()), uri);
+
+    QVERIFY(QLCFile::isContentUri(uri));
+    QVERIFY(QLCFile::isContentUri("/home/user/content.qxw") == false);
+}
+
+void QLCFile_Test::urlFromPath()
+{
+    QVERIFY(QLCFile::urlFromPath(QString()).isEmpty());
+    QCOMPARE(QLCFile::urlFromPath("http://host/video.mp4"), QUrl("http://host/video.mp4"));
+#if !defined(WIN32) && !defined(Q_OS_WIN)
+    QCOMPARE(QLCFile::urlFromPath("/home/user/a #1.png").toString(QUrl::FullyEncoded),
+             QString("file:///home/user/a%20%231.png"));
+#else
+    QCOMPARE(QLCFile::urlFromPath("C:/user/a.png").toString(), QString("file:///C:/user/a.png"));
+#endif
+
+    const QString uri("content://com.android.externalstorage.documents/document/primary%3APictures%2Fphoto%20(1).jpg");
+    QCOMPARE(QLCFile::urlFromPath(uri).toString(QUrl::FullyEncoded), uri);
+}
+
+void QLCFile_Test::openFile()
+{
+    QFile file;
+    QVERIFY(QLCFile::openFile(file, "broken.xml", QIODevice::ReadOnly));
+    QCOMPARE(QLCFile::existingFileName("broken.xml"), QString("broken.xml"));
+
+    QFile missing;
+    QVERIFY(QLCFile::openFile(missing, "missing.xml", QIODevice::ReadOnly) == false);
+    QVERIFY(QLCFile::existingFileName("missing.xml").isEmpty());
+}
+
 QTEST_APPLESS_MAIN(QLCFile_Test)

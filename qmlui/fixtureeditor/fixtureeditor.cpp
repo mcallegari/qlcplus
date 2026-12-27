@@ -109,11 +109,9 @@ void FixtureEditor::createDefinition()
 bool FixtureEditor::loadDefinition(QString fileName)
 {
     QLCFixtureDef *def = new QLCFixtureDef();
-    QString localFilename = fileName;
+    QString localFilename = QLCFile::pathFromUrl(fileName);
+    QLCFile::persistAccess(localFilename);
     bool result = false;
-
-    if (localFilename.startsWith("file:"))
-        localFilename = QUrl(fileName).toLocalFile();
 
     qDebug() << "Loading definition:" << localFilename;
 

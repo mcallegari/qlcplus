@@ -383,6 +383,11 @@ QString App::goboSystemPath() const
     return QLCFile::systemDirectory(GOBODIR).absolutePath();
 }
 
+QUrl App::fileUrl(const QString &path) const
+{
+    return QLCFile::urlFromPath(path);
+}
+
 qreal App::pixelDensity() const
 {
     return m_pixelDensity;
@@ -723,7 +728,15 @@ void App::initDoc()
      * This doesn't use a AudioPluginCache::systemPluginDirectory() cause
      * otherwise the qlcconfig.h creation should have been moved into the
      * audio folder, which doesn't make much sense */
+#if defined Q_OS_ANDROID
+    /* All the native libraries are in the same folder, so pick only the audio plugins */
+    QDir audioPluginsDir(pluginsPath);
+    audioPluginsDir.setFilter(QDir::Files);
+    audioPluginsDir.setNameFilters(QStringList() << "lib*audioplugin*.so");
+    m_doc->audioPluginCache()->load(audioPluginsDir);
+#else
     m_doc->audioPluginCache()->load(QLCFile::systemDirectory(AUDIOPLUGINDIR, KExtPlugin));
+#endif
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
     /* Load service plugins. They are optional and use the I/O plugins,
@@ -1008,9 +1021,8 @@ bool App::loadWorkspace(const QString &fileName)
     clearDocument();
     setDocLoaded(false);
 
-    QString localFilename =  fileName;
-    if (localFilename.startsWith("file:"))
-        localFilename = QUrl(fileName).toLocalFile();
+    QString localFilename = QLCFile::pathFromUrl(fileName);
+    QLCFile::persistAccess(localFilename);
 
     if (loadXML(localFilename) == QFile::NoError)
     {
@@ -1120,15 +1132,12 @@ void App::slotSaveAutostart(QString fileName)
 
 bool App::saveWorkspace(const QString &fileName)
 {
-    QString localFilename = fileName;
+    QString localFilename = QLCFile::pathFromUrl(fileName);
     QString asfName = autoSaveFileName();
-
-    if (localFilename.startsWith("file:"))
-        localFilename = QUrl(fileName).toLocalFile();
 
     /* Always use the workspace suffix, except for Android content URIs
        (the name is chosen in the system picker) */
-    if (!localFilename.startsWith("content:") && localFilename.right(4) != KExtWorkspace)
+    if (!QLCFile::isContentUri(localFilename) && localFilename.right(4) != KExtWorkspace)
         localFilename += KExtWorkspace;
 
     /* Set the workspace path before saving the new XML. In this way local files
@@ -1279,9 +1288,9 @@ QFile::FileError App::saveXML(const QString& fileName, bool autosave)
     const QString outputFileName(tempFileName);
 #endif
 
-    QFile file(outputFileName);
-    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate) == false)
-        return file.error();
+    QFile file;
+    if (QLCFile::openFile(file, outputFileName, QIODevice::WriteOnly | QIODevice::Truncate) == false)
+        return file.error() == QFile::NoError ? QFile::OpenError : file.error();
 
     QXmlStreamWriter doc(&file);
     doc.setAutoFormatting(true);

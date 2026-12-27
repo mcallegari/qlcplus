@@ -149,17 +149,6 @@ Rectangle
         }
     }
 
-    function translateUrl(url)
-    {
-        if (url.indexOf("://") !== -1)
-            return url
-
-        if (Qt.platform.os === "windows")
-            return "file:///" + url
-        else
-            return "file://" + url
-    }
-
     MouseArea
     {
         anchors.fill: parent
@@ -280,7 +269,7 @@ Rectangle
                 else
                     anchors.fill = parent
 
-                player.source = translateUrl(video.sourceUrl)
+                player.source = qlcplus.fileUrl(video.sourceUrl)
             }
 
             transform: [
@@ -451,7 +440,7 @@ Rectangle
                 else
                     anchors.fill = parent
 
-                source = translateUrl(picture.sourceUrl)
+                source = qlcplus.fileUrl(picture.sourceUrl)
             }
 
             transform: [

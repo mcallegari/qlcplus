@@ -23,6 +23,7 @@
 #include <QScreen>
 
 #include "videoprovider.h"
+#include "qlcfile.h"
 #include "doc.h"
 
 VideoProvider::VideoProvider(QQuickView *view, Doc *doc, QObject *parent)
@@ -206,7 +207,10 @@ void VideoContent::playContent()
 
     if (m_viewContext == nullptr)
     {
-        m_viewContext = new QQuickView(QUrl("qrc:/VideoContext.qml"));
+        m_viewContext = new QQuickView();
+        m_viewContext->rootContext()->setContextProperty("qlcplus",
+            m_provider->view()->rootContext()->contextProperty("qlcplus"));
+        m_viewContext->setSource(QUrl("qrc:/VideoContext.qml"));
         m_viewContext->rootContext()->setContextProperty("videoContent", this);
 
         if (m_video->customGeometry().isNull())
@@ -310,12 +314,10 @@ void VideoContent::slotDetectResolution()
 
     if (m_video->isPicture())
     {
-        QString localPath = sourceURL;
-        if (sourceURL.contains("://"))
-            localPath = QUrl(sourceURL).toLocalFile();
-
-        QPixmap img(localPath);
-        if (!img.isNull())
+        QFile file;
+        QImage img;
+        if (QLCFile::openFile(file, QLCFile::pathFromUrl(sourceURL), QIODevice::ReadOnly) &&
+            img.load(&file, nullptr))
         {
             m_video->setResolution(img.size());
             m_video->setDuration(3000);
@@ -331,10 +333,7 @@ void VideoContent::slotDetectResolution()
         connect(m_mediaPlayer, SIGNAL(metaDataChanged()),
                 this, SLOT(slotMetaDataChanged()));
 
-        if (sourceURL.contains("://"))
-            m_mediaPlayer->setSource(QUrl(sourceURL));
-        else
-            m_mediaPlayer->setSource(QUrl::fromLocalFile(sourceURL));
+        m_mediaPlayer->setSource(QLCFile::urlFromPath(sourceURL));
     }
 }
 

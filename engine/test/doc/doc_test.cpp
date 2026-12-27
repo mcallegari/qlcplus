@@ -95,6 +95,14 @@ void Doc_Test::normalizeComponentPath()
      QCOMPARE(m_doc->normalizeComponentPath("../../../resources/icons/png/qlcplus.png"), QString("qlcplus.png"));
      QCOMPARE(m_doc->normalizeComponentPath("../../../resources/icons/png/sub/qlcplus.png"), QString("sub/qlcplus.png"));
      QCOMPARE(m_doc->normalizeComponentPath("/home/user/test.png"), QString("/home/user/test.png"));
+
+     // Android content URIs must be preserved
+     const QString uri("content://com.android.externalstorage.documents/document/primary%3AMusic%2F02%20-%20I'm%20(a).mp3");
+     QCOMPARE(m_doc->normalizeComponentPath(uri), uri);
+     QCOMPARE(m_doc->denormalizeComponentPath(m_doc->normalizeComponentPath(uri)), uri);
+     m_doc->setWorkspacePath("content://com.android.externalstorage.documents/document/primary%3AMusic%2Fshow.qxw");
+     QCOMPARE(m_doc->normalizeComponentPath(uri), uri);
+     QCOMPARE(m_doc->denormalizeComponentPath(uri), uri);
 }
 
 void Doc_Test::denormalizeComponentPath()

@@ -387,11 +387,14 @@ QFile::FileError QLCFixtureDef::saveXML(const QString& fileName)
     if (fileName.isEmpty() == true)
         return QFile::OpenError;
 
+    /* No other file can be created beside an Android content URI */
+    const bool useTempFile = QLCFile::isContentUri(fileName) == false;
     QString tempFileName(fileName);
-    tempFileName += ".temp";
-    QFile file(tempFileName);
-    if (file.open(QIODevice::WriteOnly) == false)
-        return file.error();
+    if (useTempFile)
+        tempFileName += ".temp";
+    QFile file;
+    if (QLCFile::openFile(file, tempFileName, QIODevice::WriteOnly) == false)
+        return file.error() == QFile::NoError ? QFile::OpenError : file.error();
 
     QXmlStreamWriter doc(&file);
     doc.setAutoFormatting(true);
@@ -421,6 +424,9 @@ QFile::FileError QLCFixtureDef::saveXML(const QString& fileName)
     error = QFile::NoError;
     doc.writeEndDocument();
     file.close();
+
+    if (useTempFile == false)
+        return file.error();
 
     // Save to actual requested file name
     QFile currFile(fileName);

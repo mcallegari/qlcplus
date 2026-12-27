@@ -567,12 +567,11 @@ QString EditorView::save()
 
 QString EditorView::saveAs(QString path)
 {
-    QString localFilename = path;
-    if (localFilename.startsWith("file:"))
-        localFilename = QUrl(path).toLocalFile();
+    QString localFilename = QLCFile::pathFromUrl(path);
 
-    /* Always use the fixture suffix */
-    if (localFilename.right(4) != KExtFixture)
+    /* Always use the fixture suffix, except for Android content URIs
+       (the name is chosen in the system picker) */
+    if (!QLCFile::isContentUri(localFilename) && localFilename.right(4) != KExtFixture)
         localFilename += KExtFixture;
 
     m_fileName = localFilename;

@@ -97,7 +97,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_SOURCE_DIR "${ANDROID_PACKAGE_STAGING_DIR}"
         QT_ANDROID_APP_ICON "@drawable/ic_launcher"
         QT_ANDROID_PACKAGE_NAME "org.qlcplus.android"
-        QT_ANDROID_VERSION_CODE 4               # Version code. Update at each release
+        QT_ANDROID_VERSION_CODE 11               # Version code. Update at each release
         QT_ANDROID_VERSION_NAME "${APPVERSION}" # Version visible to users
         OUTPUT_NAME "QLC+"
     )
@@ -114,6 +114,7 @@ if(ANDROID)
     set_property(TARGET ${module_name} APPEND PROPERTY QT_ANDROID_EXTRA_LIBS "$<TARGET_FILE:os2l>")
     set_property(TARGET ${module_name} APPEND PROPERTY QT_ANDROID_EXTRA_LIBS "$<TARGET_FILE:dmxusb>")
     set_property(TARGET ${module_name} APPEND PROPERTY QT_ANDROID_EXTRA_LIBS "$<TARGET_FILE:hidplugin>")
+    set_property(TARGET ${module_name} APPEND PROPERTY QT_ANDROID_EXTRA_LIBS "$<TARGET_FILE:miniaudioplugin>")
 
     # Copy the generated translations into the package assets
     add_custom_command(TARGET ${module_name} POST_BUILD
@@ -279,12 +280,13 @@ if(ANDROID)
 endif()
 
 if(IOS)
-    # I/O plugins are static on iOS. See Q_IMPORT_PLUGIN in main.cpp
+    # Plugins are static on iOS. See Q_IMPORT_PLUGIN in main.cpp
     target_link_libraries(${module_name} PRIVATE
         artnet
         e131
         loopback
         midiplugin
+        miniaudioplugin
         osc
         os2l
     )

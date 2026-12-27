@@ -27,11 +27,13 @@ import "."
 
 Rectangle
 {
+    id: veRoot
     anchors.fill: parent
     color: "transparent"
 
     property int functionID: -1
     property var mediaInfo: videoEditor.mediaInfo
+    property var androidDialog: null
 
     signal requestView(int ID, string qmlSrc, bool back)
 
@@ -56,6 +58,20 @@ Rectangle
             var prevID = videoEditor.previousID
             requestView(prevID, functionManager.getEditorResource(prevID), true)
         }
+    }
+
+    function openAndroidDialog()
+    {
+        /* Created on demand, so other platforms don't
+           load Qt.labs.platform. See AndroidFileDialog.qml */
+        if (androidDialog === null)
+        {
+            androidDialog = Qt.createComponent("qrc:/AndroidFileDialog.qml").createObject(veRoot)
+            androidDialog.fileAccepted.connect(function(selected) {
+                videoEditor.sourceFileName = selected
+            })
+        }
+        androidDialog.open()
     }
 
     FileDialog

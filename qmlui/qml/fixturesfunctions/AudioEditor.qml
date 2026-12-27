@@ -28,11 +28,13 @@ import "."
 
 Rectangle
 {
+    id: aeRoot
     anchors.fill: parent
     color: "transparent"
 
     property int functionID: -1
     property var mediaInfo: audioEditor ? audioEditor.mediaInfo : null
+    property var androidDialog: null
 
     signal requestView(int ID, string qmlSrc, bool back)
 
@@ -65,6 +67,20 @@ Rectangle
             var prevID = audioEditor.previousID
             requestView(prevID, functionManager.getEditorResource(prevID), true)
         }
+    }
+
+    function openAndroidDialog()
+    {
+        /* Created on demand, so other platforms don't
+           load Qt.labs.platform. See AndroidFileDialog.qml */
+        if (androidDialog === null)
+        {
+            androidDialog = Qt.createComponent("qrc:/AndroidFileDialog.qml").createObject(aeRoot)
+            androidDialog.fileAccepted.connect(function(selected) {
+                audioEditor.sourceFileName = selected
+            })
+        }
+        androidDialog.open()
     }
 
     FileDialog
@@ -117,6 +133,12 @@ Rectangle
 
                 onClicked:
                 {
+                    if (Qt.platform.os === "android")
+                    {
+                        openAndroidDialog()
+                        return
+                    }
+
                     var extList = audioEditor.audioExtensions
                     var exts = qsTr("Audio files") + " ("
                     for (var i = 0; i < extList.length; i++)

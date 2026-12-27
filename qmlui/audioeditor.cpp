@@ -19,6 +19,7 @@
 
 #include "audioplugincache.h"
 #include "audioeditor.h"
+#include "qlcfile.h"
 #include "tardis.h"
 #include "audio.h"
 #include "doc.h"
@@ -49,8 +50,7 @@ QString AudioEditor::sourceFileName() const
 
 void AudioEditor::setSourceFileName(QString sourceFileName)
 {
-    if (sourceFileName.startsWith("file:"))
-        sourceFileName = QUrl(sourceFileName).toLocalFile();
+    sourceFileName = QLCFile::pathFromUrl(sourceFileName);
 
     if (m_audio == nullptr || m_audio->getSourceFileName() == sourceFileName)
         return;

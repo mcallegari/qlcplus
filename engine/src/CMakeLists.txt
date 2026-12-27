@@ -90,6 +90,10 @@ target_link_libraries(${module_name} PUBLIC
 
 target_link_libraries(${module_name} PRIVATE qlcplusaudio)
 
+if(ANDROID)
+    target_sources(${module_name} PRIVATE androidcontent.cpp androidcontent.h)
+endif()
+
 if(NOT ANDROID AND NOT IOS)
     target_include_directories(${module_name} PUBLIC ../../hotplugmonitor/src)
     target_link_libraries(${module_name} PUBLIC hotplugmonitor)

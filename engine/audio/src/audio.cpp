@@ -41,6 +41,7 @@
  #include "audiorenderer_qt6.h"
 #endif
 
+#include "qlcfile.h"
 #include "audio.h"
 #include "doc.h"
 
@@ -156,9 +157,10 @@ bool Audio::setSourceFileName(QString filename)
 
     m_sourceFileName = filename;
 
-    if (QFile(m_sourceFileName).exists())
+    const QString sourceName = QLCFile::existingFileName(m_sourceFileName);
+    if (sourceName.isEmpty() == false)
     {
-        setName(QFileInfo(m_sourceFileName).fileName());
+        setName(sourceName);
     }
     else
     {

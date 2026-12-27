@@ -24,6 +24,7 @@
 #include <QPainter>
 #include <QDebug>
 
+#include "qlcfile.h"
 #include "rgbimage.h"
 #include "qlcmacros.h"
 #include "doc.h"
@@ -135,7 +136,8 @@ void RGBImage::reloadImage()
 
     if (m_animatedSource == false)
     {
-        if (!m_image.load(m_filename))
+        QFile file;
+        if (!QLCFile::openFile(file, m_filename, QIODevice::ReadOnly) || !m_image.load(&file, nullptr))
         {
             qDebug() << "[RGBImage] Failed to load" << m_filename;
             return;

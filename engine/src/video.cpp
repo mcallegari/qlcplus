@@ -23,6 +23,7 @@
 #include <QDebug>
 #include <QFile>
 
+#include "qlcfile.h"
 #include "video.h"
 #include "doc.h"
 
@@ -261,7 +262,12 @@ bool Video::setSourceUrl(QString filename)
         m_isPicture = true;
     }
 
-    if (m_sourceUrl.contains("://"))
+    if (QLCFile::isContentUri(m_sourceUrl))
+    {
+        const QString sourceName = QLCFile::existingFileName(m_sourceUrl);
+        setName(sourceName.isEmpty() ? tr("File not found") : sourceName);
+    }
+    else if (m_sourceUrl.contains("://"))
     {
         QUrl url(m_sourceUrl);
         setName(url.fileName());

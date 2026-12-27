@@ -22,6 +22,7 @@
 #define QLCFILE_H
 
 #include <QFile>
+#include <QUrl>
 #include <QDir>
 
 class QXmlStreamReader;
@@ -150,6 +151,47 @@ public:
      * @return true on success, false on failure or on other platforms
      */
     static bool setUserDataFolder(const QString& folderUri);
+
+    /*
+     * Paths of the files selected by the user.
+     *
+     * On Android they are "content:" URIs, which can't be altered in any way,
+     * since the access is granted for that exact string. Use the following
+     * methods to handle them like any other path, and don't use QFile,
+     * QFileInfo or QDir directly. See AndroidContent for the details.
+     */
+
+    /** Return true if the given path is an Android "content:" URI */
+    static bool isContentUri(const QString& path);
+
+    /**
+     * Convert a URL selected in a file dialog to a path to be stored and
+     * used with the other methods. "file:" URLs are converted to local paths.
+     * "content:" URIs are fully encoded again, since QML decodes some
+     * characters (e.g. spaces). Any other string is returned unchanged.
+     */
+    static QString pathFromUrl(const QString& url);
+
+    /**
+     * Convert a path to a URL that can be loaded by QML and Qt Multimedia.
+     * Strings that already are URLs, like "content:" URIs, are preserved.
+     */
+    static QUrl urlFromPath(const QString& path);
+
+    /**
+     * Return the name of the file at the given path, or an empty string
+     * if it doesn't exist or it is not accessible.
+     */
+    static QString existingFileName(const QString& path);
+
+    /** Open the file at the given path. Return true on success */
+    static bool openFile(QFile& file, const QString& path, QIODevice::OpenMode mode);
+
+    /**
+     * Keep the read and write access to a file just selected by the user
+     * across restarts. It does nothing if the path is not a "content:" URI.
+     */
+    static void persistAccess(const QString& path);
 
     /**
      * Return true if user files can be stored. On Android this requires

@@ -31,9 +31,18 @@ Labs.FileDialog
     id: labsDialog
 
     property bool saveMode: false
+    property bool multiple: false
 
     signal fileAccepted(url selected)
+    signal filesAccepted(var selected)
 
-    fileMode: saveMode ? Labs.FileDialog.SaveFile : Labs.FileDialog.OpenFile
-    onAccepted: fileAccepted(file)
+    fileMode: saveMode ? Labs.FileDialog.SaveFile :
+                         multiple ? Labs.FileDialog.OpenFiles : Labs.FileDialog.OpenFile
+    onAccepted:
+    {
+        if (multiple)
+            filesAccepted(files)
+        else
+            fileAccepted(file)
+    }
 }

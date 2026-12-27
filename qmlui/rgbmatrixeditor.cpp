@@ -20,6 +20,7 @@
 #include <QTimer>
 #include <QDebug>
 
+#include "qlcfile.h"
 #include "rgbmatrixeditor.h"
 
 #include "qlcfixturehead.h"
@@ -334,8 +335,7 @@ void RGBMatrixEditor::setAlgoImagePath(QString path)
     {
         RGBImage *algo = static_cast<RGBImage*> (m_matrix->algorithm());
 
-        if (path.startsWith("file:"))
-            path = QUrl(path).toLocalFile();
+        path = QLCFile::pathFromUrl(path);
 
         if (algo->filename() == path)
             return;

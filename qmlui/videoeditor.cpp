@@ -21,6 +21,7 @@
 #include <QMediaMetaData>
 #include <QScreen>
 
+#include "qlcfile.h"
 #include "videoeditor.h"
 #include "tardis.h"
 #include "video.h"
@@ -62,10 +63,7 @@ void VideoEditor::detectMedia()
         connect(m_mediaPlayer, SIGNAL(durationChanged(qint64)),
                 this, SLOT(slotDurationChanged(qint64)));
 
-        if (sourceURL.contains("://"))
-            m_mediaPlayer->setSource(QUrl(sourceURL));
-        else
-            m_mediaPlayer->setSource(QUrl::fromLocalFile(sourceURL));
+        m_mediaPlayer->setSource(QLCFile::urlFromPath(sourceURL));
     }
 }
 
@@ -87,8 +85,7 @@ QString VideoEditor::sourceFileName() const
 
 void VideoEditor::setSourceFileName(QString sourceFileName)
 {
-    if (sourceFileName.startsWith("file:"))
-        sourceFileName = QUrl(sourceFileName).toLocalFile();
+    sourceFileName = QLCFile::pathFromUrl(sourceFileName);
 
     if (m_video == nullptr || m_video->sourceUrl() == sourceFileName)
         return;

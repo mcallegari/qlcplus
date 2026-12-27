@@ -32,6 +32,9 @@ private slots:
     void errorString();
     void version();
     void windowManager();
+    void pathFromUrl();
+    void urlFromPath();
+    void openFile();
 };
 
 #endif

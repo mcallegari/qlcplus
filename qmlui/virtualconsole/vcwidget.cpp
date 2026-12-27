@@ -20,6 +20,7 @@
 #include <QXmlStreamReader>
 #include <QXmlStreamWriter>
 
+#include "qlcfile.h"
 #include "qlcinputchannel.h"
 #include "inputpatch.h"
 #include "vcwidget.h"
@@ -438,8 +439,7 @@ void VCWidget::resetBackgroundColor()
  *********************************************************************/
 void VCWidget::setBackgroundImage(QString path)
 {
-    if (path.startsWith("file:"))
-        path = QUrl(path).toLocalFile();
+    path = QLCFile::pathFromUrl(path);
 
     if (m_backgroundImage == path)
         return;

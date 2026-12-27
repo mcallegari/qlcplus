@@ -47,6 +47,7 @@
 #include "efx.h"
 #include "app.h"
 
+#include "qlcfile.h"
 #include "tardis.h"
 #include "doc.h"
 
@@ -415,8 +416,7 @@ quint32 FunctionManager::createAudioVideoFunction(int type, QStringList fileList
                 quint32 lastFuncID = Function::invalidId();
                 for (QString filePath : fileList)
                 {
-                    if (filePath.startsWith("file:"))
-                        filePath = QUrl(filePath).toLocalFile();
+                    filePath = QLCFile::pathFromUrl(filePath);
 
                     f = new Audio(m_doc);
                     lastFuncID = addFunctiontoDoc(f, name, fileList.count() == 1 ? true : false);
@@ -448,8 +448,7 @@ quint32 FunctionManager::createAudioVideoFunction(int type, QStringList fileList
                 quint32 lastFuncID = Function::invalidId();
                 for (QString filePath : fileList)
                 {
-                    if (filePath.startsWith("file:"))
-                        filePath = QUrl(filePath).toLocalFile();
+                    filePath = QLCFile::pathFromUrl(filePath);
 
                     f = new Video(m_doc);
                     lastFuncID = addFunctiontoDoc(f, name, fileList.count() == 1 ? true : false);

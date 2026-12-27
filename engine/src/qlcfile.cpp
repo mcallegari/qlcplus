@@ -22,6 +22,7 @@
 #include <QXmlStreamWriter>
 #include <QCoreApplication>
 #include <QFile>
+#include <QUrl>
 
 #ifdef QT_XML_LIB
 #   include <QtXml>
@@ -47,6 +48,9 @@
 
 #include "qlcconfig.h"
 #include "qlcfile.h"
+#if defined(Q_OS_ANDROID)
+#include "androidcontent.h"
+#endif
 
 bool QLCFile::m_hasWindowManager = true;
 
@@ -61,8 +65,8 @@ QXmlStreamReader *QLCFile::getXMLReader(const QString &path)
         return reader;
     }
 
-    QFile *file = new QFile(path);
-    if (file->open(QIODevice::ReadOnly | QFile::Text) == true)
+    QFile *file = new QFile();
+    if (openFile(*file, path, QIODevice::ReadOnly | QFile::Text) == true)
     {
         reader = new QXmlStreamReader(file);
     }
@@ -262,6 +266,65 @@ QDir QLCFile::userDirectory(QString path, QString fallBackPath, QStringList exte
     dir.setNameFilters(extensions);
 
     return dir;
+}
+
+bool QLCFile::isContentUri(const QString &path)
+{
+    return path.startsWith("content:");
+}
+
+QString QLCFile::pathFromUrl(const QString &url)
+{
+    if (url.startsWith("file:"))
+        return QUrl(url).toLocalFile();
+
+    if (isContentUri(url))
+        return QUrl(url).toString(QUrl::FullyEncoded);
+
+    return url;
+}
+
+QUrl QLCFile::urlFromPath(const QString &path)
+{
+    if (path.isEmpty())
+        return QUrl();
+
+    if (isContentUri(path) || path.contains("://"))
+        return QUrl(path);
+
+    return QUrl::fromLocalFile(path);
+}
+
+QString QLCFile::existingFileName(const QString &path)
+{
+#if defined(Q_OS_ANDROID)
+    if (isContentUri(path))
+        return AndroidContent::displayName(path);
+#endif
+
+    QFileInfo info(path);
+    return info.exists() ? info.fileName() : QString();
+}
+
+bool QLCFile::openFile(QFile &file, const QString &path, QIODevice::OpenMode mode)
+{
+#if defined(Q_OS_ANDROID)
+    if (isContentUri(path))
+        return AndroidContent::open(file, path, mode);
+#endif
+
+    file.setFileName(path);
+    return file.open(mode);
+}
+
+void QLCFile::persistAccess(const QString &path)
+{
+#if defined(Q_OS_ANDROID)
+    if (isContentUri(path))
+        AndroidContent::persistAccess(path);
+#else
+    Q_UNUSED(path)
+#endif
 }
 
 bool QLCFile::setUserDataFolder(const QString &folderUri)

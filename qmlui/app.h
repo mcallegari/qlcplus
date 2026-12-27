@@ -173,6 +173,10 @@ public:
 
     Q_INVOKABLE QString goboSystemPath() const;
 
+    /** Return the URL to be used in QML to load the file at the given $path,
+     *  which can be a local path or an Android content URI */
+    Q_INVOKABLE QUrl fileUrl(const QString& path) const;
+
     void enableKioskMode();
     void createKioskCloseButton(const QRect& rect);
 

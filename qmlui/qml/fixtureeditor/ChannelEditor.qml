@@ -61,7 +61,7 @@ GridLayout
                 colorPreview.secondary = editor.getCapabilityValueAt(capIndex, 1)
             break
             case QLCCapability.Picture:
-                goboPicture.source = "file:///" + editor.getCapabilityValueAt(capIndex, 0)
+                goboPicture.source = qlcplus.fileUrl(editor.getCapabilityValueAt(capIndex, 0))
             break
             case QLCCapability.SingleValue:
                 valueUnits = editor.getCapabilityPresetUnits(capIndex)
@@ -82,7 +82,7 @@ GridLayout
         id: openDialog
         visible: false
         title: qsTr("Open a picture file")
-        currentFolder: "file://" + qlcplus.goboSystemPath()
+        currentFolder: qlcplus.fileUrl(qlcplus.goboSystemPath())
         nameFilters: [ qsTr("Gobo pictures") + " (*.jpg *.jpeg *.png *.bmp *.svg)", qsTr("All files") + " (*)" ]
 
         onAccepted:

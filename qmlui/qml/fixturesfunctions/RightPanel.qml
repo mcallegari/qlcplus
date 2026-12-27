@@ -31,6 +31,7 @@ SidePanel
 
     property int selectedItemsCount: functionManager.selectedFunctionCount + functionManager.selectedFolderCount
     property bool inShowManager: false
+    property var androidDialog: null
 
     stateKey: inShowManager ? "showRightPanel" : "fnfRightPanel"
 
@@ -70,6 +71,57 @@ SidePanel
         }
     }
 
+    /** Create a Function of type fType for each of the selected files */
+    function createFromFiles(fType, files)
+    {
+        var strArray = []
+        for (var i = 0; i < files.length; i++)
+            strArray.push("" + files[i])
+
+        console.log("File list: " + strArray)
+
+        if (strArray.length === 1)
+        {
+            itemID = functionManager.createAudioVideoFunction(fType, strArray)
+            functionManager.setEditorFunction(itemID, false, false)
+            loaderSource = functionManager.getEditorResource(itemID)
+        }
+        else
+        {
+            functionManager.createAudioVideoFunction(fType, strArray)
+            loaderSource = "qrc:/FunctionManager.qml"
+        }
+
+        animatePanel(true)
+        addFunction.checked = false
+        funcManagerButton.checked = true
+    }
+
+    /** Let the user pick the source files of an Audio/Video Function */
+    function openSourceDialog(fType, nameFilters)
+    {
+        if (Qt.platform.os === "android")
+        {
+            /* Created on demand, so other platforms don't
+               load Qt.labs.platform. See AndroidFileDialog.qml */
+            if (androidDialog === null)
+            {
+                androidDialog = Qt.createComponent("qrc:/AndroidFileDialog.qml").createObject(rightSidePanel)
+                androidDialog.multiple = true
+                androidDialog.filesAccepted.connect(function(selected) {
+                    createFromFiles(openFileDialog.fType, selected)
+                })
+            }
+            openFileDialog.fType = fType
+            androidDialog.open()
+            return
+        }
+
+        openFileDialog.fType = fType
+        openFileDialog.nameFilters = nameFilters
+        openFileDialog.open()
+    }
+
     function createFunctionAndEditor(fType)
     {
         var i
@@ -87,9 +139,7 @@ SidePanel
                 exts += extList[i] + " "
             exts += ")"
 
-            openFileDialog.fType = fType
-            openFileDialog.nameFilters = [ exts, qsTr("All files") + " (*)" ]
-            openFileDialog.open()
+            openSourceDialog(fType, [ exts, qsTr("All files") + " (*)" ])
             return
         }
         else if (fType === QLCFunction.VideoType)
@@ -105,9 +155,7 @@ SidePanel
                 pexts += picExtList[i] + " "
             pexts += ")"
 
-            openFileDialog.fType = fType
-            openFileDialog.nameFilters = [ vexts, pexts, qsTr("All files") + " (*)" ]
-            openFileDialog.open()
+            openSourceDialog(fType, [ vexts, pexts, qsTr("All files") + " (*)" ])
             return
         }
 
@@ -181,31 +229,7 @@ SidePanel
 
         property int fType
 
-        onAccepted:
-        {
-
-            var strArray = []
-            for (var i = 0; i < selectedFiles.length; i++)
-                strArray.push("" + selectedFiles[i])
-
-            console.log("File list: " + strArray)
-
-            if (strArray.length === 1)
-            {
-                itemID = functionManager.createAudioVideoFunction(fType, strArray)
-                functionManager.setEditorFunction(itemID, false, false)
-                loaderSource = functionManager.getEditorResource(itemID)
-            }
-            else
-            {
-                functionManager.createAudioVideoFunction(fType, strArray)
-                loaderSource = "qrc:/FunctionManager.qml"
-            }
-
-            animatePanel(true)
-            addFunction.checked = false
-            funcManagerButton.checked = true
-        }
+        onAccepted: createFromFiles(fType, selectedFiles)
     }
 
     CustomPopupDialog
