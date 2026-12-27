@@ -31,7 +31,10 @@ import "."
 Rectangle
 {
     id: barRoot
-    height: UISettings.bigItemHeight * 0.55
+    height: UISettings.bigItemHeight * 0.55 * sizeScale
+
+    /** Size factor of the bar, set by the user in the 2D view settings */
+    readonly property real sizeScale: View2D ? View2D.groupsBarScale / 100.0 : 1.0
     color: UISettings.bgMedium
     border.width: 1
     border.color: UISettings.bgStrong
@@ -86,7 +89,7 @@ Rectangle
             Rectangle
             {
                 id: groupButton
-                width: UISettings.bigItemHeight
+                width: UISettings.bigItemHeight * barRoot.sizeScale
                 height: groupsListView.height
                 color: barRoot.currentGroupID === modelData.mValue ? UISettings.highlight :
                        (gMouseArea.containsMouse ? UISettings.bgLighter : UISettings.bgControl)
@@ -124,7 +127,7 @@ Rectangle
                     anchors.fill: parent
                     anchors.margins: 3
                     label: modelData.mLabel
-                    fontSize: UISettings.textSizeDefault * 0.8
+                    fontSize: UISettings.textSizeDefault * 0.8 * barRoot.sizeScale
                     fontBold: true
                     //labelColor: UISettings.bgStrong
                     wrapText: true
