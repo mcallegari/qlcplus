@@ -83,7 +83,7 @@ void IOPluginCache::load(const QDir& dir)
         QString path = dir.absoluteFilePath(fileName);
 #if defined Q_OS_ANDROID
         if (fileName.toLower().contains("qt") || fileName.toLower().startsWith("libplugins") ||
-            fileName.toLower().contains("qlcplus"))
+            fileName.toLower().contains("qlcplus") || fileName.toLower().contains("audioplugin"))
                 continue;
 #endif
         QPluginLoader loader(path, this);

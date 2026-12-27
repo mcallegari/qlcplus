@@ -10,4 +10,7 @@ if((((NOT ANDROID AND NOT IOS))))
     if(${SNDFILE_FOUND})
         add_subdirectory(sndfile)
     endif()
+else()
+    # libsndfile is not available on mobile platforms
+    add_subdirectory(miniaudio)
 endif()

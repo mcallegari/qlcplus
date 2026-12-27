@@ -72,6 +72,10 @@ void AudioPluginCache::load(const QDir &dir)
 #endif
 #endif
 
+#if defined(Q_OS_IOS)
+    /* Plugins are statically linked into the application */
+    Q_UNUSED(dir)
+#else
     /* Check that we can access the directory */
     if (dir.exists() == false || dir.isReadable() == false)
         return;
@@ -98,11 +102,23 @@ void AudioPluginCache::load(const QDir &dir)
         else
             qDebug() << "Failed to load plugin: " << loader.errorString();
     }
+#endif
 }
 
 QStringList AudioPluginCache::getSupportedFormats()
 {
     QStringList caps;
+
+#if defined(Q_OS_IOS)
+    const QObjectList instances = QPluginLoader::staticInstances();
+    for (QObject *instance : instances)
+    {
+        AudioDecoder* ptr = qobject_cast<AudioDecoder*> (instance);
+        if (ptr != NULL)
+            caps << ptr->supportedFormats();
+    }
+#endif
+
     foreach (QString path, m_pluginsMap)
     {
         QPluginLoader loader(path);
@@ -120,9 +136,23 @@ QStringList AudioPluginCache::getSupportedFormats()
 
 AudioDecoder *AudioPluginCache::getDecoderForFile(const QString &filename)
 {
-    QFile fn(filename);
-    if (fn.exists() == false)
+    if (QLCFile::existingFileName(filename).isEmpty())
         return NULL;
+
+#if defined(Q_OS_IOS)
+    const QObjectList instances = QPluginLoader::staticInstances();
+    for (QObject *instance : instances)
+    {
+        AudioDecoder* ptr = qobject_cast<AudioDecoder*> (instance);
+        if (ptr == NULL)
+            continue;
+
+        AudioDecoder* copy = ptr->createCopy();
+        if (copy->initialize(filename))
+            return copy;
+        delete copy;
+    }
+#endif
 
     foreach (QString path, m_pluginsMap)
     {
