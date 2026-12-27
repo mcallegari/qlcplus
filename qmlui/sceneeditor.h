@@ -91,6 +91,10 @@ public:
      *  related FixtureConsole item */
     Q_INVOKABLE void setFixtureSelection(quint32 fxID);
 
+    /** Highlight a Fixture in the component list and scroll the
+     *  bottom panel to its FixtureConsole item */
+    Q_INVOKABLE void highlightFixture(quint32 fxID);
+
     /** Add/remove a channel from the clipboard selection, to allow
      *  the paste-to-all functionality */
     Q_INVOKABLE void setChannelSelection(quint32 fxID, quint32 channel, bool selected);
