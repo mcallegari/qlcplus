@@ -37,6 +37,23 @@ Rectangle
 
     signal requestView(int ID, string qmlSrc, bool back)
 
+    function editAdjacent(direction)
+    {
+        var newID = functionManager.adjacentFunctionID(functionID, direction)
+        if (newID === -1)
+            return
+
+        if (sideLoader.visible)
+        {
+            sideLoader.source = ""
+            sideLoader.visible = false
+            rightSidePanel.width -= sideLoader.width
+        }
+
+        // "back" mode keeps the way back to the Functions list
+        requestView(newID, functionManager.getEditorResource(newID), true)
+    }
+
     function deleteSelectedItems()
     {
         deleteItemsPopup.open()
@@ -149,6 +166,29 @@ Rectangle
 
                     var prevID = sceneEditor.previousID
                     requestView(prevID, functionManager.getEditorResource(prevID), true)
+                }
+
+                // go straight to the previous/next Scene of the same folder
+                IconButton
+                {
+                    width: height
+                    height: UISettings.iconSizeMedium
+                    faSource: FontAwesome.fa_backward_step
+                    faColor: UISettings.fgMain
+                    tooltip: qsTr("Edit the previous scene")
+                    enabled: functionManager.adjacentFunctionID(seContainer.functionID, -1) !== -1
+                    onClicked: seContainer.editAdjacent(-1)
+                }
+
+                IconButton
+                {
+                    width: height
+                    height: UISettings.iconSizeMedium
+                    faSource: FontAwesome.fa_forward_step
+                    faColor: UISettings.fgMain
+                    tooltip: qsTr("Edit the next scene")
+                    enabled: functionManager.adjacentFunctionID(seContainer.functionID, 1) !== -1
+                    onClicked: seContainer.editAdjacent(1)
                 }
 
                 IconButton
