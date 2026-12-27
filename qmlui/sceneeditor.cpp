@@ -605,12 +605,31 @@ void SceneEditor::updateLists()
     }
 
     // fixtures (there might be fixtures with no values set)
+    // and fixtures of the scene values
+    QList<quint32> sceneFixtures;
     for (quint32 &fId : m_scene->fixtures())
-        addFixtureToList(fId);
+        if (sceneFixtures.contains(fId) == false)
+            sceneFixtures.append(fId);
 
-    // scene values
     for (SceneValue &sv : m_scene->values())
-        addFixtureToList(sv.fxi);
+        if (sceneFixtures.contains(sv.fxi) == false)
+            sceneFixtures.append(sv.fxi);
+
+    // display them sorted by universe and DMX address
+    std::stable_sort(sceneFixtures.begin(), sceneFixtures.end(),
+        [this](quint32 a, quint32 b)
+        {
+            Fixture *fxA = m_doc->fixture(a);
+            Fixture *fxB = m_doc->fixture(b);
+            if (fxA == nullptr || fxB == nullptr)
+                return fxA != nullptr;
+            if (fxA->universe() != fxB->universe())
+                return fxA->universe() < fxB->universe();
+            return fxA->address() < fxB->address();
+        });
+
+    for (quint32 &fId : sceneFixtures)
+        addFixtureToList(fId);
 
     // the Fixture set changed, so the faders mapping must follow
     updateChannelMap();
