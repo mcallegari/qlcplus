@@ -302,13 +302,23 @@ VCWidgetItem
                     if (!item)
                         return
 
-                    item.visible = !item.visible
-                    if (!item.visible)
+                    if (item.visible)
+                    {
+                        item.visible = false
                         return
+                    }
 
                     if (sliderObj && clickAndGoButton.cngType == VCSlider.CnGPreset)
                         item.updatePresets(sliderObj.clickAndGoPresetsList)
+                    else if (sliderObj && clickAndGoButton.cngType == VCSlider.CnGColors)
+                    {
+                        var rgb = sliderObj.cngPrimaryColor
+                        var wauv = sliderObj.cngSecondaryColor
+                        item.currentRGB = rgb.valid ? rgb : "black"
+                        item.currentWAUV = wauv.valid ? wauv : "black"
+                    }
 
+                    item.visible = true
                     item.parent = virtualConsole.currentPageItem()
                     var pageItem = item.parent
                     if (!pageItem)
@@ -329,6 +339,8 @@ VCWidgetItem
                 {
                     item.visible = false
                     item.closeOnSelect = true
+                    if (clickAndGoButton.cngType == VCSlider.CnGColors)
+                        item.useFixtureColors = false
                     if (sliderObj && clickAndGoButton.cngType == VCSlider.CnGPreset)
                     {
                         item.rangeLowLimit = sliderObj.rangeLowLimit
