@@ -215,19 +215,19 @@
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="255">Effect fade change</Capability>
  </Channel>
- <Channel Name="Effect-R">
+ <Channel Name="Effect color R">
   <Group Byte="0">Intensity</Group>
   <Capability Min="0" Max="255">Red - CH16/CH17 Effect color</Capability>
  </Channel>
- <Channel Name="Effect-G">
+ <Channel Name="Effect color G">
   <Group Byte="0">Intensity</Group>
   <Capability Min="0" Max="255">Green - CH16/CH17 Effect color</Capability>
  </Channel>
- <Channel Name="Effect-B">
+ <Channel Name="Effect color B">
   <Group Byte="0">Intensity</Group>
   <Capability Min="0" Max="255">Blue - CH16/CH17 Effect color</Capability>
  </Channel>
- <Channel Name="Effect-W">
+ <Channel Name="Effect color W">
   <Group Byte="0">Intensity</Group>
   <Capability Min="0" Max="255">White - CH16/CH17 Effect color</Capability>
  </Channel>
@@ -1032,10 +1032,10 @@
   <Channel Number="15">Static Effect</Channel>
   <Channel Number="16">Dynamic Effect</Channel>
   <Channel Number="17">Dynamic effect speed</Channel>
-  <Channel Number="18">Effect-R</Channel>
-  <Channel Number="19">Effect-G</Channel>
-  <Channel Number="20">Effect-B</Channel>
-  <Channel Number="21">Effect-W</Channel>
+  <Channel Number="18">Effect color R</Channel>
+  <Channel Number="19">Effect color G</Channel>
+  <Channel Number="20">Effect color B</Channel>
+  <Channel Number="21">Effect color W</Channel>
   <Channel Number="22">Reset</Channel>
   <Channel Number="23">R1</Channel>
   <Channel Number="24">G1</Channel>

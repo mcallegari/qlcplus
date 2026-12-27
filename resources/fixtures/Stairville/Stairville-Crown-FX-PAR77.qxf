@@ -136,7 +136,7 @@
   <Capability Min="223" Max="237">Auto program 16, if channel 22 = 0 ... 250 Sound program 13, if channel 22 = 251 ... 255</Capability>
   <Capability Min="238" Max="255">Auto program 17, if channel 22 = 0 ... 250 Sound program 13, if channel 22 = 251 ... 255</Capability>
  </Channel>
- <Channel Name="Program mode">
+ <Channel Name="Program mode2">
   <Group Byte="0">Effect</Group>
   <Capability Min="0" Max="250">Program speed increasing</Capability>
   <Capability Min="251" Max="255">Sound-controlled mode, specifies the auto program / sound program setting for channel 21.</Capability>
@@ -197,7 +197,7 @@
   <Channel Number="18">Strobe effect COB LED</Channel>
   <Channel Number="19">Strobe LED ring</Channel>
   <Channel Number="20">Auto programs, Sound programs</Channel>
-  <Channel Number="21">Program mode</Channel>
+  <Channel Number="21">Program mode2</Channel>
   <Head>
    <Channel>0</Channel>
    <Channel>1</Channel>
