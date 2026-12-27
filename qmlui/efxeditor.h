@@ -59,6 +59,7 @@ class EFXEditor final : public FunctionEditor
 
     Q_PROPERTY(QVariantList algorithmData READ algorithmData NOTIFY algorithmDataChanged)
     Q_PROPERTY(QVariantList fixturesData READ fixturesData WRITE setFixturesData NOTIFY fixturesDataChanged)
+    Q_PROPERTY(PreviewMode previewMode READ previewMode WRITE setPreviewMode NOTIFY previewModeChanged)
 
 public:
     EFXEditor(QQuickView *view, Doc *doc, QObject *parent = 0);
@@ -232,12 +233,28 @@ public:
     QVariantList fixturesData();
     void setFixturesData(const QVariantList &data);
 
+    /** How the EFX preview is rendered */
+    enum PreviewMode
+    {
+        PreviewNormal = 0,  //!< 2D path on a plain background
+        PreviewSphere,      //!< 3D path projected on a sphere
+        PreviewRGB          //!< 2D path on the RGB mode color gradient
+    };
+    Q_ENUM(PreviewMode)
+
+    /** Get/set the preview mode of the EFX being edited.
+     *  It is kept per EFX for the current session only and it is
+     *  not saved in the project file */
+    PreviewMode previewMode() const;
+    void setPreviewMode(PreviewMode mode);
+
 private:
     void updateAlgorithmData();
 
 signals:
     void algorithmDataChanged();
     void fixturesDataChanged();
+    void previewModeChanged();
 
 private:
     /** EFX algorithm data exchanged with the QML world */

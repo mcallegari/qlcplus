@@ -31,6 +31,8 @@
 #include "doc.h"
 #include "app.h"
 
+#define UI_STATE_PREVIEW_MODE "previewMode"
+
 EFXEditor::EFXEditor(QQuickView *view, Doc *doc, QObject *parent)
     : FunctionEditor(view, doc, parent)
     , m_efx(nullptr)
@@ -61,6 +63,7 @@ void EFXEditor::setFunctionID(quint32 id)
     {
         disconnect(m_efx, &EFX::attributeChanged, this, &EFXEditor::slotAttributeChanged);
         m_efx = nullptr;
+        emit previewModeChanged();
         return;
     }
 
@@ -71,6 +74,7 @@ void EFXEditor::setFunctionID(quint32 id)
         updateAlgorithmData();
         emit algorithmIndexChanged();
     }
+    emit previewModeChanged();
 
     FunctionEditor::setFunctionID(id);
     updateFixtureList();
@@ -753,6 +757,28 @@ void EFXEditor::setFixturesData(const QVariantList &data)
         m_fixturesData = data;
         emit fixturesDataChanged();
     }
+}
+
+EFXEditor::PreviewMode EFXEditor::previewMode() const
+{
+    if (m_efx == nullptr)
+        return PreviewNormal;
+
+    QVariant mode = m_efx->uiStateValue(UI_STATE_PREVIEW_MODE);
+    if (mode.isValid() == false)
+        return PreviewNormal;
+
+    return PreviewMode(mode.toInt());
+}
+
+void EFXEditor::setPreviewMode(PreviewMode mode)
+{
+    if (m_efx == nullptr || mode == previewMode())
+        return;
+
+    // a view setting: no Tardis action and no project modification
+    m_efx->setUiStateValue(UI_STATE_PREVIEW_MODE, int(mode));
+    emit previewModeChanged();
 }
 
 void EFXEditor::updateAlgorithmData()
