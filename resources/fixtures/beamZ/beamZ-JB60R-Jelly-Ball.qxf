@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator>
+  <Name>Q Light Controller Plus</Name>
+  <Version>4.14.5 GIT</Version>
+  <Author>Jeppe</Author>
+ </Creator>
+ <Manufacturer>beamZ</Manufacturer>
+ <Model>JB60R Jelly Ball</Model>
+ <Type>Effect</Type>
+ <Channel Name="Master dimmer">
+  <Group Byte="0">Intensity</Group>
+  <Capability Min="0" Max="1">No function</Capability>
+  <Capability Min="2" Max="255">Total brightness from dark to bright</Capability>
+ </Channel>
+ <Channel Name="Red + yellow">
+  <Group Byte="0">Intensity</Group>
+  <Capability Min="0" Max="255">Red + yellow LED dimming 0-100%</Capability>
+ </Channel>
+ <Channel Name="Green + purple">
+  <Group Byte="0">Intensity</Group>
+  <Capability Min="0" Max="255">Green + purple LED dimming 0-100%</Capability>
+ </Channel>
+ <Channel Name="White + blue">
+  <Group Byte="0">Intensity</Group>
+  <Capability Min="0" Max="255">White + blue LED dimming 0-100%</Capability>
+ </Channel>
+ <Channel Name="Strobe">
+  <Group Byte="0">Shutter</Group>
+  <Capability Min="0" Max="0">No strobe</Capability>
+  <Capability Min="1" Max="255">Strobe fast to slow</Capability>
+ </Channel>
+ <Channel Name="Motor rotation">
+  <Group Byte="0">Speed</Group>
+  <Capability Min="0" Max="127">Manual position</Capability>
+  <Capability Min="128" Max="255">Automatic rotation</Capability>
+ </Channel>
+ <Channel Name="Auto program">
+  <Group Byte="0">Effect</Group>
+  <Capability Min="0" Max="127">No function</Capability>
+  <Capability Min="128" Max="255">Automatic program</Capability>
+ </Channel>
+ <Mode Name="All">
+  <Channel Number="0">Master dimmer</Channel>
+  <Channel Number="1">Red + yellow</Channel>
+  <Channel Number="2">Green + purple</Channel>
+  <Channel Number="3">White + blue</Channel>
+  <Channel Number="4">Strobe</Channel>
+  <Channel Number="5">Motor rotation</Channel>
+  <Channel Number="6">Auto program</Channel>
+ </Mode>
+ <Physical>
+  <Bulb Type="LED" Lumens="0" ColourTemperature="0"/>
+  <Dimensions Weight="0.4" Width="180" Height="180" Depth="150"/>
+  <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+  <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+  <Technical PowerConsumption="25" DmxConnector="3-pin"/>
+ </Physical>
+</FixtureDefinition>
