@@ -54,6 +54,18 @@ Rectangle
         {
             requestUserDataFolder(qsTr("Custom fixtures have been received."), null)
         }
+        function onProjectFilesNotAccessible(fileNames)
+        {
+            var maxFiles = 5
+            var list = fileNames.slice(0, maxFiles).join("\n")
+            if (fileNames.length > maxFiles)
+                list += "\n..."
+            projectFilesPopup.message =
+                qsTr("This project references files that could not be opened:") + "\n\n" + list + "\n\n" +
+                qsTr("To fix this, use the Files app to copy the project and all its files " +
+                     "into the QLC+ folder of this device, then open the project from there.")
+            projectFilesPopup.open()
+        }
     }
 
     /** Android: ask the user for the folder (e.g. Documents) where a QLC+ folder
@@ -702,6 +714,14 @@ Rectangle
         width: mainView.width / 2
         title: qsTr("Error")
         message: qsTr("Unable to access the selected folder.")
+        standardButtons: Dialog.Ok
+    }
+
+    CustomPopupDialog
+    {
+        id: projectFilesPopup
+        width: mainView.width / 2
+        title: qsTr("Files not accessible")
         standardButtons: Dialog.Ok
     }
 

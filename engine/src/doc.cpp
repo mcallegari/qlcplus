@@ -24,6 +24,7 @@
 #include <QStringList>
 #include <QString>
 #include <QDebug>
+#include <QFile>
 #include <QList>
 #include <QTime>
 #include <QDir>
@@ -245,7 +246,20 @@ QString Doc::denormalizeComponentPath(const QString& filePath) const
     if (QLCFile::isContentUri(filePath))
         return filePath;
 
-    return QFileInfo(QDir(workspacePath()), filePath).absoluteFilePath();
+    const QString absPath = QFileInfo(QDir(workspacePath()), filePath).absoluteFilePath();
+
+    /* Try to open the file, since on sandboxed systems it can exist
+       without being accessible */
+    QFile file(absPath);
+    if (file.open(QIODevice::ReadOnly) == false && m_unreadableFiles.contains(absPath) == false)
+        m_unreadableFiles.append(absPath);
+
+    return absPath;
+}
+
+QStringList Doc::unreadableFiles() const
+{
+    return m_unreadableFiles;
 }
 
 /*****************************************************************************
@@ -1370,6 +1384,7 @@ MonitorProperties *Doc::monitorProperties()
 bool Doc::loadXML(QXmlStreamReader &doc, bool loadIO)
 {
     clearErrorLog();
+    m_unreadableFiles.clear();
 
     if (doc.name() != KXMLQLCEngine)
     {

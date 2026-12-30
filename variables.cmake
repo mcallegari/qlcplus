@@ -195,7 +195,8 @@ endif ()
 if (ANDROID)
     set(USERDATADIR ".qlcplus")
 elseif (IOS)
-    set(USERDATADIR ".qlcplus")
+    # The only user visible folder of the app sandbox (see the Files app)
+    set(USERDATADIR "Documents")
 endif ()
 
 # Documentation

@@ -19,6 +19,7 @@
 */
 
 #include <QPointer>
+#include <QTemporaryDir>
 #include <QtTest>
 #include <QXmlStreamReader>
 #include <QXmlStreamWriter>
@@ -113,6 +114,38 @@ void Doc_Test::denormalizeComponentPath()
      QCOMPARE(m_doc->denormalizeComponentPath("qlcplus.png"), QFileInfo("../../../resources/icons/png/qlcplus.png").absoluteFilePath());
      QCOMPARE(m_doc->denormalizeComponentPath("sub/qlcplus.png"), QFileInfo("../../../resources/icons/png/sub/qlcplus.png").absoluteFilePath());
      QCOMPARE(m_doc->denormalizeComponentPath("/home/user/test.png"), QString("/home/user/test.png"));
+}
+
+void Doc_Test::unreadableFiles()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    m_doc->setWorkspacePath(dir.path());
+
+    // the Doc is shared with the other tests: start from an empty list
+    QXmlStreamReader emptyReader("<Engine></Engine>");
+    emptyReader.readNextStartElement();
+    QVERIFY(m_doc->loadXML(emptyReader));
+    QVERIFY(m_doc->unreadableFiles().isEmpty());
+
+    QFile file(dir.filePath("present.wav"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+
+    m_doc->denormalizeComponentPath(QString());
+    m_doc->denormalizeComponentPath("present.wav");
+    QVERIFY(m_doc->unreadableFiles().isEmpty());
+
+    // missing files are listed once, with their absolute path
+    const QString missing = m_doc->denormalizeComponentPath("missing.wav");
+    m_doc->denormalizeComponentPath("missing.wav");
+    QCOMPARE(m_doc->unreadableFiles(), QStringList() << missing);
+
+    // loading a workspace starts from an empty list
+    QXmlStreamReader xmlReader("<Engine></Engine>");
+    xmlReader.readNextStartElement();
+    QVERIFY(m_doc->loadXML(xmlReader));
+    QVERIFY(m_doc->unreadableFiles().isEmpty());
 }
 
 void Doc_Test::defaults()

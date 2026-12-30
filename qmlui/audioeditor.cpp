@@ -52,8 +52,23 @@ void AudioEditor::setSourceFileName(QString sourceFileName)
 {
     sourceFileName = QLCFile::pathFromUrl(sourceFileName);
 
-    if (m_audio == nullptr || m_audio->getSourceFileName() == sourceFileName)
+    if (m_audio == nullptr)
         return;
+
+    if (m_audio->getSourceFileName() == sourceFileName)
+    {
+        /* Nothing to do, unless the file could not be opened when the project was
+           loaded. E.g. on iOS, files outside the app folders are accessible only
+           after the user has picked them. In that case, try again */
+        if (m_audio->getAudioDecoder() != nullptr)
+            return;
+
+        const QString functionName = m_audio->name();
+        m_audio->setSourceFileName(sourceFileName);
+        m_audio->setName(functionName);
+        emit mediaInfoChanged();
+        return;
+    }
 
     Tardis::instance()->enqueueAction(Tardis::AudioSetSource, m_audio->id(), m_audio->getSourceFileName(), sourceFileName);
     m_audio->setSourceFileName(sourceFileName);

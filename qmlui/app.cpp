@@ -40,6 +40,7 @@
 #include <QFileInfo>
 #include <QFileOpenEvent>
 #include <QDir>
+#include <QStandardPaths>
 #include <unistd.h>
 
 #include "app.h"
@@ -127,9 +128,15 @@ App::App()
 
     updateRecentFilesList();
 
+#if defined(Q_OS_IOS)
+    /* Always start from the app Documents folder. Its absolute path
+       can change when the app is updated, so it can't be stored */
+    m_workingPath = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+#else
     QVariant dir = settings.value(SETTINGS_WORKINGPATH);
     if (dir.isValid())
         m_workingPath = dir.toString();
+#endif
 
     connect(this, &App::screenChanged, this, &App::slotScreenChanged);
     connect(this, SIGNAL(closing(QQuickCloseEvent*)), this, SLOT(slotClosing()));
@@ -934,6 +941,13 @@ QString App::autoSaveFileName() const
         fName.append(".autosave.qxw");
     }
 
+#if defined(Q_OS_IOS)
+    /* Only the app folders are writable: the project folder is not,
+       when the file was opened from the system picker */
+    fName = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+                .filePath(QFileInfo(fName).fileName());
+#endif
+
     return fName;
 }
 
@@ -981,6 +995,9 @@ QString App::workingPath() const
 
 void App::setWorkingPath(QString workingPath)
 {
+#if defined(Q_OS_IOS)
+    Q_UNUSED(workingPath)
+#else
     QString strippedPath = workingPath.replace("file://", "");
 
     if (m_workingPath == strippedPath)
@@ -992,6 +1009,7 @@ void App::setWorkingPath(QString workingPath)
     settings.setValue(SETTINGS_WORKINGPATH, m_workingPath);
 
     emit workingPathChanged(strippedPath);
+#endif
 }
 
 bool App::newWorkspace()
@@ -1026,6 +1044,9 @@ bool App::loadWorkspace(const QString &fileName)
 
     if (loadXML(localFilename) == QFile::NoError)
     {
+#if defined(Q_OS_IOS)
+        const QStringList unreadableFiles = m_doc->unreadableFiles();
+#endif
         setTitle(QString("%1 - %2").arg(APPNAME).arg(localFilename));
         setFileName(localFilename);
         updateRecentFilesList(localFilename);
@@ -1054,6 +1075,18 @@ bool App::loadWorkspace(const QString &fileName)
 
         /* The workspace is complete: let the connected clients request it */
         m_networkManager->notifyProjectLoaded();
+
+#if defined(Q_OS_IOS)
+        /* When a project is opened from outside the app folder, iOS gives
+           access to the project file only, and not to the files next to it */
+        if (unreadableFiles.isEmpty() == false)
+        {
+            QStringList fileNames;
+            for (const QString &path : unreadableFiles)
+                fileNames.append(QFileInfo(path).fileName());
+            emit projectFilesNotAccessible(fileNames);
+        }
+#endif
 
         return true;
     }
@@ -1280,13 +1313,16 @@ bool App::loadXML(QXmlStreamReader &doc, bool goToConsole, bool fromMemory)
 
 QFile::FileError App::saveXML(const QString& fileName, bool autosave)
 {
+    /* Write to a temporary file first, unless it can't be created next to the
+       requested one: Android content URIs and, on iOS, files outside the app sandbox */
 #if defined(Q_OS_ANDROID)
-    const QString outputFileName(fileName);
+    const bool useTempFile = false;
+#elif defined(Q_OS_IOS)
+    const bool useTempFile = fileName.startsWith(QDir::homePath() + "/");
 #else
-    QString tempFileName(fileName);
-    tempFileName += ".temp";
-    const QString outputFileName(tempFileName);
+    const bool useTempFile = true;
 #endif
+    const QString outputFileName = useTempFile ? fileName + ".temp" : fileName;
 
     QFile file;
     if (QLCFile::openFile(file, outputFileName, QIODevice::WriteOnly | QIODevice::Truncate) == false)
@@ -1330,9 +1366,8 @@ QFile::FileError App::saveXML(const QString& fileName, bool autosave)
     {
         qWarning() << Q_FUNC_INFO << "Error writing XML to" << outputFileName;
         file.close();
-#if !defined(Q_OS_ANDROID)
-        file.remove();
-#endif
+        if (useTempFile)
+            file.remove();
         return QFile::WriteError;
     }
 
@@ -1340,20 +1375,21 @@ QFile::FileError App::saveXML(const QString& fileName, bool autosave)
     if (file.error() != QFile::NoError)
         return file.error();
 
-#if !defined(Q_OS_ANDROID)
-    // Save to actual requested file name
-    QFile currFile(fileName);
-    if (currFile.exists() && !currFile.remove())
+    if (useTempFile)
     {
-        qWarning() << "Could not erase" << fileName;
-        return currFile.error();
+        // Save to actual requested file name
+        QFile currFile(fileName);
+        if (currFile.exists() && !currFile.remove())
+        {
+            qWarning() << "Could not erase" << fileName;
+            return currFile.error();
+        }
+        if (!file.rename(fileName))
+        {
+            qWarning() << "Could not rename" << outputFileName << "to" << fileName;
+            return file.error();
+        }
     }
-    if (!file.rename(fileName))
-    {
-        qWarning() << "Could not rename" << tempFileName << "to" << fileName;
-        return file.error();
-    }
-#endif
 
     if (!autosave)
     {

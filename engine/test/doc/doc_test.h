@@ -37,6 +37,7 @@ private slots:
 
     void normalizeComponentPath();
     void denormalizeComponentPath();
+    void unreadableFiles();
 
     void defaults();
     void mode();

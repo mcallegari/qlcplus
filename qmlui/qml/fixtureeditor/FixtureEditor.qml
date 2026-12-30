@@ -104,6 +104,15 @@ Rectangle
                 androidDialog.currentFile = saveFilename
             androidDialog.open()
         }
+        else if (Qt.platform.os === "ios" &&
+                 (dialogOpMode === App.SaveMode || dialogOpMode === App.SaveAsMode))
+        {
+            /* Save in the user fixtures folder, available in the Files app */
+            customDialog.currentFolder = fixtureEditor.userFolder
+            if (saveFilename !== "")
+                customDialog.selectedFile = saveFilename.split("/").pop()
+            customDialog.open()
+        }
         else
         {
             if (saveFilename !== "")

@@ -315,6 +315,10 @@ private:
 signals:
     void docLoadedChanged();
     void documentCleared();
+
+    /** Emitted when a project has been loaded, but some of the
+     *  files it refers to ($fileNames) could not be opened */
+    void projectFilesNotAccessible(QStringList fileNames);
     void docModifiedChanged();
     void runningFunctionsCountChanged();
 

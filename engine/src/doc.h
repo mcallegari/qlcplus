@@ -96,13 +96,20 @@ public:
     /** If filePath is relative path, it is resolved relative to the workspace
      *  directory (absolute path is returned).
      *  If filePath is absolute, it is returned unchanged (symlinks and .. are resolved).
+     *  Files that can't be opened are added to the list returned by unreadableFiles.
      *
-     *  Purpose: saving components of the workspace file (audio, icons,...)
+     *  Purpose: loading components of the workspace file (audio, icons,...)
      */
     QString denormalizeComponentPath(const QString& filePath) const;
 
+    /** Retrieve the absolute paths of the files referenced by the workspace that
+     *  could not be opened, either because they are missing or not accessible.
+     *  The list is cleared every time a workspace is loaded */
+    QStringList unreadableFiles() const;
+
 private:
     QString m_workspacePath;
+    mutable QStringList m_unreadableFiles;
 
 signals:
     /** Emitted when clearContents() is called, before actually doing anything. */

@@ -164,6 +164,13 @@ Popup
             androidDialog.saveMode = (dialogFileMode === FileDialog.SaveFile)
             androidDialog.open()
         }
+        else if (Qt.platform.os === "ios" &&
+                 (dialogOpMode === App.SaveMode || dialogOpMode === App.SaveAsMode))
+        {
+            /* Save in the app Documents folder, available in the Files app */
+            customDialog.currentFolder = qlcplus.workingPath
+            customDialog.open()
+        }
         else
             nativeDialog.open()
     }

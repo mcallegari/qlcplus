@@ -22,7 +22,7 @@
 #include <QDateTime>
 #include <QDebug>
 #include <qmath.h>
-#if defined(Q_OS_ANDROID)
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
 #include <QCoreApplication>
 #include <QPermissions>
 #endif
@@ -158,8 +158,8 @@ void AudioCapture::registerBandsNumber(int number)
         if (firstBand)
         {
             locker.unlock();
-#if defined(Q_OS_ANDROID)
-            // RECORD_AUDIO must be granted at runtime and requested from the main thread
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+            // Microphone access must be granted at runtime and requested from the main thread
             QMetaObject::invokeMethod(this, [this]()
             {
                 qApp->requestPermission(QMicrophonePermission{}, this, [this](const QPermission &permission)
