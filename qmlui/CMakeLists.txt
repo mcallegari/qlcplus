@@ -138,7 +138,7 @@ elseif(IOS)
         MACOSX_BUNDLE_INFO_PLIST "${PROJECT_SOURCE_DIR}/platforms/ios/Info.plist.in"
         XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon"
         XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic"
-        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "2"
     )
     if(IOS_DEVELOPMENT_TEAM)
         # The multicast entitlement is granted by Apple to a specific team
