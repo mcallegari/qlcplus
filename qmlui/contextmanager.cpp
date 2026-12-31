@@ -1127,6 +1127,11 @@ void ContextManager::setFixturesAlignment(int alignment)
         quint32 fxID = FixtureUtils::itemFixtureID(itemID);
         quint16 headIndex = FixtureUtils::itemHeadIndex(itemID);
         quint16 linkedIndex = FixtureUtils::itemLinkedIndex(itemID);
+
+        // do not move locked items
+        if (m_monProps->fixtureFlags(fxID, headIndex, linkedIndex) & MonitorProperties::LockedFlag)
+            continue;
+
         QVector3D fxPos = m_monProps->fixturePosition(fxID, headIndex, linkedIndex);
 
         FixtureUtils::alignItem(firstPos, fxPos, m_monProps->pointOfView(), alignment);
@@ -1224,7 +1229,9 @@ void ContextManager::setFixturesDistribution(int direction)
         QVector3D fxPos = m_monProps->fixturePosition(fxID, headIndex, linkedIndex);
 
         // the first and last fixture don't need any adjustment
-        if (idx > 0 && idx < sortedIDs.count() - 1)
+        // and locked items must not be moved
+        if (idx > 0 && idx < sortedIDs.count() - 1 &&
+            !(m_monProps->fixtureFlags(fxID, headIndex, linkedIndex) & MonitorProperties::LockedFlag))
         {
             switch(m_monProps->pointOfView())
             {
