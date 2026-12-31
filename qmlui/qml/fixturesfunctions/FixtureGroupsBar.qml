@@ -26,6 +26,7 @@ import "."
 /**
   * A horizontal bar displaying a button for every Fixture Group of the project.
   * Clicking on a button selects all the fixtures of the represented group.
+  * Ctrl+click adds/removes a group to/from the current selection.
   * It is meant to be anchored at the bottom of the 2D/3D views.
   */
 Rectangle
@@ -37,8 +38,19 @@ Rectangle
     border.color: UISettings.bgStrong
     clip: true
 
-    /** The ID of the group currently highlighted in this bar, or -1 if none */
-    property int currentGroupID: -1
+    /** The IDs of the groups currently highlighted in this bar */
+    property var selectedGroupIDs: []
+
+    /** Select the fixtures of all the groups in $ids */
+    function selectGroups(ids)
+    {
+        isSelecting = true
+        contextManager.resetFixtureSelection()
+        for (var i = 0; i < ids.length; i++)
+            contextManager.setFixtureGroupSelection(ids[i], true, false)
+        isSelecting = false
+        selectedGroupIDs = ids
+    }
 
     /** Flag raised while this bar is changing the fixture selection itself,
       * to tell our own selection changes apart from the external ones */
@@ -53,7 +65,7 @@ Rectangle
         function onSelectedFixturesChanged()
         {
             if (barRoot.isSelecting === false)
-                barRoot.currentGroupID = -1
+                barRoot.selectedGroupIDs = []
         }
     }
 
@@ -80,7 +92,7 @@ Rectangle
         model: fixtureGroupEditor ? fixtureGroupEditor.groupsListModel : null
 
         // a group might have been deleted or renamed. Start over
-        onModelChanged: barRoot.currentGroupID = -1
+        onModelChanged: barRoot.selectedGroupIDs = []
 
         delegate:
             Rectangle
@@ -88,7 +100,7 @@ Rectangle
                 id: groupButton
                 width: UISettings.bigItemHeight
                 height: groupsListView.height
-                color: barRoot.currentGroupID === modelData.mValue ? UISettings.highlight :
+                color: barRoot.selectedGroupIDs.indexOf(modelData.mValue) >= 0 ? UISettings.highlight :
                        (gMouseArea.containsMouse ? UISettings.bgLighter : UISettings.bgControl)
                 border.width: 1
                 border.color: UISettings.bgStrong
@@ -137,19 +149,27 @@ Rectangle
                     anchors.fill: parent
                     hoverEnabled: true
 
-                    onClicked:
+                    onClicked: (mouse) =>
                     {
-                        // clicking the highlighted group again deselects it
-                        var deselect = barRoot.currentGroupID === modelData.mValue
+                        var gID = modelData.mValue
+                        var ids = barRoot.selectedGroupIDs.slice()
+                        var idx = ids.indexOf(gID)
 
-                        barRoot.isSelecting = true
-                        contextManager.resetFixtureSelection()
+                        if (mouse.modifiers & Qt.ControlModifier)
+                        {
+                            // Ctrl+click: add/remove this group to/from the selection
+                            if (idx >= 0)
+                                ids.splice(idx, 1)
+                            else
+                                ids.push(gID)
+                        }
+                        else
+                        {
+                            // clicking the only highlighted group again deselects it
+                            ids = (idx >= 0 && ids.length === 1) ? [] : [gID]
+                        }
 
-                        if (deselect === false)
-                            contextManager.setFixtureGroupSelection(modelData.mValue, true, false)
-
-                        barRoot.isSelecting = false
-                        barRoot.currentGroupID = deselect ? -1 : modelData.mValue
+                        barRoot.selectGroups(ids)
                     }
                 }
             }
