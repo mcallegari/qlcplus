@@ -537,7 +537,7 @@ quint32 VirtualConsole::newWidgetId()
         m_latestWidgetId++;
     }
 
-    return m_latestWidgetId;
+    return m_latestWidgetId++;
 }
 
 quint32 VirtualConsole::newPageId() const
@@ -571,6 +571,8 @@ void VirtualConsole::addWidgetToMap(VCWidget* widget)
         if (!m_widgetsMap.contains(widget->id()))
         {
             m_widgetsMap.insert(widget->id(), widget);
+            if (widget->id() >= m_latestWidgetId)
+                m_latestWidgetId = widget->id() + 1;
             return;
         }
 

@@ -421,6 +421,9 @@ WebAccessQml::WebAccessQml(Doc *doc, VirtualConsole *vcInstance, SimpleDesk *sdI
 {
     connect(m_doc, SIGNAL(loaded()),
             this, SLOT(slotDocLoaded()));
+    /* A new workspace is cleared but never loaded */
+    connect(m_doc, SIGNAL(cleared()),
+            this, SLOT(slotDocLoaded()));
 
     connect(m_doc->inputOutputMap(), SIGNAL(grandMasterValueChanged(uchar)),
             this, SLOT(slotGrandMasterValueChanged(uchar)));

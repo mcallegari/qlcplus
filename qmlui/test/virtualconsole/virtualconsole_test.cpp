@@ -113,6 +113,23 @@ void VirtualConsole_Test::widgetsMap()
     vc->removeWidgetFromMap(&label2);
     QVERIFY(vc->widget(labelId) == nullptr);
     vc->removeWidgetFromMap(nullptr);
+
+    /* The ID of a removed widget is not reused */
+    VCLabel label3(m_env->doc());
+    vc->addWidgetToMap(&label3);
+    QVERIFY(label3.id() > label2.id());
+
+    /* ...not even when it was assigned by a project */
+    VCLabel label4(m_env->doc());
+    label4.setID(label3.id() + 10);
+    vc->addWidgetToMap(&label4);
+    vc->removeWidgetFromMap(&label4);
+    VCLabel label5(m_env->doc());
+    vc->addWidgetToMap(&label5);
+    QVERIFY(label5.id() > label4.id());
+
+    vc->removeWidgetFromMap(&label3);
+    vc->removeWidgetFromMap(&label5);
 }
 
 void VirtualConsole_Test::widgetsList()

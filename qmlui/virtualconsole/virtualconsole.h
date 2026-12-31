@@ -240,7 +240,8 @@ protected:
     /** A map of all the VC widgets references with their IDs */
     QHash <quint32, VCWidget *> m_widgetsMap;
 
-    /** Latest assigned widget ID */
+    /** Next widget ID to assign. Within a project this only grows, so that
+     *  the ID of a deleted widget is never given to a new one */
     quint32 m_latestWidgetId;
 
     /*********************************************************************
