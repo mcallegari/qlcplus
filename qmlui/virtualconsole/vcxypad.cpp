@@ -307,7 +307,10 @@ void VCXYPad::setInvertedAppearance(bool newInvertedAppearance)
         return;
 
     m_invertedAppearance = newInvertedAppearance;
+    // the same cursor position now maps to a different Tilt value
+    m_positionChanged = true;
     emit invertedAppearanceChanged();
+    updateFeedback();
 }
 
 void VCXYPad::setDisplayMode(DisplayMode mode)
@@ -2144,11 +2147,18 @@ void VCXYPad::updateFeedback()
     // seeded so they act relative to the actual position rather than from zero.
     int panFeedback = SCALE(qreal(m_x16 >> 8), m_horizontalRange.x(), m_horizontalRange.y(), 0, 255);
     int tiltFeedback = SCALE(qreal(m_y16 >> 8), m_verticalRange.x(), m_verticalRange.y(), 0, 255);
+    int tiltFineFeedback = m_y16 & 0xFF;
+
+    if (invertedAppearance())
+    {
+        tiltFeedback = 255 - tiltFeedback;
+        tiltFineFeedback = 255 - tiltFineFeedback;
+    }
 
     sendFeedback(CLAMP(panFeedback, 0, 255), INPUT_PAN_ID);
     sendFeedback(m_x16 & 0xFF, INPUT_PAN_FINE_ID);
     sendFeedback(CLAMP(tiltFeedback, 0, 255), INPUT_TILT_ID);
-    sendFeedback(m_y16 & 0xFF, INPUT_TILT_FINE_ID);
+    sendFeedback(tiltFineFeedback, INPUT_TILT_FINE_ID);
 }
 
 void VCXYPad::slotInputValueChanged(quint8 id, uchar value)
@@ -2197,6 +2207,10 @@ void VCXYPad::slotInputValueChanged(quint8 id, uchar value)
         m_handlingExternalInput = false;
         return;
     }
+
+    // keep the Tilt controls coherent with the inverted DMX output
+    if (invertedAppearance() && (id == INPUT_TILT_ID || id == INPUT_TILT_FINE_ID))
+        value = 255 - value;
 
     switch (id)
     {
@@ -2343,10 +2357,8 @@ bool VCXYPad::loadXML(QXmlStreamReader &root)
 
     if (attrs.hasAttribute(KXMLQLCVCXYPadInvertedAppearance))
     {
-        if (attrs.value(KXMLQLCVCXYPadInvertedAppearance).toString() == "0")
-            setInvertedAppearance(false);
-        else
-            setInvertedAppearance(true);
+        // set directly, as the setter would trigger a DMX write on load
+        m_invertedAppearance = attrs.value(KXMLQLCVCXYPadInvertedAppearance).toString() != "0";
     }
 
     if (attrs.hasAttribute(KXMLQLCVCXYPadFloorControl))
