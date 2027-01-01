@@ -274,9 +274,9 @@ void TreeListModel::setNodeExpanded(TreeListNode *node, bool expanded)
     {
         const int row = m_rows.indexOf(node) + 1;
         if (expanded)
-            insertRows(row, nodes);
+            insertNodeRows(row, nodes);
         else
-            removeRows(row, nodes.count());
+            removeNodeRows(row, nodes.count());
     }
 
     notifyNode(node, IsExpandedRole);
@@ -368,7 +368,7 @@ void TreeListModel::attachNode(TreeListNode *node, TreeListNode *parent)
 
     QList<TreeListNode *> nodes({ node });
     appendVisible(node, nodes);
-    insertRows(row, nodes);
+    insertNodeRows(row, nodes);
 }
 
 void TreeListModel::detachNode(TreeListNode *node)
@@ -377,7 +377,7 @@ void TreeListModel::detachNode(TreeListNode *node)
     {
         QList<TreeListNode *> nodes({ node });
         appendVisible(node, nodes);
-        removeRows(m_rows.indexOf(node), nodes.count());
+        removeNodeRows(m_rows.indexOf(node), nodes.count());
     }
 
     node->m_parent->m_children.removeOne(node);
@@ -405,7 +405,7 @@ bool TreeListModel::forgetNode(TreeListNode *node)
     return changed;
 }
 
-void TreeListModel::insertRows(int row, const QList<TreeListNode *> &nodes)
+void TreeListModel::insertNodeRows(int row, const QList<TreeListNode *> &nodes)
 {
     if (nodes.isEmpty())
         return;
@@ -415,7 +415,7 @@ void TreeListModel::insertRows(int row, const QList<TreeListNode *> &nodes)
     endInsertRows();
 }
 
-void TreeListModel::removeRows(int row, int count)
+void TreeListModel::removeNodeRows(int row, int count)
 {
     if (count == 0)
         return;

@@ -266,8 +266,8 @@ private:
      *  Returns true if the selection has changed */
     bool forgetNode(TreeListNode *node);
 
-    void insertRows(int row, const QList<TreeListNode *> &nodes);
-    void removeRows(int row, int count);
+    void insertNodeRows(int row, const QList<TreeListNode *> &nodes);
+    void removeNodeRows(int row, int count);
     void notifyNode(TreeListNode *node, int role);
     void notifyAll(int role);
     void notifySelection();
