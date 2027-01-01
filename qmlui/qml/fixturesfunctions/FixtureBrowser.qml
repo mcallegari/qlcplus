@@ -137,7 +137,13 @@ Rectangle
                 selectByMouse: true
 
                 Component.onCompleted: text = fixtureBrowser.searchFilter
-                onDisplayTextChanged: fixtureBrowser.searchFilter = displayText.trim()
+                onDisplayTextChanged:
+                {
+                    fixtureBrowser.searchFilter = displayText.trim()
+                    // leaving the search results resets the selected manufacturer
+                    if (fixtureBrowser.selectedManufacturer === "")
+                        browserRoot.selectModel("")
+                }
             }
 
             MouseArea
