@@ -306,8 +306,10 @@ function frameToggleCollapse(id) {
   }
   if (frameObj.clientHeight === origHeight) {
     frameObj.style.height = "36px";
+    frameObj.classList.add("vcframe-collapsed");
   } else {
     frameObj.style.height = origHeight + "px";
+    frameObj.classList.remove("vcframe-collapsed");
   }
 }
 
