@@ -298,6 +298,12 @@ private:
     /** Check what should be done when elapsed() >= duration() */
     void roundCheck();
 
+    /** Beats tempo: advance the beat timeline by one MasterTimer tick */
+    void updateBeatPosition(MasterTimer *timer);
+
+    /** Beats tempo: check if the current step is done and proceed to the next one */
+    void beatStepCheck(MasterTimer *timer);
+
     /** Check if the engine needs to be re-created */
     void checkEngineCreation();
 
@@ -320,8 +326,19 @@ private:
     /** The number of steps returned by the currently loaded algorithm */
     int m_stepsCount;
 
-    /** The duration of a step based on the current BPM (Beats tempo only) */
-    uint m_stepBeatDuration;
+    /** True when the step changed and its map has to be written */
+    bool m_stepChanged;
+
+    /** Beats tempo: the step timeline, where 1000 = 1 beat. The position
+     *  moves on whole beats when the MasterTimer beats, and in between by the
+     *  time elapsed since the last beat, so fractional step durations
+     *  stay in phase with the beats */
+    bool m_beatClockStarted;    //! True once the timeline is aligned to the MasterTimer beats
+    qint64 m_lastBeatPosition;  //! Timeline position of the last beat (multiple of 1000)
+    qint64 m_beatPosition;      //! Current timeline position
+    int m_msSinceBeat;          //! Milliseconds elapsed since the last beat
+    qint64 m_stepBeatStart;     //! Timeline position where the current step started, -1 if not set
+    bool m_beatStepRestart;     //! A tap requested to restart the current step now
 
     /** Continuous phase (0.0 - 1.0) for accurate phase scaling during runtime speed changes.
      *  This prevents cumulative rounding errors when properties are changed multiple times.

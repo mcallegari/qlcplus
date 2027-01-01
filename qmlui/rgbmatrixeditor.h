@@ -186,6 +186,10 @@ private:
     uint m_previewElapsed;
     RGBMatrixStep *m_previewStepHandler;
     bool m_gotBeat;
+    /** Beats tempo: the preview step timeline, where 1000 = 1 beat */
+    qint64 m_previewLastBeatPosition;
+    int m_previewMsSinceBeat;
+    qint64 m_previewStepBeatStart;
     QMutex m_previewMutex;
 
     /** exchange variable with the QML world */

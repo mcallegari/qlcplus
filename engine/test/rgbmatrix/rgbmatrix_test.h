@@ -47,6 +47,14 @@ private slots:
     void loadSave();
     void groupRemovedWhileRunning();
 
+    /* Beats tempo */
+    void writeBeatsWhole();
+    void writeBeatsTwoAndQuarter();
+    void writeBeatsQuarter();
+    void writeBeatsLateBeat();
+    void writeBeatsEarlyBeat();
+    void writeBeatsStartLateInBeat();
+
 private:
     Doc* m_doc;
 };

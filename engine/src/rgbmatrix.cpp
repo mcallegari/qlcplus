@@ -74,7 +74,13 @@ RGBMatrix::RGBMatrix(Doc *doc)
 #endif
     , m_stepHandler(new RGBMatrixStep())
     , m_stepsCount(0)
-    , m_stepBeatDuration(0)
+    , m_stepChanged(false)
+    , m_beatClockStarted(false)
+    , m_lastBeatPosition(0)
+    , m_beatPosition(0)
+    , m_msSinceBeat(0)
+    , m_stepBeatStart(-1)
+    , m_beatStepRestart(false)
     , m_continuousPhase(0.0)
     , m_applyingStyleAttributes(false)
     , m_controlMode(RGBMatrix::ControlModeRgb)
@@ -666,6 +672,8 @@ void RGBMatrix::tap()
         {
             roundCheck();
             resetElapsed();
+            // Beats tempo: the new step starts on the timeline at the next tick
+            m_beatStepRestart = true;
         }
     }
 }
@@ -721,6 +729,15 @@ void RGBMatrix::preRun(MasterTimer *timer)
 
     m_roundTime.restart();
 
+    // the first step has to be written, and the beat timeline aligned at the first write
+    m_stepChanged = true;
+    m_beatClockStarted = false;
+    m_lastBeatPosition = 0;
+    m_beatPosition = 0;
+    m_msSinceBeat = 0;
+    m_stepBeatStart = -1;
+    m_beatStepRestart = false;
+
     Function::preRun(timer);
 }
 
@@ -750,11 +767,10 @@ void RGBMatrix::write(MasterTimer *timer, QList<Universe *> universes)
 
         if (isPaused() == false)
         {
-            // Get a new map every time elapsed is reset to zero
-            if (elapsed() < MasterTimer::tick())
+            // Write a new map every time the step changes
+            if (m_stepChanged)
             {
-                if (tempoType() == Beats)
-                    m_stepBeatDuration = beatsToTime(duration(), timer->beatTimeDuration());
+                m_stepChanged = false;
 
                 //qDebug() << "RGBMatrix step" << m_stepHandler->currentStepIndex() << ", color:" << QString::number(m_stepHandler->stepColor().rgb(), 16);
                 m_runAlgorithm->rgbMap(m_group->size(), m_stepHandler->stepColor().rgb(),
@@ -764,45 +780,99 @@ void RGBMatrix::write(MasterTimer *timer, QList<Universe *> universes)
         }
     }
 
-    if (isPaused() == false)
+    if (isPaused())
     {
-        // Increment the ms elapsed time
-        incrementElapsed();
-
-        /* Check if we need to change direction, stop completely or go to next step
-         * The cases are:
-         * 1- time tempo type: act normally, on ms elapsed time
-         * 2- beat tempo type, beat occurred: check if the elapsed beats is a multiple of
-         *    the step beat duration. If so, proceed to the next step
-         * 3- beat tempo type, not beat: if the ms elapsed time reached the step beat
-         *    duration in ms, and the ms time to the next beat is not less than 1/16 of
-         *    the step beat duration in ms, then proceed to the next step. If the ms time to the
-         *    next beat is less than 1/16 of the step beat duration in ms, then defer the step
-         *    change to case #2, to resync the matrix to the next beat
-         */
-        if (tempoType() == Time && elapsed() >= duration())
-        {
-            roundCheck();
-        }
-        else if (tempoType() == Beats)
-        {
-            if (timer->isBeat())
-            {
-                incrementElapsedBeats();
-                qDebug() << "Elapsed beats:" << elapsedBeats() << ", time elapsed:" << elapsed() << ", step time:" << m_stepBeatDuration;
-                if (elapsedBeats() % duration() == 0)
-                {
-                    roundCheck();
-                    resetElapsed();
-                }
-            }
-            else if (elapsed() >= m_stepBeatDuration && (uint)timer->timeToNextBeat() > m_stepBeatDuration / 16)
-            {
-                qDebug() << "Elapsed exceeded";
-                roundCheck();
-            }
-        }
+        // realign the beat timeline to the MasterTimer beats on resume
+        m_beatClockStarted = false;
+        return;
     }
+
+    // Increment the ms elapsed time
+    incrementElapsed();
+
+    /* Check if we need to change direction, stop completely or go to next step
+     * - time tempo type: on ms elapsed time
+     * - beat tempo type: on the beat timeline, see beatStepCheck()
+     */
+    if (tempoType() == Time)
+    {
+        if (elapsed() >= duration())
+            roundCheck();
+    }
+    else if (tempoType() == Beats)
+    {
+        beatStepCheck(timer);
+    }
+}
+
+void RGBMatrix::updateBeatPosition(MasterTimer *timer)
+{
+    int beatDuration = qMax(1, timer->beatTimeDuration());
+
+    if (m_beatClockStarted == false)
+    {
+        // start in phase with the MasterTimer beat clock
+        m_beatClockStarted = true;
+        if (timer->isBeat())
+            m_msSinceBeat = 0;
+        else
+            m_msSinceBeat = qBound(0, beatDuration - timer->timeToNextBeat(), beatDuration - 1);
+    }
+    else if (timer->isBeat())
+    {
+        m_lastBeatPosition += 1000;
+        m_msSinceBeat = 0;
+    }
+    else if (m_msSinceBeat < beatDuration)
+    {
+        m_msSinceBeat += MasterTimer::tick();
+    }
+
+    // never reach the next whole beat before the beat actually happens,
+    // so that steps ending on a whole beat wait for it, even if it's late
+    qint64 phase = qMin(qint64(999), (qint64(m_msSinceBeat) * 1000) / beatDuration);
+    m_beatPosition = m_lastBeatPosition + phase;
+}
+
+void RGBMatrix::beatStepCheck(MasterTimer *timer)
+{
+    updateBeatPosition(timer);
+
+    qint64 stepDuration = qint64(duration());
+
+    if (m_beatStepRestart)
+    {
+        // a tap already moved to the next step: start it now
+        m_beatStepRestart = false;
+        m_stepBeatStart = m_beatPosition;
+    }
+
+    if (m_stepBeatStart < 0)
+    {
+        // first step: anchor it to the last beat, so that whole beat steps
+        // end on a beat. A short step started late in the beat is extended
+        // until the next beat instead, so that the following steps fall on the beat grid
+        qint64 phase = m_beatPosition - m_lastBeatPosition;
+        if (stepDuration >= 1000 || phase < stepDuration / 2)
+            m_stepBeatStart = m_lastBeatPosition;
+        else
+            m_stepBeatStart = m_lastBeatPosition + 1000;
+    }
+
+    if (m_beatPosition - m_stepBeatStart < stepDuration)
+        return;
+
+    roundCheck();
+
+    // the next step starts exactly where the current one should have ended,
+    // so the steps don't drift from the beats
+    m_stepBeatStart += stepDuration;
+
+    // if the timeline moved past the next step too (e.g. a beat arrived early),
+    // stay on the step grid instead of firing the missed steps in a row
+    qint64 behind = m_beatPosition - m_stepBeatStart;
+    if (behind >= stepDuration)
+        m_stepBeatStart = m_beatPosition - (behind % stepDuration);
 }
 
 void RGBMatrix::postRun(MasterTimer *timer, QList<Universe *> universes)
@@ -855,9 +925,11 @@ void RGBMatrix::roundCheck()
         m_continuousPhase = double(m_stepHandler->currentStepIndex()) / double(m_stepsCount);
 
     m_roundTime.restart();
+    m_stepChanged = true;
 
+    // Beats tempo steps are timed on the beat timeline, not on elapsed()
     if (tempoType() == Beats)
-        roundElapsed(m_stepBeatDuration);
+        resetElapsed();
     else
         roundElapsed(duration());
 }
