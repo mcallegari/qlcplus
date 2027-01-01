@@ -992,6 +992,7 @@ QString WebAccess::getSliderHTML(const VCSlider *slider)
             "top: " + QString::number(slider->y()) + "px; "
             "width: " + QString::number(slider->width()) + "px; "
             "height: " + QString::number(slider->height()) + "px; "
+            "color: " + slider->foregroundColor().name() + "; "
             "background-color: " + slider->backgroundColor().name() + ";" +
             getWidgetBackgroundImage(slider) + "\">\n";
 
