@@ -265,6 +265,13 @@ table.hovertable td {
  font: normal 16px sans-serif;
 }
 
+.vcslLabel-twolines {
+ flex-shrink: 0;
+ height: 32px;
+ line-height: 16px;
+ overflow: hidden;
+}
+
 .vcslLabel-disabled {
  color: #a0a0a0!important;
 }

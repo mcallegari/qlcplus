@@ -17,7 +17,24 @@
   limitations under the License.
 */
 
+// Make room for the slider names that need more than one line, by using shorter sliders
+function fitSliderLabels() {
+ document.querySelectorAll(".vcslider > div > .vcslLabel:last-child").forEach(function(label) {
+  var oldHeight = label.clientHeight;
+  if (label.scrollHeight <= oldHeight) return;
+
+  label.classList.add("vcslLabel-twolines");
+  var extra = label.clientHeight - oldHeight;
+  var slider = label.parentElement.querySelector("input.vVertical");
+  var margin = parseInt(slider.style.marginTop, 10);
+  slider.style.width = (parseInt(slider.style.width, 10) - extra) + "px";
+  // negative when the slider is upside down
+  slider.style.marginTop = (margin < 0 ? margin + extra : margin - extra) + "px";
+ });
+}
+
 function initVirtualConsole() {
+ fitSliderLabels();
  updateTime();
 }
 
