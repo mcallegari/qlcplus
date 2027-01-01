@@ -404,7 +404,7 @@ Rectangle
                                             presetId = widgetRef.addFixtureGroupPreset(item.cRef)
                                         break
                                         case App.HeadDragItem:
-                                            presetId = widgetRef.addFixtureGroupHeadPreset(item.itemID, item.headIndex)
+                                            presetId = widgetRef.addFixtureGroupHeadPreset(item.fixtureID, item.headIndex)
                                         break
                                     }
 

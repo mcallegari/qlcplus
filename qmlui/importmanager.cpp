@@ -21,7 +21,7 @@
 #include <QQmlContext>
 
 #include "importmanager.h"
-#include "treemodelitem.h"
+#include "functionmanager.h"
 #include "fixturemanager.h"
 
 #include "qlcfixturedefcache.h"
@@ -47,9 +47,7 @@ ImportManager::ImportManager(QQuickView *view, Doc *doc, QObject *parent)
     , m_view(view)
     , m_doc(doc)
     , m_fixtureTree(nullptr)
-    , m_fixtureTreeUpdating(false)
     , m_functionTree(nullptr)
-    , m_functionTreeUpdating(false)
 {
     m_importDoc = new Doc(this);
 
@@ -76,9 +74,6 @@ ImportManager::~ImportManager()
      * this is shared with the original Doc */
     m_importDoc->setFixtureDefinitionCache(nullptr);
     delete m_importDoc;
-
-    m_functionTree->clear();
-    m_fixtureTree->clear();
 
     delete m_functionTree;
     delete m_fixtureTree;
@@ -595,77 +590,6 @@ void ImportManager::importFunctionID(quint32 funcID)
     m_functionIDList.removeOne(funcID);
 }
 
-void ImportManager::setChildrenChecked(TreeModel *tree, bool checked) const
-{
-    if (tree == nullptr)
-        return;
-
-    for (TreeModelItem *item : tree->items())
-    {
-        tree->setItemRoleData(item, checked, TreeModel::IsCheckedRole);
-
-        if (item->hasChildren())
-            setChildrenChecked(item->children(), checked);
-    }
-}
-
-void ImportManager::updateFixtureItemID(const QVariantList &itemData, bool checked)
-{
-    // itemData must be "classRef" << "type" << "id" << "subid" << "chIdx" << "inGroup";
-    if (itemData.count() != 6)
-        return;
-
-    int itemType = itemData.at(1).toInt();
-    quint32 itemID = itemData.at(2).toUInt();
-
-    if (itemType == App::FixtureDragItem)
-    {
-        quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
-        quint16 linkedIndex = FixtureUtils::itemLinkedIndex(itemID);
-
-        if (checked)
-        {
-            if (m_fixtureIDList.contains(fixtureID) == false)
-                m_fixtureIDList.append(fixtureID);
-            if (linkedIndex > 0 && m_itemIDList.contains(itemID) == false)
-                m_itemIDList.append(itemID);
-        }
-        else
-        {
-            if (linkedIndex > 0)
-                m_itemIDList.removeOne(itemID);
-            else
-                m_fixtureIDList.removeOne(fixtureID);
-        }
-    }
-    else if (itemType == App::FixtureGroupDragItem)
-    {
-        if (checked)
-        {
-            if (m_fixtureGroupIDList.contains(itemID) == false)
-                m_fixtureGroupIDList.append(itemID);
-        }
-        else
-        {
-            m_fixtureGroupIDList.removeOne(itemID);
-        }
-    }
-}
-
-void ImportManager::updateChildrenFixtureIDs(TreeModel *tree, bool checked)
-{
-    if (tree == nullptr)
-        return;
-
-    for (TreeModelItem *item : tree->items())
-    {
-        updateFixtureItemID(item->data(), checked);
-
-        if (item->hasChildren())
-            updateChildrenFixtureIDs(item->children(), checked);
-    }
-}
-
 /*********************************************************************
  * Fixture tree
  *********************************************************************/
@@ -674,59 +598,72 @@ QVariant ImportManager::groupsTreeModel()
 {
     if (m_fixtureTree == nullptr)
     {
-        m_fixtureTree = new TreeModel(this);
+        m_fixtureTree = new TreeListModel(this);
         QQmlEngine::setObjectOwnership(m_fixtureTree, QQmlEngine::CppOwnership);
-        QStringList treeColumns;
-        treeColumns << "classRef" << "type" << "id" << "subid" << "chIdx" << "inGroup";
-        m_fixtureTree->setColumnNames(treeColumns);
-        m_fixtureTree->enableSorting(false);
+        updateFixtureTree();
 
-        FixtureManager::updateGroupsTree(m_importDoc, m_fixtureTree, m_fixtureSearchFilter,
-                                         FixtureManager::ShowCheckBoxes | FixtureManager::ShowHeads | FixtureManager::ShowLinked);
-
-        connect(m_fixtureTree, SIGNAL(roleChanged(TreeModelItem*,int,const QVariant&)),
-                this, SLOT(slotFixtureTreeDataChanged(TreeModelItem*,int,const QVariant&)));
+        connect(m_fixtureTree, &TreeListModel::nodeToggled, this, &ImportManager::slotFixtureToggled);
     }
 
     return QVariant::fromValue(m_fixtureTree);
 }
 
-void ImportManager::slotFixtureTreeDataChanged(TreeModelItem *item, int role, const QVariant &value)
+void ImportManager::updateFixtureTree()
 {
-    if (role != TreeModel::IsCheckedRole)
-        return;
+    FixtureManager::updateGroupsTree(m_importDoc, m_fixtureTree, m_fixtureSearchFilter,
+                                     FixtureManager::ShowCheckBoxes | FixtureManager::ShowLinked);
+    updateCheckedItems();
+}
 
-    bool checked = value.toBool();
-
-    if (m_fixtureTreeUpdating)
-        return;
-
-    m_fixtureTreeUpdating = true;
-
-    qDebug() << "Fixture tree data changed" << value.toInt() << "data" << item->data() << "value" << value;
-
-    if (item->hasChildren())
+void ImportManager::slotFixtureToggled(TreeListNode *node, bool checked)
+{
+    for (const TreeListNode *leaf : TreeListModel::leaves(node))
     {
-        setChildrenChecked(item->children(), checked);
-        updateChildrenFixtureIDs(item->children(), checked);
+        quint32 itemID = leaf->id();
+        quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
+        bool isLinked = FixtureUtils::itemLinkedIndex(itemID) > 0;
+
+        if (checked)
+        {
+            // a linked fixture needs also the base one
+            if (m_fixtureIDList.contains(fixtureID) == false)
+                m_fixtureIDList.append(fixtureID);
+            if (isLinked && m_itemIDList.contains(itemID) == false)
+                m_itemIDList.append(itemID);
+        }
+        else if (isLinked)
+        {
+            m_itemIDList.removeOne(itemID);
+        }
+        else
+        {
+            m_fixtureIDList.removeOne(fixtureID);
+        }
     }
 
-    updateFixtureItemID(item->data(), checked);
-
-    // when a linked fixture is manually checked,
-    // visually update the base fixture in the tree
-    QVariantList itemData = item->data();
-    if (checked && itemData.count() == 6 &&
-        itemData.at(1).toInt() == App::FixtureDragItem)
-    {
-        quint32 itemID = itemData.at(2).toUInt();
-        if (FixtureUtils::itemLinkedIndex(itemID) > 0)
-            checkFixtureTree(m_fixtureTree);
-    }
-
-    m_fixtureTreeUpdating = false;
+    updateCheckedItems();
 
     qDebug() << "Selected fixtures:" << m_fixtureIDList.count();
+}
+
+void ImportManager::updateCheckedItems()
+{
+    if (m_fixtureTree != nullptr)
+    {
+        m_fixtureTree->updateChecked([this](const TreeListNode *node)
+        {
+            return m_fixtureIDList.contains(FixtureUtils::itemFixtureID(node->id())) &&
+                   (FixtureUtils::itemLinkedIndex(node->id()) == 0 || m_itemIDList.contains(node->id()));
+        });
+    }
+
+    if (m_functionTree != nullptr)
+    {
+        m_functionTree->updateChecked([this](const TreeListNode *node)
+        {
+            return m_functionIDList.contains(node->id());
+        });
+    }
 }
 
 QString ImportManager::fixtureSearchFilter() const
@@ -746,38 +683,11 @@ void ImportManager::setFixtureSearchFilter(QString searchFilter)
     if (searchFilter.length() >= SEARCH_MIN_CHARS ||
         (currLen >= SEARCH_MIN_CHARS && searchFilter.length() < SEARCH_MIN_CHARS))
     {
-        FixtureManager::updateGroupsTree(m_importDoc, m_fixtureTree, m_fixtureSearchFilter,
-                                         FixtureManager::ShowCheckBoxes | FixtureManager::ShowGroups);
-        checkFixtureTree(m_fixtureTree);
+        updateFixtureTree();
         emit groupsTreeModelChanged();
     }
 
     emit fixtureSearchFilterChanged();
-}
-
-void ImportManager::checkFixtureTree(TreeModel *tree) const
-{
-    if (tree == nullptr)
-        return;
-
-    for (TreeModelItem *item : tree->items())
-    {
-        QVariantList itemData = item->data();
-
-        // itemData must be "classRef" << "type" << "id" << "subid" << "chIdx" << "inGroup";
-        if (itemData.count() == 6 && itemData.at(1).toInt() == App::FixtureDragItem)
-        {
-            quint32 itemID = itemData.at(2).toUInt();
-            quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
-            quint16 linkedIndex = FixtureUtils::itemLinkedIndex(itemID);
-
-            if (m_fixtureIDList.contains(fixtureID) && linkedIndex == 0)
-                tree->setItemRoleData(item, true, TreeModel::IsCheckedRole);
-        }
-
-        if (item->hasChildren())
-            checkFixtureTree(item->children());
-    }
 }
 
 /*********************************************************************
@@ -786,6 +696,12 @@ void ImportManager::checkFixtureTree(TreeModel *tree) const
 
 void ImportManager::updateFunctionsTree()
 {
+    if (m_functionTree == nullptr)
+        return;
+
+    const bool searching = m_functionSearchFilter.length() >= SEARCH_MIN_CHARS;
+
+    m_functionTree->beginUpdate();
     m_functionTree->clear();
 
     for (Function *func : m_importDoc->functions()) // C++11
@@ -793,113 +709,64 @@ void ImportManager::updateFunctionsTree()
         if (func == nullptr || func->isVisible() == false)
             continue;
 
-        bool expandAll = m_functionSearchFilter.length() >= SEARCH_MIN_CHARS;
+        if (searching && func->name().contains(m_functionSearchFilter, Qt::CaseInsensitive) == false)
+            continue;
 
-        QQmlEngine::setObjectOwnership(func, QQmlEngine::CppOwnership);
-
-        if (m_functionSearchFilter.length() < SEARCH_MIN_CHARS || func->name().contains(m_functionSearchFilter, Qt::CaseInsensitive))
+        TreeListNode *folder = nullptr;
+        for (const QString &token : func->path(true).split('/', Qt::SkipEmptyParts))
         {
-            QVariantList params;
-            params.append(QVariant::fromValue(func));
-            QString fPath = func->path(true).replace("/", TreeModel::separator());
-            m_functionTree->addItem(func->name(), params, fPath, expandAll ? TreeModel::Expanded : 0);
+            TreeListNode *child = m_functionTree->findContainer(folder, token);
+            if (child == nullptr)
+                child = m_functionTree->addNode(folder, App::FolderDragItem, TreeListModel::invalidId(),
+                                                token, "qrc:/folder.svg", true);
+            m_functionTree->setNodeExpanded(child, searching);
+            folder = child;
         }
+
+        m_functionTree->addNode(folder, App::FunctionDragItem, func->id(), func->name(),
+                                FunctionManager::functionIcon(func->type()));
     }
 
-    checkFunctionTree(m_functionTree);
+    m_functionTree->endUpdate();
+
+    updateCheckedItems();
 }
 
 QVariant ImportManager::functionsTreeModel()
 {
     if (m_functionTree == nullptr)
     {
-        m_functionTree = new TreeModel(this);
+        m_functionTree = new TreeListModel(this);
         QQmlEngine::setObjectOwnership(m_functionTree, QQmlEngine::CppOwnership);
-        QStringList treeColumns;
-        treeColumns << "classRef";
-        m_functionTree->setColumnNames(treeColumns);
-        m_functionTree->enableSorting(false);
+        m_functionTree->enableSorting(true);
         m_functionTree->setCheckable(true);
 
         updateFunctionsTree();
 
-        connect(m_functionTree, SIGNAL(roleChanged(TreeModelItem*,int,const QVariant&)),
-                this, SLOT(slotFunctionTreeDataChanged(TreeModelItem*,int,const QVariant&)));
+        connect(m_functionTree, &TreeListModel::nodeToggled, this, &ImportManager::slotFunctionToggled);
     }
 
     return QVariant::fromValue(m_functionTree);
 }
 
-void ImportManager::checkFunctionTree(TreeModel *tree) const
+void ImportManager::slotFunctionToggled(TreeListNode *node, bool checked)
 {
-    if (tree == nullptr)
-        return;
-
-    for (TreeModelItem *item : tree->items())
+    for (const TreeListNode *leaf : TreeListModel::leaves(node))
     {
-        if (item->data().count() == 0)
-            continue;
-
-        QVariant cRef = item->data().first();
-        if (cRef.canConvert<Function *>())
+        if (checked == false)
         {
-            Function *func = cRef.value<Function *>();
-            if (func != nullptr)
-            {
-                if (m_functionIDList.contains(func->id()))
-                    tree->setItemRoleData(item, true, TreeModel::IsCheckedRole);
-            }
+            m_functionIDList.removeOne(leaf->id());
         }
-        if (item->hasChildren())
-            checkFunctionTree(item->children());
-    }
-}
-
-void ImportManager::slotFunctionTreeDataChanged(TreeModelItem *item, int role, const QVariant &value)
-{
-    if (role != TreeModel::IsCheckedRole)
-        return;
-
-    bool checked = value.toBool();
-
-    if (m_functionTreeUpdating)
-        return;
-
-    m_functionTreeUpdating = true;
-
-    qDebug() << "Function tree data changed" << value.toInt() << "data" << item->data();
-
-    if (item->hasChildren())
-        setChildrenChecked(item->children(), checked);
-
-    QVariantList itemData = item->data();
-    if (itemData.isEmpty())
-        return;
-
-    QVariant cRef = item->data().first();
-    if (cRef.canConvert<Function *>())
-    {
-        Function *func = cRef.value<Function *>();
-        if (checked)
+        else if (m_functionIDList.contains(leaf->id()) == false)
         {
-            if (m_functionIDList.contains(func->id()) == false)
-            {
-                m_functionIDList.append(func->id());
-                checkFunctionDependency(func->id());
-                qDebug() << "Fixtures count:" << m_fixtureIDList.count() << "functions count:" << m_functionIDList.count();
-                checkFunctionTree(m_functionTree);
-                checkFixtureTree(m_fixtureTree);
-            }
-        }
-        else
-        {
-            m_functionIDList.removeOne(func->id());
+            m_functionIDList.append(leaf->id());
+            checkFunctionDependency(leaf->id());
         }
     }
 
-    m_functionTreeUpdating = false;
+    updateCheckedItems();
 
-    qDebug() << "Selected functions:" << m_functionIDList.count();
+    qDebug() << "Fixtures count:" << m_fixtureIDList.count() << "functions count:" << m_functionIDList.count();
 }
 
 QString ImportManager::functionSearchFilter() const

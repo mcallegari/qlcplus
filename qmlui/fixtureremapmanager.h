@@ -28,6 +28,7 @@
 
 class Doc;
 class Fixture;
+class TreeListModel;
 
 /** @addtogroup qmlui QML UI
  * @{
@@ -36,8 +37,8 @@ class Fixture;
 /**
  * FixtureRemapManager is the QML-facing backend for the fixture remap tool.
  *
- * It owns a temporary target Doc, exposes flat list models for the source
- * and target fixture/channel trees, manages the channel-level connection
+ * It owns a temporary target Doc, exposes the source and target
+ * fixture/channel trees, manages the channel-level connection
  * table used to draw the bezier curves, and ultimately delegates the apply
  * step to the engine-level FixtureRemapManagerper.
  *
@@ -47,22 +48,11 @@ class FixtureRemapManager final : public QObject
 {
     Q_OBJECT
 
-    /** Flat list model for the left (source) tree.
-     *  Each entry is a QVariantMap with keys:
-     *    "isHeader"    bool   — true for fixture rows, false for channel rows
-     *    "fxId"        uint   — fixture ID
-     *    "name"        string — fixture or channel name
-     *    "address"     string — "start – end" (fixture rows only)
-     *    "universe"    string — universe name (fixture rows only)
-     *    "chIdx"       int    — channel index within the fixture (-1 for fixture rows)
-     *    "chIcon"      string — channel icon resource (channel rows only)
-     */
-    Q_PROPERTY(QVariantList sourceFixtures READ sourceFixtures NOTIFY sourceFixturesChanged)
-    Q_PROPERTY(int sourceItemCount READ sourceItemCount NOTIFY sourceFixturesChanged)
-
-    /** Flat list model for the right (target) tree, same structure. */
-    Q_PROPERTY(QVariantList targetFixtures READ targetFixtures NOTIFY targetFixturesChanged)
-    Q_PROPERTY(int targetItemCount READ targetItemCount NOTIFY targetFixturesChanged)
+    /** The trees of the source (left) and target (right) fixtures, with their channels.
+     *  The items to connect are the ones selected in the source tree.
+     *  Target fixtures and channels with at least one connection have a "connected" data */
+    Q_PROPERTY(QVariant sourceTreeModel READ sourceTreeModel CONSTANT)
+    Q_PROPERTY(QVariant targetTreeModel READ targetTreeModel CONSTANT)
 
     /** List of active connections for bezier curve rendering.
      *  Each entry is a QVariantMap with keys:
@@ -73,15 +63,11 @@ class FixtureRemapManager final : public QObject
      */
     Q_PROPERTY(QVariantList connections READ connections NOTIFY connectionsChanged)
 
-    /** Pending source selection while the user is clicking to create a connection. */
-    Q_PROPERTY(quint32 pendingSourceFxId READ pendingSourceFxId NOTIFY pendingSourceChanged)
-    Q_PROPERTY(int pendingSourceCh READ pendingSourceCh NOTIFY pendingSourceChanged)
-
     /** True when at least one source fixture is selected (fixture-level, not channel-level).
      *  In this state clicking a target fixture header auto-connects all channels. */
     Q_PROPERTY(bool hasPendingSource READ hasPendingSource NOTIFY pendingSourceChanged)
 
-    /** IDs of the selected source fixtures, in source list order. */
+    /** IDs of the selected source fixtures, in source tree order. */
     Q_PROPERTY(QVariantList selectedSourceFixtures READ selectedSourceFixtures NOTIFY pendingSourceChanged)
 
 public:
@@ -89,13 +75,9 @@ public:
     ~FixtureRemapManager() override;
 
     // ---- property getters ----
-    QVariantList sourceFixtures() const;
-    int sourceItemCount() const;
-    QVariantList targetFixtures() const;
-    int targetItemCount() const;
+    QVariant sourceTreeModel() const;
+    QVariant targetTreeModel() const;
     QVariantList connections() const;
-    quint32 pendingSourceFxId() const;
-    int pendingSourceCh() const;
     bool hasPendingSource() const;
     QVariantList selectedSourceFixtures() const;
 
@@ -117,22 +99,8 @@ public:
      *  Returns the number of connections created. */
     Q_INVOKABLE int autoConnect(quint32 srcFxiId, quint32 tgtFxiId);
 
-    /** Set the pending source for the next click-to-connect action.
-     *  Call with chIdx = -1 to clear. Clears the source fixture selection. */
-    Q_INVOKABLE void setPendingSource(quint32 fxiId, int chIdx);
-
-    /** Select a source fixture. Plain click selects only @p fxiId (or deselects it
-     *  if it is the only one selected), Ctrl toggles it, Shift adds the range from
-     *  the last clicked fixture. */
-    Q_INVOKABLE void selectSourceFixture(quint32 fxiId, int modifiers);
-
-    /** Select all the source fixtures of universe @p universe. Plain click replaces
-     *  the selection (or clears it if it already is that universe), Ctrl/Shift adds
-     *  them to the selection or removes them if they are all selected already. */
-    Q_INVOKABLE void selectSourceUniverse(quint32 universe, int modifiers);
-
-    /** Complete a click-to-connect: link pending source to tgtFxiId/tgtCh.
-     *  Clears pending source on success. */
+    /** Connect the selected source channels to @p tgtCh and the ones following it
+     *  in the fixture @p tgtFxiId. Clears the selection on completion. */
     Q_INVOKABLE void connectToTarget(quint32 tgtFxiId, int tgtCh);
 
     /** Auto-connect the selected source fixtures to @p tgtFxiId and the target
@@ -152,6 +120,11 @@ public:
      *  Called when a target fixture is deleted from the right panel. */
     Q_INVOKABLE void removeConnectionsForFixture(quint32 fxiId);
 
+    /** Get the lines to draw for the current connections. Each entry has the "source"
+     *  and "target" rows of the two trees and the "icon" of the source channel.
+     *  Channels that are not visible are on the row of their closest visible parent. */
+    Q_INVOKABLE QVariantList connectionLines() const;
+
     /** Clone the source fixtures @p srcFxiIds into the target doc (same address/universe/
      *  definition) and immediately auto-connect all their channels.
      *  Fixtures whose address range is already occupied in the target doc are skipped.
@@ -165,8 +138,6 @@ public:
     Q_INVOKABLE void reset();
 
 signals:
-    void sourceFixturesChanged();
-    void targetFixturesChanged();
     void connectionsChanged();
     void pendingSourceChanged();
 
@@ -176,12 +147,10 @@ signals:
 
 private:
     void removeConnectionsForSourceFixture(quint32 srcFxiId);
-    /** Rebuild m_sourceModel from m_doc. */
-    void rebuildSourceModel();
-    /** Rebuild m_targetModel from m_targetDoc. */
+    /** Rebuild the target tree from m_targetDoc. */
     void rebuildTargetModel();
-    /** Build a flat entry list from the fixtures in @p doc. */
-    static QVariantList buildFlatModel(Doc *doc);
+    /** Update the "connected" data of the target tree. */
+    void updateConnectedItems();
 
     QQuickView *m_view;
     Doc        *m_doc;
@@ -189,19 +158,11 @@ private:
 
     FixtureRemapper m_remapper;
 
-    QVariantList m_sourceModel;
-    QVariantList m_targetModel;
+    TreeListModel *m_sourceTree;
+    TreeListModel *m_targetTree;
 
     /** Connection list mirrors m_remapper source/target lists as QVariantMaps. */
     QVariantList m_connections;
-
-    quint32 m_pendingSourceFxId;
-    int     m_pendingSourceCh;
-
-    /** Selected source fixture IDs, kept in source list order */
-    QList<quint32> m_selectedSourceFxIds;
-    /** Last clicked source fixture, used as Shift+click range anchor */
-    quint32 m_selectionAnchor;
 };
 
 /** @} */

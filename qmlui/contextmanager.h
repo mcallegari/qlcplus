@@ -26,6 +26,7 @@
 
 #include "qlcchannel.h"
 #include "scenevalue.h"
+#include "treelistmodel.h"
 
 class Doc;
 class MainView2D;
@@ -291,6 +292,9 @@ public:
 
     /** Select/Deselect all the fixtures of the Group/Universe with the provided $id */
     Q_INVOKABLE void setFixtureGroupSelection(quint32 id, bool enable, bool isUniverse);
+
+    /** Select the fixtures represented by the items selected in the given fixture $tree */
+    Q_INVOKABLE void selectTreeItems(TreeListModel *tree);
 
     Q_INVOKABLE void setChannelValueByType(int type, int value, bool isRelative = false, quint32 channel = UINT_MAX);
 

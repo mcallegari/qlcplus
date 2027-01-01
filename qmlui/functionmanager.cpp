@@ -26,7 +26,6 @@
 #include "collectioneditor.h"
 #include "functionmanager.h"
 #include "rgbmatrixeditor.h"
-#include "treemodelitem.h"
 #include "chasereditor.h"
 #include "scripteditor.h"
 #include "sceneeditor.h"
@@ -34,7 +33,7 @@
 #include "videoeditor.h"
 #include "collection.h"
 #include "efxeditor.h"
-#include "treemodel.h"
+#include "treelistmodel.h"
 #include "rgbmatrix.h"
 #include "function.h"
 #include "sequence.h"
@@ -76,12 +75,10 @@ FunctionManager::FunctionManager(QQuickView *view, Doc *doc, QObject *parent)
     // register SceneValue to perform QVariant comparisons
     qRegisterMetaType<SceneValue>();
 
-    m_functionTree = new TreeModel(this);
+    m_functionTree = new TreeListModel(this);
     QQmlEngine::setObjectOwnership(m_functionTree, QQmlEngine::CppOwnership);
-    QStringList treeColumns;
-    treeColumns << "classRef" << "type";
-    m_functionTree->setColumnNames(treeColumns);
     m_functionTree->enableSorting(true);
+    connect(m_functionTree, SIGNAL(selectionChanged()), this, SLOT(slotTreeSelectionChanged()));
 
     connect(m_doc, SIGNAL(loaded()), this, SLOT(slotDocLoaded()));
     connect(m_doc, SIGNAL(functionAdded(quint32)), this, SLOT(slotFunctionAdded(quint32)));
@@ -166,11 +163,8 @@ QStringList FunctionManager::selectedItemNames()
             continue;
         names.append(f->name());
     }
-    for (QString &path : m_selectedFolderList)
-    {
-        QStringList tokens = path.split(TreeModel::separator());
-        names.append(tokens.last());
-    }
+    for (const TreeListNode *folder : selectedFolders())
+        names.append(folder->label());
 
     return names;
 }
@@ -182,11 +176,9 @@ void FunctionManager::setFunctionFilter(quint32 filter, bool enable)
     else
         m_filter &= ~filter;
 
-    m_selectedFolderList.clear();
-    m_selectedIDList.clear();
+    m_functionTree->setSelection({});
 
     updateFunctionsTree();
-    emit selectedFunctionCountChanged(m_selectedIDList.count());
 }
 
 int FunctionManager::functionsFilter() const
@@ -222,18 +214,17 @@ quint32 FunctionManager::addFunctiontoDoc(Function *func, QString name, bool sel
 
     func->setName(QString("%1 %2").arg(name).arg(m_doc->nextFunctionID()));
 
+    // create the Function in the currently selected folder, if any
+    const QList<TreeListNode *> folders = selectedFolders();
+    if (folders.count() == 1)
+        func->setPath(folders.first()->path());
+
     if (m_doc->addFunction(func) == true)
     {
-        if (select)
-            m_functionTree->setItemRoleData(func->name(), 1, TreeModel::IsSelectedRole);
-
         QQmlEngine::setObjectOwnership(func, QQmlEngine::CppOwnership);
 
         if (select)
-        {
-            m_selectedIDList.append(QVariant(func->id()));
-            emit selectedFunctionCountChanged(m_selectedIDList.count());
-        }
+            selectNodes({ m_functionTree->findNode(App::FunctionDragItem, func->id()) });
 
         Tardis::instance()->enqueueAction(Tardis::FunctionCreate, func->id(), QVariant(),
                                           Tardis::instance()->actionToByteArray(Tardis::FunctionCreate, func->id()));
@@ -506,8 +497,7 @@ QString FunctionManager::functionPath(quint32 id)
 void FunctionManager::clearTree()
 {
     setPreviewEnabled(false);
-    m_selectedIDList.clear();
-    m_selectedFolderList.clear();
+    m_emptyFolderList.clear();
     m_functionTree->clear();
 }
 
@@ -597,46 +587,71 @@ void FunctionManager::setScenePreviewEnabled(bool enable)
 
 void FunctionManager::selectFunctionID(quint32 fID, bool multiSelection)
 {
-    if (fID == Function::invalidId())
-        m_functionTree->setSingleSelection(nullptr);
+    TreeListNode *node = m_functionTree->findNode(App::FunctionDragItem, fID);
+    QList<TreeListNode *> nodes;
 
-    qDebug() << "Selected function:" << fID << multiSelection;
+    if (multiSelection)
+        nodes = m_functionTree->selectedNodes();
+    if (node != nullptr && nodes.contains(node) == false)
+        nodes.append(node);
 
-    if (multiSelection == false)
+    m_functionTree->setSelection(nodes);
+
+    emit itemClicked(App::FunctionDragItem);
+}
+
+void FunctionManager::slotTreeSelectionChanged()
+{
+    QVariantList selectedIDs;
+
+    for (const TreeListNode *node : m_functionTree->selectedNodes())
     {
-        // stop selected Function(s) that are running
-        for (QVariant &funcID : m_selectedIDList)
-        {
-            if (m_previewEnabled == true)
-            {
-                Function *f = m_doc->function(funcID.toUInt());
-                if (f != nullptr)
-                {
-                    Tardis::instance()->enqueueAction(Tardis::FunctionStop, f->id(), true, false);
-                    f->stop(FunctionParent::master());
-                }
-            }
-        }
-        m_selectedIDList.clear();
-        m_selectedFolderList.clear();
-        emit selectedFolderCountChanged(0);
+        if (node->type() == App::FunctionDragItem)
+            selectedIDs.append(QVariant(node->id()));
     }
 
-    // if preview is requested, start this Function here
+    const QVariantList previousIDs = m_selectedIDList;
+    m_selectedIDList = selectedIDs;
+
+    // if preview is requested, stop the Functions that are
+    // no longer selected and start the newly selected ones
     if (m_previewEnabled == true)
     {
-        Function *f = m_doc->function(fID);
-        if (f != nullptr)
+        for (const QVariant &fID : previousIDs)
         {
+            Function *f = m_doc->function(fID.toUInt());
+            if (f == nullptr || selectedIDs.contains(fID))
+                continue;
+
+            Tardis::instance()->enqueueAction(Tardis::FunctionStop, f->id(), true, false);
+            f->stop(FunctionParent::master());
+        }
+
+        for (const QVariant &fID : selectedIDs)
+        {
+            Function *f = m_doc->function(fID.toUInt());
+            if (f == nullptr || previousIDs.contains(fID))
+                continue;
+
             Tardis::instance()->enqueueAction(Tardis::FunctionStart, f->id(), false, true);
             f->start(m_doc->masterTimer(), FunctionParent::master());
         }
     }
-    if (fID != Function::invalidId())
-        m_selectedIDList.append(QVariant(fID));
 
     emit selectedFunctionCountChanged(m_selectedIDList.count());
-    emit itemClicked(App::FunctionDragItem);
+    emit selectedFolderCountChanged(selectedFolderCount());
+}
+
+void FunctionManager::selectNodes(const QList<TreeListNode *> &nodes)
+{
+    // Functions hidden by the current filters are not in the tree
+    QList<TreeListNode *> visibleNodes = nodes;
+    visibleNodes.removeAll(nullptr);
+    if (visibleNodes.isEmpty())
+        return;
+
+    m_functionTree->setSelection(visibleNodes);
+    m_functionTree->revealNode(visibleNodes.first());
 }
 
 QString FunctionManager::getEditorResource(int funcID)
@@ -707,7 +722,7 @@ void FunctionManager::setEditorFunction(quint32 fID, bool requestUI, bool back)
     Function *f = m_doc->function(fID);
     if (f == nullptr)
         return;
-    m_editorFunctionPath = f->path(true).replace("/", TreeModel::separator());
+    m_editorFunctionPath = f->path(true);
 
     switch(f->type())
     {
@@ -789,53 +804,34 @@ void FunctionManager::setEditorFunction(quint32 fID, bool requestUI, bool back)
     emit isEditingChanged(true);
 }
 
-static void collectExpandedPaths(TreeModel *model, const QString &parentPath, QStringList &paths)
+void FunctionManager::collectExpandedPaths(const TreeListNode *parent)
 {
-    if (model == nullptr)
-        return;
-
-    const QChar sep = TreeModel::separator();
-    for (TreeModelItem *item : model->items())
+    for (const TreeListNode *node : m_functionTree->children(parent))
     {
-        if (item == nullptr)
-            continue;
+        if (node->isExpanded())
+            m_expandedPaths.append(node->path());
 
-        QString itemPath = item->path();
-        if (itemPath.isEmpty())
-            itemPath = item->label();
-
-        QString fullPath = parentPath.isEmpty() ? itemPath : parentPath + sep + itemPath;
-
-        if ((item->flags() & TreeModel::Expanded) && !fullPath.isEmpty())
-            paths.append(fullPath);
-
-        if (item->hasChildren())
-            collectExpandedPaths(item->children(), fullPath, paths);
+        collectExpandedPaths(node);
     }
 }
 
 void FunctionManager::storeExpandedPaths()
 {
     m_expandedPaths.clear();
-    collectExpandedPaths(m_functionTree, QString(), m_expandedPaths);
+    collectExpandedPaths(nullptr);
 
-    if (m_editorFunctionPath.isEmpty())
-        return;
-
-    QStringList tokens = m_editorFunctionPath.split(TreeModel::separator(), Qt::SkipEmptyParts);
-    QString acc;
-    for (const QString &token : tokens)
+    QString path;
+    for (const QString &token : m_editorFunctionPath.split('/', Qt::SkipEmptyParts))
     {
-        acc = acc.isEmpty() ? token : acc + TreeModel::separator() + token;
-        if (!m_expandedPaths.contains(acc))
-            m_expandedPaths.append(acc);
+        path.append(path.isEmpty() ? token : '/' + token);
+        m_expandedPaths.append(path);
     }
 }
 
 void FunctionManager::restoreExpandedPaths()
 {
     for (const QString &path : m_expandedPaths)
-        m_functionTree->setItemRoleData(path, true, TreeModel::IsExpandedRole);
+        m_functionTree->setNodeExpanded(folderNode(path, false), true);
 }
 
 FunctionEditor *FunctionManager::currentEditor() const
@@ -883,20 +879,15 @@ void FunctionManager::deleteFunction(quint32 fid)
 
     QByteArray functionData = Tardis::instance()->actionToByteArray(Tardis::FunctionDelete, fid);
 
-    QString fullPath = f->name();
-    QString funcPath = f->path(true);
-    if (funcPath.isEmpty() == false)
-    {
-        funcPath.replace("/", TreeModel::separator());
-        fullPath = QString("%1%2%3").arg(funcPath).arg(TreeModel::separator()).arg(f->name());
-    }
+    // already stopped: don't let the selection change record another stop
+    m_selectedIDList.removeAll(QVariant(fid));
+    m_functionTree->removeNode(m_functionTree->findNode(App::FunctionDragItem, fid));
+
     m_doc->deleteFunction(fid);
 
     /* Enqueued after the deletion, to follow the actions recorded by the
      * listeners of Doc::functionRemoved (e.g. VC Cue Lists) */
     Tardis::instance()->enqueueAction(Tardis::FunctionDelete, fid, functionData, QVariant());
-
-    m_functionTree->removeItem(fullPath);
 }
 
 void FunctionManager::removeFunctionReferences(quint32 fid)
@@ -954,123 +945,57 @@ void FunctionManager::deleteFunctions(QVariantList IDList)
         if (f->isRunning())
             f->stop(FunctionParent::master());
 
-        if (m_selectedIDList.contains(fID))
-            m_selectedIDList.removeAll(fID);
-
         deleteFunction(f->id());
     }
-
-    emit selectedFunctionCountChanged(m_selectedIDList.count());
-}
-
-void FunctionManager::moveFunction(quint32 fID, QString newPath)
-{
-    Function *f = m_doc->function(fID);
-    if (f == nullptr)
-        return;
-
-    QString newPathSlashed = newPath;
-    newPathSlashed.replace(TreeModel::separator(), "/");
-
-    QString fPath = f->path(true);
-    if (fPath.isEmpty())
-    {
-        m_functionTree->removeItem(f->name());
-    }
-    else
-    {
-        QString ftPath = fPath;
-        QString itemPath = QString("%1%2%3").arg(ftPath.replace("/", TreeModel::separator()))
-                                            .arg(TreeModel::separator()).arg(f->name());
-        m_functionTree->removeItem(itemPath);
-    }
-
-    Tardis::instance()->enqueueAction(Tardis::FunctionSetPath, f->id(), fPath, newPathSlashed);
-    f->setPath(newPathSlashed);
-
-    QVariantList params;
-    params.append(QVariant::fromValue(f)); // classRef
-    params.append(App::FunctionDragItem); // type
-    m_functionTree->addItem(f->name(), params, newPath);
 }
 
 void FunctionManager::moveFunctions(QString newPath)
 {
-    newPath.replace('/', TreeModel::separator());
-    const QChar sep = TreeModel::separator();
+    TardisGroup undoStep;
 
-    const bool movingFunctions = !m_selectedIDList.isEmpty();
-    const bool movingFolders = !m_selectedFolderList.isEmpty();
-    bool wasEmptyNode = false;
+    TreeListNode *target = folderNode(newPath, true);
+    const QList<TreeListNode *> selection = m_functionTree->selectedNodes();
+    QList<TreeListNode *> nodes;
 
-    qDebug() << "Moving" << m_selectedIDList.count() << "functions to" << newPath;
-
-    if (movingFunctions && m_emptyFolderList.contains(newPath))
+    for (TreeListNode *node : selection)
     {
-        m_functionTree->removeItem(newPath);
-        m_emptyFolderList.removeAll(newPath);
-        wasEmptyNode = true;
+        // skip the items that are moved along with a selected folder
+        const TreeListNode *ancestor = node->parent();
+        while (ancestor != nullptr && ancestor->isSelected() == false)
+            ancestor = ancestor->parent();
+
+        if (ancestor == nullptr && node->parent() != target)
+            nodes.append(node);
     }
 
-    for (QVariant &fID : m_selectedIDList)
-        moveFunction(fID.toUInt(), newPath);
-
-    if (wasEmptyNode)
+    for (TreeListNode *node : nodes)
     {
-        QVariantList folderParams;
-        folderParams.append(QVariant()); // classRef
-        folderParams.append(App::FolderDragItem); // type
-        m_functionTree->setPathData(newPath, folderParams);
-    }
-
-    if (movingFunctions && !newPath.isEmpty())
-    {
-        // The drop target and its ancestors are no longer empty.
-        QStringList tokens = newPath.split(sep, Qt::SkipEmptyParts);
-        QString acc;
-        for (const QString &token : tokens)
+        if (node->type() == App::FunctionDragItem)
         {
-            acc = acc.isEmpty() ? token : acc + sep + token;
-            m_emptyFolderList.removeAll(acc);
+            setFunctionPath(m_doc->function(node->id()), newPath);
+            m_functionTree->moveNode(node, target);
+        }
+        else
+        {
+            moveFolder(node, target);
         }
     }
+}
 
-    if (movingFolders)
-    {
-        const QStringList selectedFolders = m_selectedFolderList;
+void FunctionManager::setFunctionPath(Function *function, const QString &path)
+{
+    if (function == nullptr)
+        return;
 
-        for (const QString &path : selectedFolders)
-        {
-            if (path.isEmpty())
-                continue;
-
-            // Disallow dropping a folder into itself or any of its descendants.
-            if (path == newPath || (!newPath.isEmpty() && newPath.startsWith(path + sep)))
-                continue;
-
-            QStringList tokens = path.split(TreeModel::separator());
-            if (tokens.isEmpty())
-                continue;
-
-            QString newAbsPath;
-            if (newPath.isEmpty())
-                newAbsPath = tokens.last();
-            else
-                newAbsPath = newPath + sep + tokens.last();
-
-            if (newAbsPath == path)
-                continue;
-
-            setFolderPath(path, newAbsPath, false);
-        }
-    }
-
-    //updateFunctionsTree();
+    Tardis::instance()->enqueueAction(Tardis::FunctionSetPath, function->id(), function->path(true), path);
+    function->setPath(path);
 }
 
 void FunctionManager::cloneFunctions()
 {
-    for (QVariant &fidVar : m_selectedIDList)
+    QList<TreeListNode *> clones;
+
+    for (const QVariant &fidVar : m_selectedIDList)
     {
         Function *func = m_doc->function(fidVar.toUInt());
         if (func == nullptr)
@@ -1108,8 +1033,12 @@ void FunctionManager::cloneFunctions()
 
             Tardis::instance()->enqueueAction(Tardis::FunctionCreate, copy->id(), QVariant(),
                                               Tardis::instance()->actionToByteArray(Tardis::FunctionCreate, copy->id()));
+
+            clones.append(m_functionTree->findNode(App::FunctionDragItem, copy->id()));
         }
     }
+
+    selectNodes(clones);
 }
 
 void FunctionManager::deleteEditorItems(QVariantList list)
@@ -1141,56 +1070,55 @@ void FunctionManager::deleteSequenceFixtures(QVariantList list)
 
 bool FunctionManager::renameSelectedItems(QString newName, bool numbering, int startNumber, int digits)
 {
-    if (m_selectedIDList.isEmpty() && m_selectedFolderList.isEmpty())
+    const QVariantList functionIDs = m_selectedIDList;
+    const QList<TreeListNode *> folders = selectedFolders();
+
+    if (functionIDs.isEmpty() && folders.isEmpty())
         return false;
 
     int currNumber = startNumber;
 
+    auto nextName = [&]() {
+        if (numbering == false)
+            return newName;
+        return QString("%1 %2").arg(newName.simplified()).arg(currNumber++, digits, 10, QChar('0'));
+    };
+
     // rename folders first
-    for (QString &path : m_selectedFolderList)
-        setFolderPath(path, newName, true);
-
-    for (QVariant &id : m_selectedIDList) // C++11
+    for (const TreeListNode *folder : folders)
     {
-        Function *f = m_doc->function(id.toUInt());
-        if (f == nullptr)
-            continue;
-
-        QString fName = newName.simplified();
-
-        if (numbering)
-        {
-            fName = QString("%1 %2").arg(fName).arg(currNumber, digits, 10, QChar('0'));
-            currNumber++;
-        }
-
-        if (m_doc->functionByName(fName) != nullptr)
+        if (renameFolder(folder->path(), nextName()) == false)
             return false;
-
-        QString oldName = f->name();
-        QString oldTreePath = oldName;
-        QString fPath = f->path(true);
-        if (!fPath.isEmpty())
-        {
-            fPath.replace("/", TreeModel::separator());
-            oldTreePath = QString("%1%2%3").arg(fPath).arg(TreeModel::separator()).arg(oldName);
-        }
-
-        Tardis::instance()->enqueueAction(Tardis::FunctionSetName, f->id(), oldName, fName);
-        f->setName(fName);
-
-        if (!oldTreePath.isEmpty() && m_functionTree->removeItem(oldTreePath))
-        {
-            QVariantList params;
-            params.append(QVariant::fromValue(f)); // classRef
-            params.append(App::FunctionDragItem); // type
-
-            QString treePath = f->path(true).replace("/", TreeModel::separator());
-            TreeModelItem *item = m_functionTree->addItem(fName, params, treePath);
-            if (item != nullptr && m_selectedIDList.contains(QVariant(f->id())))
-                item->setFlag(TreeModel::Selected, true);
-        }
     }
+
+    for (const QVariant &id : functionIDs)
+    {
+        if (renameFunction(id.toUInt(), nextName()) == false)
+            return false;
+    }
+
+    return true;
+}
+
+bool FunctionManager::renameFunction(quint32 fID, QString newName)
+{
+    Function *f = m_doc->function(fID);
+    newName = newName.simplified();
+    if (f == nullptr || newName.isEmpty())
+        return false;
+
+    if (f->name() == newName)
+        return true;
+
+    if (m_doc->functionByName(newName) != nullptr)
+        return false;
+
+    // the tree item is updated by slotFunctionNameChanged
+    Tardis::instance()->enqueueAction(Tardis::FunctionSetName, f->id(), f->name(), newName);
+    f->setName(newName);
+
+    // the new name might have moved the item elsewhere
+    m_functionTree->revealNode(m_functionTree->findNode(App::FunctionDragItem, fID));
 
     return true;
 }
@@ -1219,194 +1147,161 @@ QStringList FunctionManager::videoExtensions() const
  * Folders
  *********************************************************************/
 
-void FunctionManager::selectFolder(QString path, bool multiSelection)
+QList<TreeListNode *> FunctionManager::selectedFolders() const
 {
-    qDebug() << "Selected folder:" << path << multiSelection;
+    QList<TreeListNode *> folders;
 
-    if (multiSelection == false && !path.isEmpty())
+    for (TreeListNode *node : m_functionTree->selectedNodes())
     {
-        m_selectedFolderList.clear();
-        m_selectedIDList.clear();
-        emit selectedFunctionCountChanged(0);
+        if (node->type() == App::FolderDragItem)
+            folders.append(node);
     }
 
-    if (path.isEmpty())
-        return;
-
-    m_selectedFolderList.append(path);
-    emit selectedFolderCountChanged(m_selectedFolderList.count());
-    emit itemClicked(App::FolderDragItem);
+    return folders;
 }
 
 int FunctionManager::selectedFolderCount() const
 {
-    return m_selectedFolderList.count();
+    return selectedFolders().count();
 }
 
-void FunctionManager::setFolderPath(QString oldAbsPath, QString newPath, bool isRelative)
+TreeListNode *FunctionManager::folderNode(const QString &path, bool create)
 {
-    if (oldAbsPath.isEmpty())
-        return;
+    TreeListNode *folder = nullptr;
 
-    QStringList tokens = oldAbsPath.split(TreeModel::separator());
-    QString newAbsPath;
-
-    if (isRelative)
+    for (const QString &token : path.split('/', Qt::SkipEmptyParts))
     {
-        // path separators are not allowed in folder names
-        newPath.replace('/', '-').replace(TreeModel::separator(), '-');
-        tokens.removeLast();
-        tokens.append(newPath);
-        newAbsPath = tokens.join(TreeModel::separator());
+        TreeListNode *child = m_functionTree->findContainer(folder, token);
+        if (child == nullptr)
+        {
+            if (create == false)
+                return nullptr;
 
-        // change the item label first
-        m_functionTree->setItemRoleData(oldAbsPath, tokens.last(), TreeModel::LabelRole);
-        // once label has changed, the item can now be accessed with the new path
-        m_functionTree->setItemRoleData(newAbsPath, tokens.last(), TreeModel::PathRole);
-    }
-    else
-    {
-        newAbsPath = newPath;
+            child = m_functionTree->addNode(folder, App::FolderDragItem, TreeListModel::invalidId(),
+                                            token, "qrc:/folder.svg", true);
+        }
+        folder = child;
     }
 
-    tokens = newAbsPath.split(TreeModel::separator());
+    return folder;
+}
 
-    qDebug() << "Folder path changed from" << oldAbsPath << "to" << newAbsPath;
-
-    const QString treePrefix = oldAbsPath + TreeModel::separator();
-    const QString funcOldPrefix = QString(oldAbsPath).replace(TreeModel::separator(), "/");
-    const QString funcNewPrefix = QString(newAbsPath).replace(TreeModel::separator(), "/");
-
-    auto hasTreePrefix = [&oldAbsPath, &treePrefix](const QString &path) {
-        return path == oldAbsPath || path.startsWith(treePrefix);
+void FunctionManager::updateFolderPath(const QString &oldPath, const QString &newPath)
+{
+    auto isInFolder = [&oldPath](const QString &path) {
+        return path == oldPath || path.startsWith(oldPath + '/');
     };
 
-    auto hasFuncPrefix = [&funcOldPrefix](const QString &path) {
-        return path == funcOldPrefix || path.startsWith(funcOldPrefix + "/");
-    };
-
-    QStringList movedEmptyFolders;
-    for (int i = 0; i < m_emptyFolderList.count(); ++i)
+    for (QString &path : m_emptyFolderList)
     {
-        const QString currentPath = m_emptyFolderList.at(i);
-        if (!hasTreePrefix(currentPath))
-            continue;
-
-        const QString suffix = currentPath.mid(oldAbsPath.length());
-        const QString updatedPath = newAbsPath + suffix;
-        m_emptyFolderList[i] = updatedPath;
-
-        if (!movedEmptyFolders.contains(updatedPath))
-            movedEmptyFolders.append(updatedPath);
+        if (isInFolder(path))
+            path.replace(0, oldPath.length(), newPath);
     }
 
+    // look for the Functions in the project, since the
+    // tree doesn't include those hidden by the current filters
     for (Function *f : m_doc->functions())
     {
-        QString funcPath = f->path(true);
-        if (!hasFuncPrefix(funcPath))
-            continue;
+        QString path = f->path(true);
+        if (isInFolder(path))
+            setFunctionPath(f, path.replace(0, oldPath.length(), newPath));
+    }
+}
 
-        QString repPath = funcPath;
-        repPath.replace(0, funcOldPrefix.length(), funcNewPrefix);
-        if (isRelative)
-        {
-            Tardis::instance()->enqueueAction(Tardis::FunctionSetPath, f->id(), funcPath, repPath);
-            f->setPath(repPath);
-        }
+void FunctionManager::moveFolder(TreeListNode *folder, TreeListNode *target)
+{
+    TreeListNode *existing = m_functionTree->findContainer(target, folder->label());
+    const QString oldPath = folder->path();
+
+    if (existing == nullptr)
+    {
+        // this fails when moving a folder into itself
+        if (m_functionTree->moveNode(folder, target))
+            updateFolderPath(oldPath, folder->path());
+        return;
+    }
+
+    for (const TreeListNode *node = target; node != nullptr; node = node->parent())
+    {
+        if (node == folder)
+            return;
+    }
+
+    // merge the contents with the folder that already has the same name
+    updateFolderPath(oldPath, existing->path());
+    mergeFolder(folder, existing);
+}
+
+void FunctionManager::mergeFolder(TreeListNode *folder, TreeListNode *target)
+{
+    const QList<TreeListNode *> nodes = folder->children();
+
+    for (TreeListNode *node : nodes)
+    {
+        TreeListNode *existing = node->type() == App::FolderDragItem ?
+                                 m_functionTree->findContainer(target, node->label()) : nullptr;
+        if (existing == nullptr)
+            m_functionTree->moveNode(node, target);
         else
-        {
-            repPath.replace("/", TreeModel::separator());
-            moveFunction(f->id(), repPath);
-        }
+            mergeFolder(node, existing);
     }
 
-    if (isRelative == false)
-    {
-        m_functionTree->removeItem(oldAbsPath);
+    m_functionTree->removeNode(folder);
+}
 
-        if (!movedEmptyFolders.isEmpty())
-        {
-            std::sort(movedEmptyFolders.begin(), movedEmptyFolders.end(),
-                      [](const QString &left, const QString &right) {
-                return left.count(TreeModel::separator()) < right.count(TreeModel::separator());
-            });
+bool FunctionManager::renameFolder(QString path, QString newName)
+{
+    // path separators are not allowed in folder names
+    newName = newName.simplified().replace('/', '-');
 
-            QVariantList folderParams;
-            folderParams.append(QVariant()); // classRef
-            folderParams.append(App::FolderDragItem); // type
+    TreeListNode *folder = folderNode(path, false);
+    if (folder == nullptr || newName.isEmpty())
+        return false;
 
-            for (const QString &folderPath : movedEmptyFolders)
-            {
-                QStringList folderTokens = folderPath.split(TreeModel::separator(), Qt::SkipEmptyParts);
-                if (folderTokens.isEmpty())
-                    continue;
+    if (folder->label() == newName)
+        return true;
 
-                QString folderName = folderTokens.takeLast();
-                QString folderBasePath = folderTokens.join(TreeModel::separator());
-                m_functionTree->addItem(folderName, folderParams, folderBasePath,
-                                        TreeModel::EmptyNode | TreeModel::Expanded);
-            }
-        }
-    }
+    if (m_functionTree->findContainer(folder->parent(), newName) != nullptr)
+        return false;
 
-    for (int i = 0; i < m_selectedFolderList.count(); ++i)
-    {
-        const QString selectedPath = m_selectedFolderList.at(i);
-        if (!hasTreePrefix(selectedPath))
-            continue;
+    TardisGroup undoStep;
 
-        const QString suffix = selectedPath.mid(oldAbsPath.length());
-        m_selectedFolderList[i] = newAbsPath + suffix;
-    }
+    m_functionTree->renameNode(folder, newName);
+    updateFolderPath(path, folder->path());
+    m_functionTree->revealNode(folder);
 
-    //m_functionTree->printTree();
+    return true;
 }
 
 bool FunctionManager::createFolder(QString folderName)
 {
-    QString basePath;
-    QString compPath;
+    QString path;
 
     // path separators are not allowed in folder names
-    folderName.replace('/', '-').replace(TreeModel::separator(), '-');
+    folderName = folderName.simplified().replace('/', '-');
+    if (folderName.isEmpty())
+        return false;
 
-    // check if there is some selected folder
-    if (m_selectedFolderList.count())
+    // create the folder next to or inside the first selected item
+    const QList<TreeListNode *> folders = selectedFolders();
+    if (folders.count())
     {
-        basePath = m_selectedFolderList.first();
+        path = folders.first()->path();
     }
     else if (m_selectedIDList.count())
     {
-        quint32 firstID = m_selectedIDList.first().toUInt();
-        Function *firstFunc = m_doc->function(firstID);
-        if (firstFunc)
-            basePath = firstFunc->path(true).replace("/", TreeModel::separator());
+        Function *firstFunc = m_doc->function(m_selectedIDList.first().toUInt());
+        if (firstFunc != nullptr)
+            path = firstFunc->path(true);
     }
 
-    if (basePath.isEmpty())
-        compPath = folderName;
-    else
-        compPath = QString("%1%2%3").arg(basePath).arg(TreeModel::separator()).arg(folderName);
+    path.append(path.isEmpty() ? folderName : '/' + folderName);
 
-    // check if a folder with the same name already exists
-    if (m_emptyFolderList.contains(compPath))
+    if (folderNode(path, false) != nullptr)
         return false;
 
-    QString lowerPath = compPath.toLower();
-    for (Function *f : m_doc->functions())
-    {
-        if (f->path(true).toLower().startsWith(lowerPath))
-            return false;
-    }
-
-    m_emptyFolderList.append(compPath);
-
-    QVariantList params;
-    params.append(QVariant()); // classRef
-    params.append(App::FolderDragItem); // type
-
-    m_functionTree->addItem(folderName, params, basePath, TreeModel::EmptyNode | TreeModel::Expanded);
-    //m_functionTree->printTree();
+    m_emptyFolderList.append(path);
+    selectNodes({ folderNode(path, true) });
 
     return true;
 }
@@ -1415,46 +1310,33 @@ void FunctionManager::deleteSelectedFolders()
 {
     TardisGroup undoStep;
 
-    for (QString &path : m_selectedFolderList)
+    QStringList paths;
+    for (const TreeListNode *folder : selectedFolders())
+        paths.append(folder->path());
+
+    for (const QString &path : paths)
     {
-        if (m_emptyFolderList.contains(path))
+        // match on a folder boundary to avoid catching sibling folders that
+        // share the same prefix (e.g. "Foo" must not match "Foobar")
+        auto isInFolder = [&path](const QString &itemPath) {
+            return itemPath == path || itemPath.startsWith(path + '/');
+        };
+
+        for (Function *func : m_doc->functions())
         {
-            m_emptyFolderList.removeAll(path);
-        }
-        else
-        {
-            // Function paths use '/' as separator, while folder paths in the tree
-            // use TreeModel::separator(). Convert before comparing.
-            QString slashedPath = QString(path).replace(TreeModel::separator(), '/');
-
-            for (Function *func : m_doc->functions())
-            {
-                if (func == nullptr)
-                    continue;
-
-                QString funcPath = func->path(true);
-                // Delete a function if it lives in this folder or in any of its subfolders,
-                // matching on a folder boundary to avoid catching sibling folders that
-                // share the same prefix (e.g. "Foo" must not match "Foobar").
-                if (funcPath == slashedPath || funcPath.startsWith(slashedPath + '/'))
-                    deleteFunction(func->id());
-            }
-
-            // Empty subfolders nested under the deleted one are not backed by any
-            // function, so remove them from the empty folder list as well.
-            for (int i = m_emptyFolderList.count() - 1; i >= 0; i--)
-            {
-                const QString &emptyPath = m_emptyFolderList.at(i);
-                if (emptyPath.startsWith(path + TreeModel::separator()))
-                    m_emptyFolderList.removeAt(i);
-            }
+            if (func != nullptr && isInFolder(func->path(true)))
+                deleteFunction(func->id());
         }
 
-        m_functionTree->removeItem(path);
+        for (int i = m_emptyFolderList.count() - 1; i >= 0; i--)
+        {
+            if (isInFolder(m_emptyFolderList.at(i)))
+                m_emptyFolderList.removeAt(i);
+        }
+
+        // nullptr if the folder was inside another one already deleted
+        m_functionTree->removeNode(folderNode(path, false));
     }
-
-    m_selectedFolderList.clear();
-    emit selectedFolderCountChanged(0);
 }
 
 /*********************************************************************
@@ -1858,13 +1740,11 @@ void FunctionManager::addFunctionTreeItem(Function *func)
     if ((m_filter == 0 || m_filter & func->type()) &&
         (m_searchFilter.length() < SEARCH_MIN_CHARS || func->name().contains(m_searchFilter, Qt::CaseInsensitive)))
     {
-        QVariantList params;
-        params.append(QVariant::fromValue(func)); // classRef
-        params.append(App::FunctionDragItem); // type
-        QString fPath = func->path(true).replace("/", TreeModel::separator());
-        TreeModelItem *item = m_functionTree->addItem(func->name(), params, fPath, expandAll ? TreeModel::Expanded : 0);
-        if (m_selectedIDList.contains(QVariant(func->id())))
-            item->setFlag(TreeModel::Selected, true);
+        TreeListNode *folder = folderNode(func->path(true), true);
+        m_functionTree->addNode(folder, App::FunctionDragItem, func->id(), func->name(), functionIcon(func->type()));
+
+        for ( ; expandAll && folder != nullptr; folder = folder->parent())
+            m_functionTree->setNodeExpanded(folder, true);
     }
 
     switch (func->type())
@@ -1886,72 +1766,38 @@ void FunctionManager::addFunctionTreeItem(Function *func)
 
 void FunctionManager::updateFunctionsTree()
 {
-    auto caseInsensitiveLess = [](const QString &left, const QString &right) {
-        return QString::localeAwareCompare(left.toCaseFolded(), right.toCaseFolded()) < 0;
-    };
-
-    auto functionLess = [&caseInsensitiveLess](Function *left, Function *right) {
-        if (left == nullptr || right == nullptr)
-            return left != nullptr;
-
-        QString leftPath = left->path(true);
-        QString rightPath = right->path(true);
-        if (leftPath.compare(rightPath, Qt::CaseInsensitive) != 0)
-            return caseInsensitiveLess(leftPath, rightPath);
-
-        return caseInsensitiveLess(left->name(), right->name());
-    };
-
-    QStringList pathsList;
-    QList<Function *> sortedFunctions = m_doc->functions();
-    std::sort(sortedFunctions.begin(), sortedFunctions.end(), functionLess);
-    QStringList sortedEmptyFolders = m_emptyFolderList;
-    std::sort(sortedEmptyFolders.begin(), sortedEmptyFolders.end(), caseInsensitiveLess);
-
     storeExpandedPaths();
+
+    const QVariantList selectedIDs = m_selectedIDList;
+    QStringList selectedPaths;
+    for (const TreeListNode *folder : selectedFolders())
+        selectedPaths.append(folder->path());
 
     m_sceneCount = m_chaserCount = m_sequenceCount = m_efxCount = 0;
     m_collectionCount = m_rgbMatrixCount = m_scriptCount = 0;
     m_showCount = m_audioCount = m_videoCount = 0;
 
+    m_functionTree->beginUpdate();
     m_functionTree->clear();
 
-    for (Function *func : sortedFunctions)
-    {
-        QString fPath = func->path(true);
-        if (pathsList.contains(fPath) == false)
-            pathsList.append(fPath);
+    for (Function *func : m_doc->functions())
         addFunctionTreeItem(func);
-    }
 
-    QVariantList folderParams;
-    folderParams.append(QVariant()); // classRef
-    folderParams.append(App::FolderDragItem); // type
-
-    for (QString &path : pathsList)
-    {
-        QString treePath = path.replace("/", TreeModel::separator());
-        m_functionTree->setPathData(treePath, folderParams);
-    }
-
-    for (QString &folderPath : sortedEmptyFolders)
-    {
-        QStringList tokens = folderPath.split(TreeModel::separator());
-        if (tokens.isEmpty())
-            continue;
-        QString fName = tokens.last();
-        QString basePath;
-        if (tokens.count() > 1)
-        {
-            tokens.takeLast();
-            basePath = tokens.join(TreeModel::separator());
-        }
-        m_functionTree->addItem(fName, folderParams, basePath, TreeModel::EmptyNode | TreeModel::Expanded);
-    }
+    for (const QString &path : m_emptyFolderList)
+        folderNode(path, true);
 
     restoreExpandedPaths();
 
-    //m_functionTree->printTree(); // enable for debug purposes
+    // restore the selection of the items that are still in the tree
+    QList<TreeListNode *> selection;
+    for (const QVariant &fID : selectedIDs)
+        selection.append(m_functionTree->findNode(App::FunctionDragItem, fID.toUInt()));
+    for (const QString &path : selectedPaths)
+        selection.append(folderNode(path, false));
+    selection.removeAll(nullptr);
+
+    m_functionTree->setSelection(selection);
+    m_functionTree->endUpdate();
 
     emit sceneCountChanged();
     emit chaserCountChanged();
@@ -1969,7 +1815,9 @@ void FunctionManager::updateFunctionsTree()
 
 void FunctionManager::slotDocLoaded()
 {
-    setPreviewEnabled(false);
+    // drop everything that belongs to the previous project
+    m_selectedIDList.clear();
+    clearTree();
     updateFunctionsTree();
 }
 
@@ -1985,48 +1833,6 @@ void FunctionManager::slotFunctionAdded(quint32 fid)
 void FunctionManager::slotFunctionNameChanged(quint32 fid)
 {
     Function *func = m_doc->function(fid);
-    if (func == nullptr)
-        return;
-
-    QString fPath = func->path(true).replace("/", TreeModel::separator());
-    QList<TreeModelItem *> items;
-
-    if (fPath.isEmpty())
-    {
-        items = m_functionTree->items();
-    }
-    else
-    {
-        TreeModelItem *node = m_functionTree->itemAtPath(fPath);
-        if (node == nullptr || node->hasChildren() == false)
-            return;
-        items = node->children()->items();
-    }
-
-    // the item is found by the Function it refers to, since the name it is
-    // registered under is the one the Function had before the rename
-    for (TreeModelItem *item : items)
-    {
-        QVariantList data = item->data();
-        if (data.isEmpty() || data.at(0).value<Function *>() != func)
-            continue;
-
-        if (item->label() == func->name())
-            return;
-
-        QString oldPath = fPath.isEmpty() ? item->label()
-                                          : QString("%1%2%3").arg(fPath)
-                                            .arg(TreeModel::separator()).arg(item->label());
-        if (m_functionTree->removeItem(oldPath) == false)
-            return;
-
-        QVariantList params;
-        params.append(QVariant::fromValue(func)); // classRef
-        params.append(App::FunctionDragItem); // type
-        TreeModelItem *newItem = m_functionTree->addItem(func->name(), params, fPath);
-        if (newItem != nullptr && m_selectedIDList.contains(QVariant(func->id())))
-            newItem->setFlag(TreeModel::Selected, true);
-
-        return;
-    }
+    if (func != nullptr)
+        m_functionTree->renameNode(m_functionTree->findNode(App::FunctionDragItem, fid), func->name());
 }

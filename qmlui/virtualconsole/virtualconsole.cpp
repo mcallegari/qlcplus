@@ -32,7 +32,7 @@
 #include "vcanimation.h"
 #include "vcspeeddial.h"
 #include "inputpatch.h"
-#include "treemodel.h"
+#include "treelistmodel.h"
 #include "vccuelist.h"
 #include "vcbutton.h"
 #include "vcslider.h"
@@ -1314,17 +1314,12 @@ QVariant VirtualConsole::inputChannelsModel()
 {
     if (m_inputChannelsTree == nullptr)
     {
-        m_inputChannelsTree = new TreeModel(this);
+        m_inputChannelsTree = new TreeListModel(this);
         QQmlEngine::setObjectOwnership(m_inputChannelsTree, QQmlEngine::CppOwnership);
-        QStringList treeColumns;
-        treeColumns << "classRef" << "type" << "id";
-        m_inputChannelsTree->setColumnNames(treeColumns);
-        m_inputChannelsTree->enableSorting(false);
     }
-    else
-    {
-        m_inputChannelsTree->clear();
-    }
+
+    m_inputChannelsTree->beginUpdate();
+    m_inputChannelsTree->clear();
 
     for (Universe *universe : m_doc->inputOutputMap()->universes())
     {
@@ -1337,29 +1332,22 @@ QVariant VirtualConsole::inputChannelsModel()
         if (profile == nullptr)
             continue;
 
-        QString nodePath = QString("%1: %2").arg(universe->name()).arg(profile->name());
+        TreeListNode *uniNode = m_inputChannelsTree->addNode(nullptr, App::UniverseDragItem, universe->id(),
+                                                             QString("%1: %2").arg(universe->name()).arg(profile->name()),
+                                                             "qrc:/group.svg", true);
+        m_inputChannelsTree->setNodeExpanded(uniNode, true);
 
         QMapIterator <quint32, QLCInputChannel*> it(profile->channels());
         while (it.hasNext() == true)
         {
             QLCInputChannel *channel = it.next().value();
-            int itemID = (universe->id() << 16) | it.key();
-
-            QVariantList chParams;
-            chParams.append(QVariant::fromValue(channel)); // classRef
-            chParams.append(App::ChannelDragItem); // type
-            chParams.append(itemID); // id
-            m_inputChannelsTree->addItem(QString("%1: %2").arg(it.key() + 1).arg(channel->name()), chParams, nodePath);
+            m_inputChannelsTree->addNode(uniNode, App::ChannelDragItem, (universe->id() << 16) | it.key(),
+                                         QString("%1: %2").arg(it.key() + 1).arg(channel->name()),
+                                         QLCInputChannel::iconResource(channel->type(), true));
         }
-
-        // add also the Universe node data
-        QVariantList uniParams;
-        uniParams.append(QVariant()); // classRef
-        uniParams.append(App::UniverseDragItem); // type
-        uniParams.append(universe->id()); // id
-
-        m_inputChannelsTree->setPathData(nodePath, uniParams);
     }
+
+    m_inputChannelsTree->endUpdate();
 
     return QVariant::fromValue(m_inputChannelsTree);
 }

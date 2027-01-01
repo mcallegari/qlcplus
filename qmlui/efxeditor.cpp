@@ -388,12 +388,8 @@ QVariant EFXEditor::groupsTreeModel()
 {
     if (m_fixtureTree == nullptr)
     {
-        m_fixtureTree = new TreeModel(this);
+        m_fixtureTree = new TreeListModel(this);
         QQmlEngine::setObjectOwnership(m_fixtureTree, QQmlEngine::CppOwnership);
-        QStringList treeColumns;
-        treeColumns << "classRef" << "type" << "id" << "subid" << "head";
-        m_fixtureTree->setColumnNames(treeColumns);
-        m_fixtureTree->enableSorting(false);
         FixtureManager::updateGroupsTree(m_doc, m_fixtureTree); // TODO: search filter ?
     }
 

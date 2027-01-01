@@ -103,7 +103,8 @@ Rectangle
     {
         id: bgImage
         anchors.fill: parent
-        source: wObj ? qlcplus.fileUrl(wObj.backgroundImage) : ""
+        // qlcplus is null when quitting the application
+        source: wObj && qlcplus ? qlcplus.fileUrl(wObj.backgroundImage) : ""
         sourceSize: Qt.size(width, height)
         fillMode: Image.PreserveAspectFit
     }

@@ -33,7 +33,7 @@ class QXmlStreamReader;
 class QXmlStreamWriter;
 class QLCInputSource;
 class ContextManager;
-class TreeModel;
+class TreeListModel;
 class VCFrame;
 class Doc;
 
@@ -349,7 +349,7 @@ protected:
     QSharedPointer<QLCInputSource> m_autoDetectionSource;
 
     /** Data model used by the QML UI to represent groups/input channels */
-    TreeModel *m_inputChannelsTree;
+    TreeListModel *m_inputChannelsTree;
 
     /** Maps to efficiently handle input signals destined to a page.
      *  This avoids a deep lookup throughout all the pages.

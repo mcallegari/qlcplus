@@ -119,8 +119,6 @@ Rectangle
                 onClicked:
                 {
                     fixtureGroupEditor.deleteSelection()
-                    // TODO: update groups tree
-                    //fixtureManager.updateFixtureGroup(fixtureGroupEditor.groupID, itemID, -1)
                     var empty = []
                     groupGrid.setSelectionData(empty)
                 }
@@ -326,16 +324,14 @@ Rectangle
                     switch(dragEvent.source.itemsList[i].itemType)
                     {
                         case App.FixtureDragItem:
-                            if (fixtureGroupEditor.addFixture(dragEvent.source.itemsList[i].cRef, xPos, yPos) === true)
-                                fixtureManager.updateFixtureGroup(fixtureGroupEditor.groupID, itemID, -1)
+                            fixtureGroupEditor.addFixture(dragEvent.source.itemsList[i].cRef, xPos, yPos)
                         break;
                         case App.HeadDragItem:
-                            if (fixtureGroupEditor.addHead(itemID, dragEvent.source.itemsList[i].headIndex, xPos, yPos) === true)
-                                fixtureManager.updateFixtureGroup(fixtureGroupEditor.groupID, itemID,
-                                                                  dragEvent.source.itemsList[i].headIndex)
+                            fixtureGroupEditor.addHead(itemID, dragEvent.source.itemsList[i].headIndex, xPos, yPos)
                         break;
                     }
                 }
+                fixtureManager.updateFixtureTree()
             }
         } // GridEditor
     } // Flickable

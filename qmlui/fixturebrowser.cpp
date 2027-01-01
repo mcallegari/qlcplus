@@ -27,8 +27,8 @@
 #include "qlcfixturemode.h"
 #include "qlcfixturedef.h"
 #include "qlcfile.h"
-#include "treemodelitem.h"
-#include "treemodel.h"
+#include "treelistmodel.h"
+#include "app.h"
 #include "doc.h"
 
 FixtureBrowser::FixtureBrowser(QQuickView *view, Doc *doc, QObject *parent)
@@ -49,7 +49,7 @@ FixtureBrowser::FixtureBrowser(QQuickView *view, Doc *doc, QObject *parent)
 
     m_view->rootContext()->setContextProperty("fixtureBrowser", this);
 
-    m_searchTree = new TreeModel(this);
+    m_searchTree = new TreeListModel(this);
     QQmlEngine::setObjectOwnership(m_searchTree, QQmlEngine::CppOwnership);
     m_searchTree->enableSorting(true);
 }
@@ -82,7 +82,10 @@ void FixtureBrowser::setSelectedManufacturer(QString selectedManufacturer)
         return;
 
     m_selectedManufacturer = selectedManufacturer;
+    // different manufacturers can have a model with the same name
+    m_selectedModel.clear();
     emit selectedManufacturerChanged(selectedManufacturer);
+    emit selectedModelChanged(m_selectedModel);
     emit modelsListChanged();
 }
 
@@ -410,6 +413,7 @@ QVariant FixtureBrowser::searchTreeModel() const
 
 void FixtureBrowser::updateSearchTree()
 {
+    m_searchTree->beginUpdate();
     m_searchTree->clear();
 
     QStringList mfList = m_doc->fixtureDefCache()->manufacturers();
@@ -425,18 +429,25 @@ void FixtureBrowser::updateSearchTree()
             modelsList << "Generic RGB Panel";
         }
         modelsList.sort();
+        TreeListNode *mfNode = nullptr;
 
         for (QString &model : modelsList)
         {
             if (manufacturer.toLower().contains(searchFilter) ||
                 model.toLower().contains(searchFilter))
             {
-                QVariantList params;
-                TreeModelItem *item = m_searchTree->addItem(model, params, manufacturer);
-                item->setFlag(TreeModel::Expanded, true);
+                if (mfNode == nullptr)
+                {
+                    mfNode = m_searchTree->addNode(nullptr, App::GenericDragItem, TreeListModel::invalidId(),
+                                                   manufacturer, QString(), true);
+                    m_searchTree->setNodeExpanded(mfNode, true);
+                }
+                TreeListNode *node = m_searchTree->addNode(mfNode, App::FixtureDragItem, TreeListModel::invalidId(), model);
+                m_searchTree->setNodeData(node, "manufacturer", manufacturer);
             }
         }
     }
+    m_searchTree->endUpdate();
     emit searchListChanged();
 }
 

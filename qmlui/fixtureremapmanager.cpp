@@ -19,7 +19,6 @@
 
 #include <QQmlContext>
 #include <QDebug>
-#include <QSet>
 
 #include "fixtureremapmanager.h"
 #include "fixtureremapper.h"
@@ -27,6 +26,9 @@
 #include "qlcfixturemode.h"
 #include "qlcfixturedef.h"
 #include "qlcchannel.h"
+#include "treelistmodel.h"
+#include "fixturemanager.h"
+#include "fixtureutils.h"
 #include "virtualconsole.h"
 #include "vcwidget.h"
 #include "fixture.h"
@@ -38,9 +40,8 @@ FixtureRemapManager::FixtureRemapManager(QQuickView *view, Doc *doc, QObject *pa
     , m_view(view)
     , m_doc(doc)
     , m_targetDoc(nullptr)
-    , m_pendingSourceFxId(Fixture::invalidId())
-    , m_pendingSourceCh(-1)
-    , m_selectionAnchor(Fixture::invalidId())
+    , m_sourceTree(new TreeListModel(this))
+    , m_targetTree(new TreeListModel(this))
 {
     m_view->rootContext()->setContextProperty("fixtureRemapManager", this);
 
@@ -58,7 +59,10 @@ FixtureRemapManager::FixtureRemapManager(QQuickView *view, Doc *doc, QObject *pa
         index++;
     }
 
-    rebuildSourceModel();
+    connect(m_sourceTree, &TreeListModel::selectionChanged, this, &FixtureRemapManager::pendingSourceChanged);
+    connect(this, &FixtureRemapManager::connectionsChanged, this, &FixtureRemapManager::updateConnectedItems);
+
+    FixtureManager::updateGroupsTree(m_doc, m_sourceTree, "", FixtureManager::ShowChannels);
 }
 
 FixtureRemapManager::~FixtureRemapManager()
@@ -71,24 +75,14 @@ FixtureRemapManager::~FixtureRemapManager()
  * Property getters
  * ------------------------------------------------------------------------- */
 
-QVariantList FixtureRemapManager::sourceFixtures() const
+QVariant FixtureRemapManager::sourceTreeModel() const
 {
-    return m_sourceModel;
+    return QVariant::fromValue(m_sourceTree);
 }
 
-int FixtureRemapManager::sourceItemCount() const
+QVariant FixtureRemapManager::targetTreeModel() const
 {
-    return m_sourceModel.count();
-}
-
-QVariantList FixtureRemapManager::targetFixtures() const
-{
-    return m_targetModel;
-}
-
-int FixtureRemapManager::targetItemCount() const
-{
-    return m_targetModel.count();
+    return QVariant::fromValue(m_targetTree);
 }
 
 QVariantList FixtureRemapManager::connections() const
@@ -96,26 +90,18 @@ QVariantList FixtureRemapManager::connections() const
     return m_connections;
 }
 
-quint32 FixtureRemapManager::pendingSourceFxId() const
-{
-    return m_pendingSourceFxId;
-}
-
-int FixtureRemapManager::pendingSourceCh() const
-{
-    return m_pendingSourceCh;
-}
-
 bool FixtureRemapManager::hasPendingSource() const
 {
-    return !m_selectedSourceFxIds.isEmpty();
+    return !selectedSourceFixtures().isEmpty();
 }
 
 QVariantList FixtureRemapManager::selectedSourceFixtures() const
 {
     QVariantList list;
-    for (quint32 id : m_selectedSourceFxIds)
-        list.append(id);
+    for (const TreeListNode *uniNode : m_sourceTree->children())
+        for (const TreeListNode *fxNode : uniNode->children())
+            if (uniNode->isSelected() || fxNode->isSelected())
+                list.append(FixtureUtils::itemFixtureID(fxNode->id()));
     return list;
 }
 
@@ -123,76 +109,87 @@ QVariantList FixtureRemapManager::selectedSourceFixtures() const
  * Private helpers
  * ------------------------------------------------------------------------- */
 
-// static
-QVariantList FixtureRemapManager::buildFlatModel(Doc *doc)
+/** Get the fixture channel represented by $node */
+static SceneValue nodeChannel(const TreeListNode *node)
 {
-    QVariantList list;
-    quint32 lastUniverse = UINT_MAX;
-
-    foreach (Fixture *fxi, doc->fixtures())
-    {
-        // Insert a universe separator whenever the universe changes
-        if (fxi->universe() != lastUniverse)
-        {
-            lastUniverse = fxi->universe();
-            QString uniName = doc->inputOutputMap()->universes().value(fxi->universe())
-                              ? doc->inputOutputMap()->universes().at(fxi->universe())->name()
-                              : QString("Universe %1").arg(fxi->universe() + 1);
-            QVariantMap uniEntry;
-            uniEntry.insert("isHeader",   false);
-            uniEntry.insert("isUniverse", true);
-            uniEntry.insert("fxId",       UINT_MAX);
-            uniEntry.insert("name",       uniName);
-            uniEntry.insert("address",    QString());
-            uniEntry.insert("universe",   uniName);
-            uniEntry.insert("uniId",      fxi->universe());
-            uniEntry.insert("chIdx",      -1);
-            uniEntry.insert("chIcon",     QString());
-            list.append(uniEntry);
-        }
-
-        quint32 base = fxi->address();
-        QVariantMap fxEntry;
-        fxEntry.insert("isHeader",   true);
-        fxEntry.insert("isUniverse", false);
-        fxEntry.insert("fxId",       fxi->id());
-        fxEntry.insert("name",       fxi->name());
-        fxEntry.insert("address",    QString("%1 – %2").arg(base + 1).arg(base + fxi->channels()));
-        fxEntry.insert("universe",   QString());
-        fxEntry.insert("uniId",      fxi->universe());
-        fxEntry.insert("chIdx",      -1);
-        fxEntry.insert("chIcon",     QString());
-        list.append(fxEntry);
-
-        for (quint32 c = 0; c < fxi->channels(); c++)
-        {
-            const QLCChannel *ch = fxi->channel(c);
-            QVariantMap chEntry;
-            chEntry.insert("isHeader",   false);
-            chEntry.insert("isUniverse", false);
-            chEntry.insert("fxId",       fxi->id());
-            chEntry.insert("name",       QString("%1: %2").arg(c + 1).arg(ch ? ch->name() : "?"));
-            chEntry.insert("address",    QString());
-            chEntry.insert("universe",   QString());
-            chEntry.insert("chIdx",      (int)c);
-            chEntry.insert("chIcon",     ch ? ch->getIconNameFromGroup(ch->group(), true) : QString());
-            list.append(chEntry);
-        }
-    }
-
-    return list;
-}
-
-void FixtureRemapManager::rebuildSourceModel()
-{
-    m_sourceModel = buildFlatModel(m_doc);
-    emit sourceFixturesChanged();
+    return SceneValue(FixtureUtils::itemFixtureID(node->id()), node->value("chIdx").toUInt());
 }
 
 void FixtureRemapManager::rebuildTargetModel()
 {
-    m_targetModel = buildFlatModel(m_targetDoc);
-    emit targetFixturesChanged();
+    FixtureManager::updateGroupsTree(m_targetDoc, m_targetTree, "", FixtureManager::ShowChannels);
+    updateConnectedItems();
+}
+
+void FixtureRemapManager::updateConnectedItems()
+{
+    QMap<SceneValue, bool> channels;
+    for (const QVariant &v : m_connections)
+    {
+        QVariantMap c = v.toMap();
+        channels.insert(SceneValue(c.value("tgtFxId").toUInt(), c.value("tgtCh").toUInt()), true);
+    }
+
+    for (const TreeListNode *uniNode : m_targetTree->children())
+    {
+        for (TreeListNode *fxNode : uniNode->children())
+        {
+            bool fxConnected = false;
+            for (TreeListNode *chNode : fxNode->children())
+            {
+                bool connected = channels.contains(nodeChannel(chNode));
+                m_targetTree->setNodeData(chNode, "connected", connected);
+                fxConnected |= connected;
+            }
+            m_targetTree->setNodeData(fxNode, "connected", fxConnected);
+        }
+    }
+}
+
+/** Get the row of each channel of $tree or, if not visible, the row of its closest visible parent */
+static QMap<SceneValue, int> channelRows(const TreeListModel *tree)
+{
+    QMap<SceneValue, int> rows;
+    int row = 0;
+
+    for (const TreeListNode *uniNode : tree->children())
+    {
+        const int uniRow = row++;
+        for (const TreeListNode *fxNode : uniNode->children())
+        {
+            const int fxRow = uniNode->isExpanded() ? row++ : uniRow;
+            for (const TreeListNode *chNode : fxNode->children())
+                rows.insert(nodeChannel(chNode), uniNode->isExpanded() && fxNode->isExpanded() ? row++ : fxRow);
+        }
+    }
+
+    return rows;
+}
+
+QVariantList FixtureRemapManager::connectionLines() const
+{
+    const QMap<SceneValue, int> sourceRows = channelRows(m_sourceTree);
+    const QMap<SceneValue, int> targetRows = channelRows(m_targetTree);
+    // the channels of collapsed fixtures share the same line
+    QMap<QPair<int, int>, QString> lines;
+
+    for (const QVariant &v : m_connections)
+    {
+        QVariantMap c = v.toMap();
+        const SceneValue source(c.value("srcFxId").toUInt(), c.value("srcCh").toUInt());
+        const SceneValue target(c.value("tgtFxId").toUInt(), c.value("tgtCh").toUInt());
+        const Fixture *fixture = m_doc->fixture(source.fxi);
+        const QLCChannel *channel = fixture ? fixture->channel(source.channel) : nullptr;
+
+        if (channel != nullptr && sourceRows.contains(source) && targetRows.contains(target))
+            lines.insert({ sourceRows.value(source), targetRows.value(target) },
+                         channel->getIconNameFromGroup(channel->group(), true));
+    }
+
+    QVariantList list;
+    for (auto it = lines.constBegin(); it != lines.constEnd(); ++it)
+        list.append(QVariantMap({ { "source", it.key().first }, { "target", it.key().second }, { "icon", it.value() } }));
+    return list;
 }
 
 /* -------------------------------------------------------------------------
@@ -367,168 +364,48 @@ int FixtureRemapManager::autoConnect(quint32 srcFxiId, quint32 tgtFxiId)
     return pairs.count();
 }
 
-void FixtureRemapManager::setPendingSource(quint32 fxiId, int chIdx)
-{
-    m_pendingSourceFxId = fxiId;
-    m_pendingSourceCh   = chIdx;
-    m_selectedSourceFxIds.clear();
-    emit pendingSourceChanged();
-}
-
-void FixtureRemapManager::selectSourceFixture(quint32 fxiId, int modifiers)
-{
-    QSet<quint32> selection(m_selectedSourceFxIds.begin(), m_selectedSourceFxIds.end());
-
-    if ((modifiers & Qt::ShiftModifier) && m_selectionAnchor != Fixture::invalidId())
-    {
-        // add every fixture between the anchor and the clicked one
-        bool inRange = false;
-        for (const QVariant &v : m_sourceModel)
-        {
-            QVariantMap e = v.toMap();
-            if (e.value("isHeader").toBool() == false)
-                continue;
-
-            quint32 id = e.value("fxId").toUInt();
-            bool isEdge = (id == fxiId || id == m_selectionAnchor);
-
-            if (isEdge || inRange)
-                selection.insert(id);
-
-            if (isEdge && (fxiId != m_selectionAnchor))
-            {
-                inRange = !inRange;
-                if (inRange == false)
-                    break;
-            }
-        }
-    }
-    else if (modifiers & Qt::ControlModifier)
-    {
-        if (selection.contains(fxiId))
-            selection.remove(fxiId);
-        else
-            selection.insert(fxiId);
-        m_selectionAnchor = fxiId;
-    }
-    else
-    {
-        bool onlyThis = (selection.count() == 1 && selection.contains(fxiId));
-        selection.clear();
-        if (!onlyThis)
-            selection.insert(fxiId);
-        m_selectionAnchor = fxiId;
-    }
-
-    // store the selection in source list order
-    m_selectedSourceFxIds.clear();
-    for (const QVariant &v : m_sourceModel)
-    {
-        QVariantMap e = v.toMap();
-        if (e.value("isHeader").toBool() && selection.contains(e.value("fxId").toUInt()))
-            m_selectedSourceFxIds.append(e.value("fxId").toUInt());
-    }
-
-    m_pendingSourceFxId = Fixture::invalidId();
-    m_pendingSourceCh   = -1;
-    emit pendingSourceChanged();
-}
-
-void FixtureRemapManager::selectSourceUniverse(quint32 universe, int modifiers)
-{
-    QList<quint32> uniFixtures;
-    bool allSelected = true;
-
-    for (const QVariant &v : m_sourceModel)
-    {
-        QVariantMap e = v.toMap();
-        if (e.value("isHeader").toBool() && e.value("uniId").toUInt() == universe)
-        {
-            quint32 id = e.value("fxId").toUInt();
-            uniFixtures.append(id);
-            if (!m_selectedSourceFxIds.contains(id))
-                allSelected = false;
-        }
-    }
-
-    if (uniFixtures.isEmpty())
-        return;
-
-    QList<quint32> newSelection;
-
-    if ((modifiers & Qt::ShiftModifier) || (modifiers & Qt::ControlModifier))
-    {
-        newSelection = m_selectedSourceFxIds;
-        for (quint32 id : uniFixtures)
-        {
-            if (allSelected)
-                newSelection.removeAll(id);
-            else if (!newSelection.contains(id))
-                newSelection.append(id);
-        }
-    }
-    else if (!(allSelected && m_selectedSourceFxIds.count() == uniFixtures.count()))
-    {
-        newSelection = uniFixtures;
-    }
-
-    // store the selection in source list order
-    m_selectedSourceFxIds.clear();
-    for (const QVariant &v : m_sourceModel)
-    {
-        QVariantMap e = v.toMap();
-        if (e.value("isHeader").toBool() && newSelection.contains(e.value("fxId").toUInt()))
-            m_selectedSourceFxIds.append(e.value("fxId").toUInt());
-    }
-
-    m_selectionAnchor = uniFixtures.first();
-    m_pendingSourceFxId = Fixture::invalidId();
-    m_pendingSourceCh   = -1;
-    emit pendingSourceChanged();
-}
-
 void FixtureRemapManager::connectToTarget(quint32 tgtFxiId, int tgtCh)
 {
-    if (m_pendingSourceFxId == Fixture::invalidId() || m_pendingSourceCh < 0)
+    const Fixture *tgtFxi = m_targetDoc->fixture(tgtFxiId);
+    if (tgtFxi == nullptr)
         return;
 
-    addConnection(m_pendingSourceFxId, (quint32)m_pendingSourceCh, tgtFxiId, (quint32)tgtCh);
+    // in the order the channels have been selected
+    const QList<TreeListNode *> nodes = m_sourceTree->selectedNodes();
+    for (const TreeListNode *node : nodes)
+    {
+        if (node->type() != App::ChannelDragItem || tgtCh >= (int)tgtFxi->channels())
+            continue;
 
-    m_pendingSourceFxId = Fixture::invalidId();
-    m_pendingSourceCh   = -1;
-    emit pendingSourceChanged();
+        const SceneValue source = nodeChannel(node);
+        addConnection(source.fxi, source.channel, tgtFxiId, (quint32)tgtCh++);
+    }
+
+    m_sourceTree->setSelection({});
 }
 
 void FixtureRemapManager::connectFixtureToFixture(quint32 tgtFxiId)
 {
-    if (m_selectedSourceFxIds.isEmpty())
-        return;
+    const QVariantList sources = selectedSourceFixtures();
 
     // pair the selected source fixtures with the clicked target fixture
-    // and the ones following it, in list order
+    // and the ones following it, in tree order
     int srcIdx = 0;
     bool found = false;
-    for (const QVariant &v : m_targetModel)
+    for (const TreeListNode *uniNode : m_targetTree->children())
     {
-        QVariantMap e = v.toMap();
-        if (e.value("isHeader").toBool() == false)
-            continue;
+        for (const TreeListNode *fxNode : uniNode->children())
+        {
+            quint32 id = FixtureUtils::itemFixtureID(fxNode->id());
+            if (id == tgtFxiId)
+                found = true;
 
-        quint32 id = e.value("fxId").toUInt();
-        if (id == tgtFxiId)
-            found = true;
-
-        if (found)
-            autoConnect(m_selectedSourceFxIds.at(srcIdx++), id);
-
-        if (srcIdx >= m_selectedSourceFxIds.count())
-            break;
+            if (found && srcIdx < sources.count())
+                autoConnect(sources.at(srcIdx++).toUInt(), id);
+        }
     }
 
-    m_selectedSourceFxIds.clear();
-    m_pendingSourceFxId = Fixture::invalidId();
-    m_pendingSourceCh   = -1;
-    emit pendingSourceChanged();
+    m_sourceTree->setSelection({});
 }
 
 void FixtureRemapManager::addConnection(quint32 srcFxiId, quint32 srcCh,
@@ -692,14 +569,11 @@ void FixtureRemapManager::reset()
         index++;
     }
 
-    m_pendingSourceFxId = Fixture::invalidId();
-    m_pendingSourceCh   = -1;
-    m_selectedSourceFxIds.clear();
-    m_selectionAnchor   = Fixture::invalidId();
+    // do not keep the expanded and selected items
+    m_sourceTree->clear();
+    m_targetTree->clear();
 
-    rebuildSourceModel();
-    rebuildTargetModel();
+    FixtureManager::updateGroupsTree(m_doc, m_sourceTree, "", FixtureManager::ShowChannels);
 
     emit connectionsChanged();
-    emit pendingSourceChanged();
 }

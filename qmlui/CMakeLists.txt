@@ -59,8 +59,7 @@ set(SRC_FILES
     tardis/networkpacketizer.cpp tardis/networkpacketizer.h
     tardis/simplecrypt.cpp tardis/simplecrypt.h
     tardis/tardis.cpp tardis/tardis.h
-    treemodel.cpp treemodel.h
-    treemodelitem.cpp treemodelitem.h
+    treelistmodel.cpp treelistmodel.h
     uimanager.cpp uimanager.h
     videoeditor.cpp videoeditor.h
     videoprovider.cpp videoprovider.h

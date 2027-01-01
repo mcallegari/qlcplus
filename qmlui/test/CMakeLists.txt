@@ -15,8 +15,7 @@ add_library(qmluitestlib STATIC
     ${QMLUI_DIR}/functioneditor.cpp ${QMLUI_DIR}/functioneditor.h
     ${QMLUI_DIR}/listmodel.cpp ${QMLUI_DIR}/listmodel.h
     ${QMLUI_DIR}/previewcontext.cpp ${QMLUI_DIR}/previewcontext.h
-    ${QMLUI_DIR}/treemodel.cpp ${QMLUI_DIR}/treemodel.h
-    ${QMLUI_DIR}/treemodelitem.cpp ${QMLUI_DIR}/treemodelitem.h
+    ${QMLUI_DIR}/treelistmodel.cpp ${QMLUI_DIR}/treelistmodel.h
     ${QMLUI_DIR}/virtualconsole/vcanimation.cpp ${QMLUI_DIR}/virtualconsole/vcanimation.h
     ${QMLUI_DIR}/virtualconsole/vcanimationpreset.cpp ${QMLUI_DIR}/virtualconsole/vcanimationpreset.h
     ${QMLUI_DIR}/virtualconsole/vcaudiotriggers.cpp ${QMLUI_DIR}/virtualconsole/vcaudiotriggers.h
@@ -56,6 +55,7 @@ target_link_libraries(qmluitestlib PUBLIC
     qlcplusengine
 )
 
+add_subdirectory(treelistmodel)
 add_subdirectory(vcanimation)
 add_subdirectory(vcaudiotriggers)
 add_subdirectory(vcbutton)

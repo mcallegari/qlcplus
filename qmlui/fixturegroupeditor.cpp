@@ -25,7 +25,6 @@
 #include "fixturegroupeditor.h"
 #include "fixturemanager.h"
 #include "fixtureutils.h"
-#include "treemodel.h"
 #include "tardis.h"
 #include "doc.h"
 
@@ -487,9 +486,8 @@ void FixtureGroupEditor::deleteSelection()
         Fixture *fixture = m_doc->fixture(gHead.fxi);
         if (fixture != nullptr && fixture->heads() == 1)
         {
-            QString fxPath = QString("%1%2%3").arg(m_editGroup->name()).arg(TreeModel::separator()).arg(fixture->name());
             quint32 itemID = FixtureUtils::fixtureItemID(fixture->id(), gHead.head, 0);
-            m_fixtureManager->deleteFixtureInGroup(m_editGroup->id(), itemID, fxPath);
+            m_fixtureManager->deleteFixtureInGroup(m_editGroup->id(), itemID);
             // the group has been deleted, as it was left empty
             if (m_editGroup == nullptr)
                 return;
@@ -506,6 +504,7 @@ void FixtureGroupEditor::deleteSelection()
     m_selectionAnchor = -1;
 
     updateGroupMap();
+    m_fixtureManager->updateFixtureTree();
 }
 
 void FixtureGroupEditor::transformSelection(int transformation)

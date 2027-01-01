@@ -24,5 +24,4 @@ QLCPlusFader 0.1 ../QLCPlusFader.qml
 RobotoText 0.1 ../RobotoText.qml
 SectionBox 0.1 ../SectionBox.qml
 SidePanel 0.1 ../SidePanel.qml
-TreeNodeDelegate 0.1 ../TreeNodeDelegate.qml
 

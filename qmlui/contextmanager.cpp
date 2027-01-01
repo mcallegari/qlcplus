@@ -36,6 +36,7 @@
 #include "mainview2d.h"
 #include "mainview3d.h"
 #include "qlcchannel.h"
+#include "treelistmodel.h"
 #include "tardis.h"
 #include "app.h"
 #include "doc.h"
@@ -796,8 +797,7 @@ void ContextManager::setFixtureSelection(quint32 itemID, int headIndex, bool ena
 
     emit dumpValuesCountChanged();
 
-    if (headIndex == -1)
-        m_fixtureManager->setItemRoleData(itemID, enable ? 2 : 0, TreeModel::IsSelectedRole);
+    m_fixtureManager->setItemSelected(itemID, headIndex, enable);
 
     if (m_DMXView->isEnabled())
         m_DMXView->updateFixtureSelection(fixtureID, enable);
@@ -1286,17 +1286,17 @@ void ContextManager::setLinkedFixture(quint32 itemID)
     {
         // remove an existing linked fixture - itemID is the linked fixture
 
-        // 1- remove the node from Fixture Manager
-        m_fixtureManager->updateLinkedFixtureNode(itemID, false);
-
-        // 2- remove the item from previews
+        // 1- remove the item from previews
         if (m_2DView->isEnabled())
             m_2DView->removeFixtureItem(itemID);
         if (m_3DView->isEnabled())
             m_3DView->removeFixtureItem(itemID);
 
-        // 3- remove the item from Monitor properties
+        // 2- remove the item from Monitor properties
         m_monProps->removeFixture(fixtureID, headIndex, linkedIndex);
+
+        // 3- update the Fixture Manager tree
+        m_fixtureManager->updateFixtureTree();
     }
     else
     {
@@ -1331,8 +1331,7 @@ void ContextManager::setLinkedFixture(quint32 itemID)
         m_monProps->setFixtureName(fixtureID, headIndex, newIndex, newName);
 
         // 4- add the new item to the Fixture Manager tree
-        quint32 linkedItemID = FixtureUtils::fixtureItemID(fixtureID, headIndex, newIndex);
-        m_fixtureManager->updateLinkedFixtureNode(linkedItemID, true);
+        m_fixtureManager->updateFixtureTree();
 
         // 5- create the new item in the previews
         if (m_2DView->isEnabled())
@@ -1607,6 +1606,40 @@ void ContextManager::setFixtureGroupSelection(quint32 id, bool enable, bool isUn
             }
         }
     }
+}
+
+void ContextManager::selectTreeItems(TreeListModel *tree)
+{
+    if (tree == nullptr)
+        return;
+
+    const QList<TreeListNode *> nodes = tree->selectedNodes();
+    resetFixtureSelection();
+
+    for (const TreeListNode *node : nodes)
+    {
+        switch (node->type())
+        {
+            case App::UniverseDragItem:
+                setFixtureGroupSelection(node->id(), true, true);
+            break;
+            case App::FixtureGroupDragItem:
+                setFixtureGroupSelection(node->id(), true, false);
+            break;
+            case App::FixtureDragItem:
+                setFixtureSelection(node->id(), -1, true);
+            break;
+            case App::HeadDragItem:
+                setFixtureSelection(node->id(), node->value("headIndex").toInt(), true);
+            break;
+            default:
+            break;
+        }
+    }
+
+    // the calls above select also the fixtures of a group/universe.
+    // In the tree, keep only what the user has selected
+    tree->setSelection(nodes);
 }
 
 void ContextManager::selectNextFixtureGroup()

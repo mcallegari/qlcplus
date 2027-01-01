@@ -37,10 +37,9 @@ CustomPopupDialog
 
     onOpened:
     {
-        channelListView.model = virtualConsole.inputChannelsModel()
+        channelsTree.model = virtualConsole.inputChannelsModel()
         uniCombo.model = virtualConsole.universeListModel()
     }
-    //onClosed: channelListView.model = null
 
     onAccepted:
     {
@@ -48,6 +47,14 @@ CustomPopupDialog
         {
             universe = uniCombo.currentValue
             channel = channelSpin.value - 1
+        }
+        else
+        {
+            var items = channelsTree.model.selectedItems()
+            if (items.length === 0 || items[0].type !== App.ChannelDragItem)
+                return
+            universe = items[0].nodeID >> 16
+            channel = items[0].nodeID & 0x0000FFFF
         }
 
         virtualConsole.createAndAddInputSource(wRef, universe, channel)
@@ -87,14 +94,16 @@ CustomPopupDialog
             }
 
             // row 2
-            ListView
+            CustomTreeView
             {
-                id: channelListView
+                id: channelsTree
                 Layout.columnSpan: 2
-                width: mainView.width / 3
+                Layout.fillWidth: true
                 height: mainView.height * 0.6
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
+                singleSelection: true
+                model: null
+
+                onItemActivated: popupRoot.accept()
 
                 Rectangle
                 {
@@ -104,66 +113,7 @@ CustomPopupDialog
                     opacity: 0.6
                     visible: manualCheck.checked
                 }
-
-                //model: null
-
-                delegate:
-                  Component
-                  {
-                    Loader
-                    {
-                        width: channelListView.width - (cListScrollBar.visible ? cListScrollBar.width : 0)
-                        source: hasChildren ? "qrc:/TreeNodeDelegate.qml" : ""
-                        onLoaded:
-                        {
-                            //console.log("[groupEditor] Item " + label + " has children: " + hasChildren)
-                            item.cRef = classRef
-                            item.textLabel = label
-                            item.isSelected = Qt.binding(function() { return isSelected })
-
-                            if (hasChildren)
-                            {
-                                item.itemIcon = "qrc:/group.svg"
-                                if (type)
-                                {
-                                    item.itemType = type
-                                    if (type == App.UniverseDragItem)
-                                        isExpanded = true
-                                }
-                                item.nodePath = path
-                                item.isExpanded = isExpanded
-                                item.childrenDelegate = "qrc:/InputChannelDelegate.qml"
-                                item.nodeChildren = childrenModel
-                            }
-                        }
-                        Connections
-                        {
-                            target: item
-
-                            function onMouseEvent(type, iID, iType, qItem, mouseMods)
-                            {
-                                switch (type)
-                                {
-                                    case App.Clicked:
-                                        if (qItem === item)
-                                        {
-                                            model.isSelected = (mouseMods & Qt.ControlModifier) ? 2 : 1
-                                            if (model.hasChildren)
-                                                model.isExpanded = item.isExpanded
-                                        }
-                                        if (qItem.itemType === App.ChannelDragItem)
-                                        {
-                                            popupRoot.universe = qItem.itemID >> 16
-                                            popupRoot.channel = qItem.itemID & 0x0000FFFF
-                                        }
-                                    break;
-                                }
-                            }
-                        }
-                    } // Loader
-                  } // Component
-                ScrollBar.vertical: CustomScrollBar { id: cListScrollBar }
-            } // ListView
+            }
 
             // row 3
             Row
@@ -199,7 +149,6 @@ CustomPopupDialog
                 enabled: manualCheck.checked
                 Layout.fillWidth: true
                 height: UISettings.listItemHeight
-                onValueChanged: popupRoot.universe = currentValue
             }
 
             // row 5
@@ -216,7 +165,6 @@ CustomPopupDialog
                 height: UISettings.listItemHeight
                 from: 1
                 to: 65535
-                onValueChanged: popupRoot.channel = value
             }
         } // GridLayout
 }

@@ -21,7 +21,7 @@
 #define EFXEDITOR_H
 
 #include "functioneditor.h"
-#include "treemodel.h"
+#include "treelistmodel.h"
 
 class Doc;
 class EFX;
@@ -220,7 +220,7 @@ private:
     /** Reference to a ListModel representing the fixtures list for the QML UI */
     ListModel *m_fixtureList;
     /** Data model used by the QML UI to represent groups/fixtures/heads */
-    TreeModel *m_fixtureTree;
+    TreeListModel *m_fixtureTree;
 
     qreal m_maxPanDegrees, m_maxTiltDegrees;
 

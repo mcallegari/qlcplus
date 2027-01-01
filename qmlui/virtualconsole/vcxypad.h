@@ -31,7 +31,7 @@
 #define KXMLQLCVCXYPad  QStringLiteral("XYPad")
 
 class ListModel;
-class TreeModel;
+class TreeListModel;
 class EFX;
 
 class VCXYPad : public VCWidget, public DMXSource
@@ -311,7 +311,7 @@ private:
     /** Reference to a ListModel representing the fixtures list for the QML UI */
     ListModel *m_fixtureList;
     /** Data model used by the QML UI to represent groups/fixtures/channels */
-    TreeModel *m_fixtureTree;
+    TreeListModel *m_fixtureTree;
     /** A string to filter the displayed tree items */
     QString m_searchFilter;
 

@@ -32,7 +32,7 @@
 #include "qlccapability.h"
 #include "qlcfixturedef.h"
 #include "fixtureutils.h"
-#include "treemodel.h"
+#include "treelistmodel.h"
 #include "qlcconfig.h"
 #include "qlcfile.h"
 #include "qlcmodifierscache.h"
@@ -119,8 +119,7 @@ void FixtureManager::setSearchFilter(QString searchFilter)
     if (searchFilter.length() >= SEARCH_MIN_CHARS ||
         (currLen >= SEARCH_MIN_CHARS && searchFilter.length() < SEARCH_MIN_CHARS))
     {
-        updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter, m_treeShowFlags);
-        emit groupsTreeModelChanged();
+        updateFixtureTree();
     }
 
     emit searchFilterChanged();
@@ -269,8 +268,10 @@ void FixtureManager::slotDocLoaded()
     emit fixturesMapChanged();
 
     setSearchFilter("");
-    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter);
-    emit groupsTreeModelChanged();
+    // do not carry the selected/expanded items over to another project
+    if (m_fixtureTree != nullptr)
+        m_fixtureTree->clear();
+    updateFixtureTree();
 }
 
 /*********************************************************************
@@ -356,6 +357,8 @@ bool FixtureManager::addFixture(QString manuf, QString model, QString mode, QStr
 
     connect(m_doc, SIGNAL(fixtureAdded(quint32)), this, SLOT(slotFixtureAdded(quint32)));
 
+    // get the new items in the right order
+    updateFixtureTree();
     emit fixturesCountChanged();
     fixturesMap(); // rebuilds and emits fixturesMapChanged + fixtureNamesMapChanged
 
@@ -373,8 +376,7 @@ bool FixtureManager::moveFixture(quint32 fixtureID, quint32 newAddress)
 
     fixture->setAddress(newAddress);
 
-    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter);
-    emit groupsTreeModelChanged();
+    updateFixtureTree();
     emit fixturesMapChanged();
     return true;
 }
@@ -510,14 +512,13 @@ bool FixtureManager::deleteFixtures(QVariantList IDList)
 
     emit fixturesCountChanged();
 
-    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter);
-    emit groupsTreeModelChanged();
+    updateFixtureTree();
     emit fixturesMapChanged();
 
     return true;
 }
 
-bool FixtureManager::deleteFixtureInGroup(quint32 groupID, quint32 itemID, QString path)
+bool FixtureManager::deleteFixtureInGroup(quint32 groupID, quint32 itemID)
 {
     FixtureGroup *group = m_doc->fixtureGroup(groupID);
     if (group == nullptr)
@@ -536,12 +537,11 @@ bool FixtureManager::deleteFixtureInGroup(quint32 groupID, quint32 itemID, QStri
     group->resignFixture(fxID);
     Tardis::instance()->enqueueDataChange(Tardis::FixtureGroupSetData, groupID, previous);
 
-    m_fixtureTree->removeItem(path);
-    emit groupsTreeModelChanged();
-
     // if the group is empty, remove the group too
     if (group->fixtureList().isEmpty())
         deleteFixtureGroups(QVariantList() << group->id());
+    else
+        updateFixtureTree();
 
     return true;
 }
@@ -580,9 +580,9 @@ QVariant FixtureManager::groupsTreeModel()
 {
     if (m_fixtureTree == nullptr)
     {
-        m_fixtureTree = new TreeModel(this);
+        m_fixtureTree = new TreeListModel(this);
         QQmlEngine::setObjectOwnership(m_fixtureTree, QQmlEngine::CppOwnership);
-        setPropertyEditEnabled(false);
+        updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter, m_treeShowFlags);
     }
 
     return QVariant::fromValue(m_fixtureTree);
@@ -597,13 +597,9 @@ void FixtureManager::setPropertyEditEnabled(bool enable)
 {
     m_propertyEditEnabled = enable;
 
-    QStringList treeColumns;
-    treeColumns << "classRef" << "type" << "id" << "subid" << "chIdx" << "inGroup";
-
     if (enable)
     {
         m_treeShowFlags = ShowChannels | ShowLinked | ShowFlags | ShowCanFade | ShowPrecedence | ShowModifier;
-        treeColumns << "flags" << "canFade" << "precedence" << "modifier";
     }
     else
     {
@@ -612,10 +608,7 @@ void FixtureManager::setPropertyEditEnabled(bool enable)
 
     emit propertyEditEnabledChanged();
 
-    m_fixtureTree->setColumnNames(treeColumns);
-    m_fixtureTree->enableSorting(false);
-    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter, m_treeShowFlags);
-    emit groupsTreeModelChanged();
+    updateFixtureTree();
 }
 
 void FixtureManager::applyToSameType(bool enable)
@@ -682,31 +675,17 @@ void FixtureManager::setItemRoleData(int itemID, int index, QString role, QVaria
         fixture->setForcedLTPChannels(forcedLTP);
     }
 
-    // now reconstruct the item path and change the role of the tree model
-    QString path;
-    QString fxName = fixture->name();
-    QStringList uniNames = m_doc->inputOutputMap()->universeNames();
-    int roleIndex = m_fixtureTree->roleIndex(role);
-    if (linkedIndex)
-        fxName = m_monProps->fixtureName(fixtureID, headIndex, linkedIndex);
-
-    if (index == -1)
+    // now update the tree. The same item can be also in some fixture groups
+    if (m_fixtureTree != nullptr)
     {
-        // change happened on a fixture node
-        path = QString("%1%2%3").arg(uniNames.at(fixture->universe()))
-                                .arg(TreeModel::separator()).arg(fxName);
+        for (TreeListNode *node : m_fixtureTree->findNodes(index == -1 ? App::FixtureDragItem : App::ChannelDragItem, itemID))
+        {
+            if (role == "label")
+                m_fixtureTree->renameNode(node, value.toString());
+            else if (index == -1 || node->value("chIdx").toInt() == index)
+                m_fixtureTree->setNodeData(node, role, value);
+        }
     }
-    else
-    {
-        // change happened on a channel node
-        path = QString("%1%2%3%2%4").arg(uniNames.at(fixture->universe()))
-                                    .arg(TreeModel::separator()).arg(fxName)
-                                    .arg(channel->name());
-    }
-
-    //qDebug() << "Path" << path << ", role index" << roleIndex;
-
-    m_fixtureTree->setItemRoleData(path, value, roleIndex);
 
     if (m_applyToSameType == false || m_isUpdating == true)
         return;
@@ -741,24 +720,72 @@ void FixtureManager::setItemRoleData(int itemID, int index, QString role, QVaria
     m_isUpdating = false;
 }
 
-void FixtureManager::setItemRoleData(int itemID, QVariant value, int role)
+void FixtureManager::setItemSelected(quint32 itemID, int headIndex, bool selected)
 {
     if (m_fixtureTree == nullptr)
         return;
 
-    quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
+    const QList<TreeListNode *> fixtures = m_fixtureTree->findNodes(App::FixtureDragItem, itemID);
+    const QList<TreeListNode *> heads = m_fixtureTree->findNodes(App::HeadDragItem, itemID);
 
-    Fixture *fixture = m_doc->fixture(fixtureID);
-    if (fixture == nullptr)
+    if (selected == false)
+    {
+        // a group or a universe is no longer selected if one of its fixtures isn't
+        for (TreeListNode *node : fixtures + heads)
+            for ( ; node != nullptr; node = node->parent())
+                m_fixtureTree->setNodeSelected(node, false);
         return;
+    }
 
-    QString fxName = fixture->name();
-    QStringList uniNames = m_doc->inputOutputMap()->universeNames();
+    const QList<TreeListNode *> nodes = headIndex == -1 || heads.isEmpty() ? fixtures : heads;
+    TreeListNode *target = nullptr;
 
-    QString path = QString("%1%2%3").arg(uniNames.at(fixture->universe()))
-               .arg(TreeModel::separator()).arg(fxName);
+    for (TreeListNode *node : nodes)
+    {
+        // nothing to do if the item is selected already, even
+        // as a part of a selected group or universe
+        for (const TreeListNode *n = node; n != nullptr; n = n->parent())
+            if (n->isSelected())
+                return;
 
-    m_fixtureTree->setItemRoleData(path, value, role);
+        // universes include all the fixtures. Prefer them to groups
+        if (target == nullptr || node->value("groupID").isNull())
+            target = node;
+    }
+
+    m_fixtureTree->setNodeSelected(target, true);
+}
+
+QVariant FixtureManager::itemReference(int type, quint32 itemID) const
+{
+    QObject *object = nullptr;
+
+    switch (type)
+    {
+        case App::UniverseDragItem:
+        {
+            for (Universe *universe : m_doc->inputOutputMap()->universes())
+                if (universe->id() == itemID)
+                    object = universe;
+        }
+        break;
+        case App::FixtureGroupDragItem:
+            object = m_doc->fixtureGroup(itemID);
+        break;
+        case App::FixtureDragItem:
+        case App::HeadDragItem:
+        case App::ChannelDragItem:
+            object = m_doc->fixture(FixtureUtils::itemFixtureID(itemID));
+        break;
+        default:
+        break;
+    }
+
+    if (object == nullptr)
+        return QVariant();
+
+    QQmlEngine::setObjectOwnership(object, QQmlEngine::CppOwnership);
+    return QVariant::fromValue(object);
 }
 
 bool FixtureManager::compareFixtures(const Fixture *left, const Fixture *right)
@@ -766,18 +793,17 @@ bool FixtureManager::compareFixtures(const Fixture *left, const Fixture *right)
     return *left < *right;
 }
 
-void FixtureManager::addFixtureNode(Doc *doc, TreeModel *treeModel, Fixture *fixture,
-                                    QString basePath, quint32 nodeSubID,
-                                    int &matchMask, QString searchFilter,
-                                    int showFlags, QList<SceneValue> checkedChannels)
+void FixtureManager::addFixtureNode(Doc *doc, TreeListModel *treeModel, TreeListNode *parent, Fixture *fixture,
+                                    int &matchMask, QString searchFilter, int showFlags,
+                                    const QList<SceneValue> &checkedChannels)
 {
     if (doc == nullptr || treeModel == nullptr || fixture == nullptr)
         return;
 
     MonitorProperties *monProps = doc->monitorProperties();
-    bool expandAll = searchFilter.length() >= SEARCH_MIN_CHARS;
+    const bool searching = searchFilter.length() >= SEARCH_MIN_CHARS;
 
-    if (searchFilter.length() < SEARCH_MIN_CHARS || fixture->name().contains(searchFilter, Qt::CaseInsensitive))
+    if (searching == false || fixture->name().contains(searchFilter, Qt::CaseInsensitive))
         matchMask |= FixtureMatch;
 
     for (quint32 &subID : monProps->fixtureIDList(fixture->id()))
@@ -797,218 +823,216 @@ void FixtureManager::addFixtureNode(Doc *doc, TreeModel *treeModel, Fixture *fix
         if (linkedIndex && !(showFlags & ShowLinked))
             continue;
 
-        // do not display channels for linked fixtures
-        if (linkedIndex)
-            showFlags &= ~ShowChannels;
-
         QString fxName = fixture->name();
         if (linkedIndex)
             fxName = monProps->fixtureName(fixture->id(), headIndex, linkedIndex);
 
-        QString fxPath = QString("%1%2%3").arg(basePath).arg(TreeModel::separator()).arg(fxName);
+        TreeListNode *fxNode = treeModel->addNode(parent, App::FixtureDragItem, itemID, fxName, fixture->iconResource(true));
+        treeModel->setNodeData(fxNode, "address", QString("%1-%2").arg(fixture->address() + 1)
+                                                                  .arg(fixture->address() + fixture->channels()));
+        treeModel->setNodeData(fxNode, "linkedIndex", linkedIndex);
+        if (showFlags & ShowFlags)
+            treeModel->setNodeData(fxNode, "flags", monProps->fixtureFlags(fixture->id(), headIndex, linkedIndex));
 
         if (showFlags & ShowHeads)
         {
             if (matchMask && fixture->heads() > 1)
             {
                 for (int headIdx = 0; headIdx < fixture->heads(); headIdx++)
-                {
-                    quint32 iID = FixtureUtils::fixtureItemID(fixture->id(), headIdx, linkedIndex);
-
-                    QVariantList headParams;
-                    headParams.append(QVariant::fromValue(fixture)); // classRef
-                    headParams.append(App::HeadDragItem); // type
-                    headParams.append(iID); // id
-                    headParams.append(nodeSubID); // subid
-                    headParams.append(headIdx); // chIdx
-                    headParams.append(false); // inGroup
-                    treeModel->addItem(QString("%1 %2").arg(tr("Head")).arg(headIdx + 1, 3, 10, QChar('0')),
-                                       headParams, fxPath);
-                }
+                    addHeadNode(treeModel, fxNode, fixture, headIdx, linkedIndex);
             }
         }
-        else if (showFlags & ShowChannels)
+        // do not display channels for linked fixtures
+        else if ((showFlags & ShowChannels) && linkedIndex == 0 && fixture->fixtureMode() != nullptr)
         {
             int chIdx = 0;
-            QList<int> forcedHTP = fixture->forcedHTPChannels();
-            QList<int> forcedLTP = fixture->forcedLTPChannels();
+            const QList<int> forcedHTP = fixture->forcedHTPChannels();
+            const QList<int> forcedLTP = fixture->forcedLTPChannels();
 
-            QLCFixtureMode *mode = fixture->fixtureMode();
-            if (mode == nullptr)
-                continue;
-
-            for (QLCChannel *channel : mode->channels()) // C++11
+            for (QLCChannel *channel : fixture->fixtureMode()->channels()) // C++11
             {
-                if (matchMask || searchFilter.length() < SEARCH_MIN_CHARS ||
-                    channel->name().contains(searchFilter, Qt::CaseInsensitive))
+                if (matchMask || channel->name().contains(searchFilter, Qt::CaseInsensitive))
                 {
-                    int flags = expandAll ? TreeModel::Expanded : 0;
+                    TreeListNode *chNode = treeModel->addNode(fxNode, App::ChannelDragItem, itemID,
+                                                              QString("%1: %2").arg(chIdx + 1).arg(channel->name()),
+                                                              channel->getIconNameFromGroup(channel->group(), true));
+                    treeModel->setNodeData(chNode, "chIdx", chIdx);
+
                     if (checkedChannels.contains(SceneValue(fixture->id(), chIdx)))
-                        flags |= TreeModel::Checked;
-
-                    QVariantList chParams;
-                    chParams.append(QVariant::fromValue(fixture)); // classRef
-                    chParams.append(App::ChannelDragItem); // type
-                    chParams.append(itemID); // id
-                    chParams.append(nodeSubID); // subid
-                    chParams.append(chIdx); // chIdx
-                    chParams.append(false); // inGroup
-
-                    if (showFlags & ShowFlags)
-                        chParams.append(0); // might be useful in the future
+                        treeModel->setNodeChecked(chNode, true);
 
                     if (showFlags & ShowCanFade)
-                        chParams.append(fixture->channelCanFade(chIdx)); // canFade
+                        treeModel->setNodeData(chNode, "canFade", fixture->channelCanFade(chIdx));
 
                     if (showFlags & ShowPrecedence)
                     {
+                        int precedence = channel->group() == QLCChannel::Intensity ? AutoHTP : AutoLTP;
                         if (forcedHTP.contains(chIdx))
-                            chParams.append(ForcedHTP);
+                            precedence = ForcedHTP;
                         else if (forcedLTP.contains(chIdx))
-                            chParams.append(ForcedLTP);
-                        else
-                        {
-                            if (channel->group() == QLCChannel::Intensity)
-                                chParams.append(AutoHTP);
-                            else
-                                chParams.append(AutoLTP);
-                        }
+                            precedence = ForcedLTP;
+                        treeModel->setNodeData(chNode, "precedence", precedence);
                     }
 
                     if (showFlags & ShowModifier)
                     {
                         ChannelModifier *cm = fixture->channelModifier(chIdx);
-                        chParams.append(cm != nullptr ? cm->name() : "");
+                        treeModel->setNodeData(chNode, "modifier", cm != nullptr ? cm->name() : QString());
                     }
-
-                    treeModel->addItem(channel->name(), chParams, fxPath, flags);
-                    matchMask |= ChannelMatch;
                 }
                 chIdx++;
             }
+
+            if (fxNode->children().isEmpty() == false)
+                matchMask |= ChannelMatch;
         }
 
-        if (matchMask)
-        {
-            // when all the channel/head 'leaves' have been added, set the parent node data
-            QVariantList fxParams;
-            fxParams.append(QVariant::fromValue(fixture)); // classRef
-            fxParams.append(App::FixtureDragItem); // type
-            fxParams.append(itemID); // id
-            fxParams.append(nodeSubID); // subid
-            fxParams.append(0); // chIdx
-            fxParams.append(false); // inGroup
-
-            if (showFlags & ShowFlags)
-                fxParams.append(monProps->fixtureFlags(fixture->id(), headIndex, linkedIndex));
-
-            if (showFlags & ShowChannels || fixture->heads() > 1)
-                treeModel->setPathData(fxPath, fxParams);
-            else
-                treeModel->addItem(fxName, fxParams, basePath, expandAll ? TreeModel::Expanded : 0);
-        }
+        if (matchMask == 0)
+            treeModel->removeNode(fxNode);
+        else if (searching)
+            treeModel->setNodeExpanded(fxNode, true);
     }
 }
 
-void FixtureManager::addFixtureGroupTreeNode(Doc *doc, TreeModel *treeModel, FixtureGroup *group,
-                                             QString searchFilter, int showFlags,
-                                             QList<SceneValue> checkedChannels)
+void FixtureManager::addHeadNode(TreeListModel *treeModel, TreeListNode *parent, const Fixture *fixture,
+                                 int headIndex, int linkedIndex)
 {
-    int matchMask = 0;
-    QList<quint32> fixtureIDList;
+    TreeListNode *node = treeModel->addNode(parent, App::HeadDragItem,
+                                            FixtureUtils::fixtureItemID(fixture->id(), headIndex, linkedIndex),
+                                            QString("%1 %2").arg(tr("Head")).arg(headIndex + 1, 3, 10, QChar('0')),
+                                            QString(QChar(0xf0a3))); // FontAwesome certificate
+    treeModel->setNodeData(node, "headIndex", headIndex);
+}
 
-    if (doc == nullptr || treeModel == nullptr || group == nullptr)
-        return;
+void FixtureManager::addFixtureGroupTreeNode(Doc *doc, TreeListModel *treeModel, FixtureGroup *group,
+                                             QString searchFilter, int showFlags,
+                                             const QList<SceneValue> &checkedChannels)
+{
+    const bool searching = searchFilter.length() >= SEARCH_MIN_CHARS;
+    const bool groupMatch = searching == false || group->name().contains(searchFilter, Qt::CaseInsensitive);
 
-    if (searchFilter.length() < SEARCH_MIN_CHARS || group->name().contains(searchFilter, Qt::CaseInsensitive))
-        matchMask |= GroupMatch;
+    TreeListNode *groupNode = treeModel->addNode(nullptr, App::FixtureGroupDragItem, group->id(), group->name(),
+                                                 "qrc:/group.svg", true);
 
-    if (showFlags & ShowChannels)
+    if (showFlags & ShowHeads)
     {
-        for (quint32 fxID : group->fixtureList())
-        {
-            Fixture *fixture = doc->fixture(fxID);
-            if (fixture == nullptr)
-                continue;
+        // a group can include only some of the heads of a fixture
+        QHash<quint32, TreeListNode *> fixtureNodes;
 
-            int fxMatchMask = 0;
-
-            addFixtureNode(doc, treeModel, fixture, group->name(), group->id(),
-                           fxMatchMask, searchFilter, showFlags, checkedChannels);
-            if (fxMatchMask)
-                matchMask |= FixtureMatch;
-        }
-    }
-    else if (showFlags & ShowHeads)
-    {
         for (GroupHead head : group->headList())
         {
             Fixture *fixture = doc->fixture(head.fxi);
             if (fixture == nullptr)
                 continue;
 
-            if (searchFilter.length() >= SEARCH_MIN_CHARS && fixture->name().contains(searchFilter, Qt::CaseInsensitive) == false)
+            if (groupMatch == false && fixture->name().contains(searchFilter, Qt::CaseInsensitive) == false)
                 continue;
 
-            QString fxPath = QString("%1%2%3").arg(group->name()).arg(TreeModel::separator()).arg(fixture->name());
-            quint32 itemID = FixtureUtils::fixtureItemID(fixture->id(), head.head, 0);
-
-            QVariantList headParams;
-            headParams.append(QVariant::fromValue(fixture)); // classRef
-            headParams.append(App::HeadDragItem); // type
-            headParams.append(itemID); // id
-            headParams.append(group->id()); // subid
-            headParams.append(head.head); // chIdx
-            headParams.append(true); // inGroup
-            treeModel->addItem(QString("%1 %2").arg(tr("Head")).arg(head.head + 1, 3, 10, QChar('0')),
-                               headParams, fxPath);
-
-            if (fixtureIDList.contains(head.fxi) == false)
+            TreeListNode *fxNode = fixtureNodes.value(head.fxi, nullptr);
+            if (fxNode == nullptr)
             {
-                QVariantList fxParams;
-                fxParams.append(QVariant::fromValue(fixture)); // classRef
-                fxParams.append(App::FixtureDragItem); // type
-                fxParams.append(itemID); // id
-                fxParams.append(group->id()); // subid
-                fxParams.append(0); // chIdx
-                fxParams.append(true); // inGroup
-
-                treeModel->setPathData(fxPath, fxParams);
-                fixtureIDList.append(head.fxi);
+                fxNode = treeModel->addNode(groupNode, App::FixtureDragItem, FixtureUtils::fixtureItemID(head.fxi, 0, 0),
+                                            fixture->name(), fixture->iconResource(true));
+                treeModel->setNodeData(fxNode, "address", QString("%1-%2").arg(fixture->address() + 1)
+                                                                          .arg(fixture->address() + fixture->channels()));
+                fixtureNodes.insert(head.fxi, fxNode);
             }
+
+            if (fixture->heads() > 1)
+                addHeadNode(treeModel, fxNode, fixture, head.head, 0);
+            if (searching)
+                treeModel->setNodeExpanded(fxNode, true);
+        }
+    }
+    else
+    {
+        for (quint32 fxID : group->fixtureList())
+        {
+            int matchMask = searching && groupMatch ? GroupMatch : 0;
+            addFixtureNode(doc, treeModel, groupNode, doc->fixture(fxID), matchMask, searchFilter, showFlags, checkedChannels);
         }
     }
 
-    if (matchMask)
+    for (TreeListNode *fxNode : groupNode->children())
     {
-        // add also the fixture group data
-        QVariantList grpParams;
-        grpParams.append(QVariant::fromValue(group)); // classRef
-        grpParams.append(App::FixtureGroupDragItem); // type
-        grpParams.append(group->id()); // id
-        grpParams.append(0); // subid
-        grpParams.append(0); // chIdx
-        grpParams.append(true); // inGroup
+        treeModel->setNodeData(fxNode, "groupID", group->id());
+        for (TreeListNode *node : fxNode->children())
+            treeModel->setNodeData(node, "groupID", group->id());
+    }
 
-        treeModel->setPathData(group->name(), grpParams);
+    if (groupMatch == false && groupNode->children().isEmpty())
+        treeModel->removeNode(groupNode);
+    else if (searching)
+        treeModel->setNodeExpanded(groupNode, true);
+}
+
+TreeListNode *FixtureManager::universeTreeNode(Doc *doc, TreeListModel *treeModel, quint32 universe)
+{
+    if (universe >= (quint32)doc->inputOutputMap()->universeNames().count())
+        return nullptr;
+
+    TreeListNode *node = treeModel->findNode(App::UniverseDragItem, universe);
+    if (node == nullptr)
+    {
+        node = treeModel->addNode(nullptr, App::UniverseDragItem, universe,
+                                  doc->inputOutputMap()->universeNames().at(universe), "qrc:/group.svg", true);
+        treeModel->setNodeExpanded(node, true);
+    }
+
+    return node;
+}
+
+/** Get a string identifying $node also after the tree has been rebuilt */
+static QString treeNodeKey(const TreeListNode *node)
+{
+    return QString("%1/%2:%3:%4").arg(node->parent() == nullptr ? QString() : treeNodeKey(node->parent()))
+                                 .arg(node->type()).arg(node->id()).arg(node->value("chIdx").toInt());
+}
+
+static void saveExpanded(const QList<TreeListNode *> &nodes, QHash<QString, bool> &expanded)
+{
+    for (const TreeListNode *node : nodes)
+    {
+        if (node->isContainer() == false)
+            continue;
+        expanded.insert(treeNodeKey(node), node->isExpanded());
+        saveExpanded(node->children(), expanded);
     }
 }
 
-void FixtureManager::updateGroupsTree(Doc *doc, TreeModel *treeModel, QString searchFilter,
-                                      int showFlags, QList<SceneValue> checkedChannels)
+static void restoreExpanded(TreeListModel *treeModel, const QList<TreeListNode *> &nodes, const QHash<QString, bool> &expanded)
+{
+    for (TreeListNode *node : nodes)
+    {
+        if (node->isContainer() == false)
+            continue;
+        treeModel->setNodeExpanded(node, expanded.value(treeNodeKey(node), node->isExpanded()));
+        restoreExpanded(treeModel, node->children(), expanded);
+    }
+}
+
+void FixtureManager::updateGroupsTree(Doc *doc, TreeListModel *treeModel, QString searchFilter,
+                                      int showFlags, const QList<SceneValue> &checkedChannels)
 {
     if (doc == nullptr || treeModel == nullptr)
         return;
 
-    QStringList uniNames = doc->inputOutputMap()->universeNames();
     QList<Fixture*> fixtureList = doc->fixtures();
 
-    treeModel->clear();
+    QHash<QString, bool> expanded;
+    saveExpanded(treeModel->children(), expanded);
 
-    if (showFlags & ShowCheckBoxes)
-        treeModel->setCheckable(true);
-    else
-        treeModel->setCheckable(false);
+    QStringList selectedKeys;
+    QList<QPair<int, quint32>> selectedItems;
+    for (const TreeListNode *node : treeModel->selectedNodes())
+    {
+        selectedKeys.append(treeNodeKey(node));
+        selectedItems.append({ node->type(), node->id() });
+    }
+
+    treeModel->beginUpdate();
+    treeModel->clear();
+    treeModel->setCheckable(showFlags & ShowCheckBoxes);
 
     if (showFlags & ShowGroups)
     {
@@ -1023,31 +1047,83 @@ void FixtureManager::updateGroupsTree(Doc *doc, TreeModel *treeModel, QString se
     // add the current universes as groups
     for (Fixture *fixture : fixtureList) // C++11
     {
-        if (fixture->universe() >= (quint32)uniNames.count())
-            continue;
-
-        QString universeName = uniNames.at(fixture->universe());
+        TreeListNode *universeNode = universeTreeNode(doc, treeModel, fixture->universe());
         int matchMask = 0;
 
-        addFixtureNode(doc, treeModel, fixture, universeName, fixture->universe(),
-                       matchMask, searchFilter, showFlags, checkedChannels);
+        if (universeNode != nullptr)
+            addFixtureNode(doc, treeModel, universeNode, fixture, matchMask, searchFilter, showFlags, checkedChannels);
     }
 
-    for (Universe *universe : doc->inputOutputMap()->universes())
+    // do not show universes without any (matching) fixture
+    const QList<TreeListNode *> firstLevel = treeModel->children();
+    for (TreeListNode *node : firstLevel)
+        if (node->type() == App::UniverseDragItem && node->children().isEmpty())
+            treeModel->removeNode(node);
+
+    // a search shows all the results
+    if (searchFilter.length() < SEARCH_MIN_CHARS)
+        restoreExpanded(treeModel, treeModel->children(), expanded);
+
+    QList<TreeListNode *> selection;
+    for (int i = 0; i < selectedKeys.count(); i++)
+        for (TreeListNode *node : treeModel->findNodes(selectedItems.at(i).first, selectedItems.at(i).second))
+            if (treeNodeKey(node) == selectedKeys.at(i))
+                selection.append(node);
+    treeModel->setSelection(selection);
+
+    treeModel->endUpdate();
+}
+
+void FixtureManager::updateFixtureTree()
+{
+    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter, m_treeShowFlags);
+    emit groupsTreeModelChanged();
+}
+
+QList<SceneValue> FixtureManager::treeNodeChannels(const Doc *doc, TreeListNode *node, bool sameType)
+{
+    QList<SceneValue> channels;
+
+    for (const TreeListNode *leaf : TreeListModel::leaves(node))
     {
-        // add also the Universe node data
-        QVariantList uniParams;
-        uniParams.append(QVariant::fromValue(universe)); // classRef
-        uniParams.append(App::UniverseDragItem); // type
-        uniParams.append(universe->id()); // id
-        uniParams.append(0); // subid
-        uniParams.append(0); // chIdx
-        uniParams.append(false); // inGroup
+        const Fixture *fixture = doc->fixture(FixtureUtils::itemFixtureID(leaf->id()));
+        if (leaf->type() != App::ChannelDragItem || fixture == nullptr)
+            continue;
 
-        treeModel->setPathData(universe->name(), uniParams);
+        const quint32 channel = leaf->value("chIdx").toUInt();
+        channels.append(SceneValue(fixture->id(), channel));
+
+        if (sameType == false)
+            continue;
+
+        for (const Fixture *destFixture : doc->fixtures())
+        {
+            if (destFixture != fixture && destFixture->fixtureDef() == fixture->fixtureDef() &&
+                destFixture->fixtureMode() == fixture->fixtureMode())
+                    channels.append(SceneValue(destFixture->id(), channel));
+        }
     }
 
-    //treeModel->printTree(); // enable for debug purposes
+    // the same channel can be in several places
+    std::sort(channels.begin(), channels.end());
+    channels.erase(std::unique(channels.begin(), channels.end()), channels.end());
+
+    return channels;
+}
+
+void FixtureManager::updateCheckedChannels(TreeListModel *treeModel, QList<SceneValue> channels)
+{
+    if (treeModel == nullptr)
+        return;
+
+    std::sort(channels.begin(), channels.end());
+
+    treeModel->updateChecked([&channels](const TreeListNode *node)
+    {
+        return node->type() == App::ChannelDragItem &&
+               std::binary_search(channels.begin(), channels.end(),
+                                  SceneValue(FixtureUtils::itemFixtureID(node->id()), node->value("chIdx").toUInt()));
+    });
 }
 
 QString FixtureManager::fixtureIcon(quint32 fixtureID)
@@ -1154,8 +1230,7 @@ bool FixtureManager::setFixtureModeIndex(quint32 itemID, int index)
     if (m_applyToSameType && linkedIndex == 0)
         m_isUpdating = false;
 
-    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter, m_treeShowFlags);
-    emit groupsTreeModelChanged();
+    updateFixtureTree();
     emit fixturesMapChanged();
 
     return true;
@@ -1169,44 +1244,6 @@ int FixtureManager::fixtureIDfromItemID(quint32 itemID)
 int FixtureManager::fixtureLinkedIndex(quint32 itemID)
 {
     return FixtureUtils::itemLinkedIndex(itemID);
-}
-
-void FixtureManager::updateLinkedFixtureNode(quint32 itemID, bool add)
-{
-    quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
-    quint16 headIndex = FixtureUtils::itemHeadIndex(itemID);
-    quint16 linkedIndex = FixtureUtils::itemLinkedIndex(itemID);
-    MonitorProperties *monProps = m_doc->monitorProperties();
-    QStringList uniNames = m_doc->inputOutputMap()->universeNames();
-
-    Fixture *fixture = m_doc->fixture(fixtureID);
-    if (fixture == nullptr)
-        return;
-
-    if (fixture->universe() >= (quint32)uniNames.count())
-        return;
-
-    QString universeName = uniNames.at(fixture->universe());
-    QString fixtureName = monProps->fixtureName(fixtureID, headIndex, linkedIndex);
-
-    if (add)
-    {
-        QVariantList fxParams;
-        fxParams.append(QVariant::fromValue(fixture)); // classRef
-        fxParams.append(App::FixtureDragItem); // type
-        fxParams.append(itemID); // id
-        fxParams.append(fixture->universe()); // subid
-        fxParams.append(0); // chIdx
-        fxParams.append(false); // inGroup
-        fxParams.append(monProps->fixtureFlags(fixture->id(), headIndex, linkedIndex));
-
-        m_fixtureTree->addItem(fixtureName, fxParams, universeName, 0);
-    }
-    else
-    {
-        QString path = QString("%1%2%3").arg(universeName).arg(TreeModel::separator()).arg(fixtureName);
-        m_fixtureTree->removeItem(path);
-    }
 }
 
 QString FixtureManager::channelIcon(quint32 fxID, quint32 chIdx)
@@ -1287,24 +1324,16 @@ void FixtureManager::slotFixtureAdded(quint32 id, QVector3D pos)
     // create the MonitorProperties
     emit newFixtureCreated(id, pos.x(), pos.y(), pos.z());
 
-    if (m_fixtureTree == nullptr)
-    {
-        updateGroupsTree(m_doc, m_fixtureTree);
-    }
-    else
-    {
-        Fixture *fixture = m_doc->fixture(id);
-        if (fixture == nullptr)
-            return;
+    Fixture *fixture = m_doc->fixture(id);
+    if (m_fixtureTree == nullptr || fixture == nullptr)
+        return;
 
-        QStringList uniNames = m_doc->inputOutputMap()->universeNames();
-        QString universeName = uniNames.at(fixture->universe());
-        int matchMask = 0;
+    TreeListNode *universeNode = universeTreeNode(m_doc, m_fixtureTree, fixture->universe());
+    if (universeNode == nullptr)
+        return;
 
-        addFixtureNode(m_doc, m_fixtureTree, fixture, universeName, -1, matchMask);
-
-        emit groupsTreeModelChanged();
-    }
+    int matchMask = 0;
+    addFixtureNode(m_doc, m_fixtureTree, universeNode, fixture, matchMask, m_searchFilter, m_treeShowFlags);
 }
 
 /*********************************************************************
@@ -1519,60 +1548,7 @@ void FixtureManager::addItemsToNewGroup(QList<quint32> itemIds)
     Tardis::instance()->enqueueAction(
         Tardis::FixtureGroupCreate, group->id(), QVariant(),
         Tardis::instance()->actionToByteArray(Tardis::FixtureGroupCreate, group->id()));
-    addFixtureGroupTreeNode(m_doc, m_fixtureTree, group, m_searchFilter);
-}
-
-void FixtureManager::updateFixtureGroup(quint32 groupID, quint32 itemID, int headIdx)
-{
-    FixtureGroup *group = m_doc->fixtureGroup(groupID);
-    if (group == nullptr)
-        return;
-
-    quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
-    Fixture *fixture = m_doc->fixture(fixtureID);
-    if (fixture == nullptr)
-        return;
-
-    QList<int> headsList;
-    if (headIdx != -1)
-    {
-        headsList << headIdx;
-    }
-    else
-    {
-        for (int i = 0; i < fixture->heads(); i++)
-            headsList << i;
-    }
-
-    QString fxPath = QString("%1%2%3").arg(group->name()).arg(TreeModel::separator()).arg(fixture->name());
-    TreeModelItem *fxItem = m_fixtureTree->itemAtPath(fxPath);
-
-    if (fxItem == nullptr)
-    {
-        QVariantList fxParams;
-        fxParams.append(QVariant::fromValue(fixture)); // classRef
-        fxParams.append(App::FixtureDragItem); // type
-        fxParams.append(itemID); // id
-        fxParams.append(group->id()); // subid
-        fxParams.append(0); // chIdx
-        fxParams.append(true); // inGroup
-
-        m_fixtureTree->addItem(fixture->name(), fxParams, group->name(), TreeModel::EmptyNode);
-    }
-
-    for (int hIdx : headsList)
-    {
-        QVariantList headParams;
-        headParams.append(QVariant::fromValue(fixture)); // classRef
-        headParams.append(App::HeadDragItem); // type
-        headParams.append(itemID); // id
-        headParams.append(group->id()); // subid
-        headParams.append(hIdx); // chIdx
-        headParams.append(true); // inGroup
-        m_fixtureTree->addItem(QString("%1 %2").arg(tr("Head")).arg(hIdx + 1, 3, 10, QChar('0')), headParams, fxPath);
-    }
-
-    //m_fixtureTree->printTree(); // enable for debug purposes
+    updateFixtureTree();
 }
 
 bool FixtureManager::renameFixtureGroup(quint32 groupID, QString newName)
@@ -1596,8 +1572,7 @@ bool FixtureManager::renameFixtureGroup(quint32 groupID, QString newName)
     group->setName(newName);
     Tardis::instance()->enqueueDataChange(Tardis::FixtureGroupSetData, groupID, previous);
 
-    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter);
-    emit groupsTreeModelChanged();
+    updateFixtureTree();
     return true;
 }
 
@@ -1613,8 +1588,7 @@ void FixtureManager::restoreFixtureGroup(quint32 groupID, QXmlStreamReader &xmlD
 
     group->copyFrom(&data);
 
-    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter);
-    emit groupsTreeModelChanged();
+    updateFixtureTree();
     emit fixtureGroupRestored(groupID);
 }
 
@@ -1625,13 +1599,15 @@ bool FixtureManager::deleteFixtureGroups(QVariantList IDList)
     for (QVariant id : IDList)
     {
         quint32 groupID = id.toUInt();
+        if (m_doc->fixtureGroup(groupID) == nullptr)
+            continue;
+
         Tardis::instance()->enqueueAction(Tardis::FixtureGroupDelete, groupID,
                                           Tardis::instance()->actionToByteArray(Tardis::FixtureGroupDelete, groupID),
                                           QVariant());
         m_doc->deleteFixtureGroup(groupID);
     }
-    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter);
-    emit groupsTreeModelChanged();
+    updateFixtureTree();
 
     return true;
 }
@@ -1641,9 +1617,8 @@ void FixtureManager::slotFixtureGroupAdded(quint32 id)
     if (m_doc->loadStatus() == Doc::Loading)
         return;
 
-    FixtureGroup *group = m_doc->fixtureGroup(id);
-    if (group != nullptr)
-        addFixtureGroupTreeNode(m_doc, m_fixtureTree, group, m_searchFilter);
+    if (m_doc->fixtureGroup(id) != nullptr)
+        updateFixtureTree();
 }
 
 /*********************************************************************
@@ -1882,7 +1857,7 @@ bool FixtureManager::addRGBPanel(QString name, qreal xPos, qreal yPos)
 
     m_fixtureList.clear();
     m_fixtureList = m_doc->fixtures();
-    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter);
+    updateFixtureTree();
     emit fixturesCountChanged();
     emit fixturesMapChanged();
 
@@ -2100,8 +2075,7 @@ int FixtureManager::pasteFromClipboard(QVariantList fixtureIDs)
         fxi->setID(fxi->id());
     }
 
-    updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter);
-    emit groupsTreeModelChanged();
+    updateFixtureTree();
     emit fixturesMapChanged();
 
     return 0;

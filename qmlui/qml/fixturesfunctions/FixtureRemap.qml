@@ -42,20 +42,8 @@ Rectangle
         onAccepted: close()
     }
 
-    readonly property real rowH: UISettings.listItemHeight
-    readonly property real canvasW: UISettings.bigItemHeight
-
-    // Expansion state maps: fxId → true = expanded.  Absent = collapsed.
-    property var srcExpanded: ({})
-    property var tgtExpanded: ({})
-    property var srcCanvasCache: ({ rows: {}, colors: {} })
-    property var tgtCanvasCache: ({ rows: {}, colors: {} })
-    property var tgtConnectedFixtures: ({})
-    property var tgtConnectedChannels: ({})
-    property var srcSelectedFixtures: ({})
-    property var srcSelectedUniverses: ({})
-    property int srcVisibleRows: 0
-    property int tgtVisibleRows: 0
+    /** The lines between the two trees. See FixtureRemapManager::connectionLines */
+    property var connectionLines: []
 
     // -------------------------------------------------------------------------
     // Helpers
@@ -64,18 +52,6 @@ Rectangle
     function hasSettings()
     {
         return false
-    }
-
-    function toggleExpanded(map, fxId)
-    {
-        var m = Object.assign({}, map)
-        m[fxId] = !m[fxId]
-        return m
-    }
-
-    function channelKey(fxId, chIdx)
-    {
-        return fxId + ":" + chIdx
     }
 
     function colorFromIcon(icon)
@@ -90,172 +66,24 @@ Rectangle
         return "#aaaaaa"
     }
 
-    function visibleRowCount(model, expandedMap)
+    function disconnectChannel(fixtureID, chIdx)
     {
-        var count = 0
-        for (var i = 0; i < model.length; i++)
-        {
-            var e = model[i]
-            if (e.isUniverse === true || e.isHeader === true || expandedMap[e.fxId] === true)
-                count++
-        }
-        return count
-    }
-
-    /** Precompute channel row centres and colours once per list state change.
-     *  This avoids rescanning the full source and target models for every
-     *  connection on each canvas repaint. */
-    function buildCanvasCache(listView, model, expandedMap)
-    {
-        var rows = {}
-        var colors = {}
-        var y = 0
-        var headerCentres = {}
-        var baseY = listView.y - listView.contentY
-
-        for (var i = 0; i < model.length; i++)
-        {
-            var e = model[i]
-
-            if (e.isUniverse === true)
-            {
-                y += rowH
-                continue
-            }
-
-            if (e.isHeader === true)
-            {
-                headerCentres[e.fxId] = baseY + y + rowH * 0.5
-                y += rowH
-                continue
-            }
-
-            var key = channelKey(e.fxId, e.chIdx)
-            var expanded = expandedMap[e.fxId] === true
-            rows[key] = expanded
-                    ? (baseY + y + rowH * 0.5)
-                    : (headerCentres[e.fxId] !== undefined ? headerCentres[e.fxId] : baseY + y)
-            colors[key] = colorFromIcon(e.chIcon || "")
-
-            if (expanded)
-                y += rowH
-        }
-
-        return { rows: rows, colors: colors }
-    }
-
-    function rebuildCanvasCaches()
-    {
-        srcCanvasCache = buildCanvasCache(srcList, fixtureRemapManager.sourceFixtures, srcExpanded)
-        tgtCanvasCache = buildCanvasCache(tgtList, fixtureRemapManager.targetFixtures, tgtExpanded)
-
-        bezierCanvas.requestPaint()
-    }
-
-    function rebuildConnectedFixtures()
-    {
-        var fixtures = {}
-        var channels = {}
+        // Find and remove the connection that targets this channel
         var conns = fixtureRemapManager.connections
         for (var i = 0; i < conns.length; i++)
         {
-            fixtures[conns[i].tgtFxId] = true
-            channels[channelKey(conns[i].tgtFxId, conns[i].tgtCh)] = true
+            if (conns[i].tgtFxId === fixtureID && conns[i].tgtCh === chIdx)
+            {
+                fixtureRemapManager.removeConnection(i)
+                break
+            }
         }
-        tgtConnectedFixtures = fixtures
-        tgtConnectedChannels = channels
     }
 
-    function rebuildSelectionState()
+    function updateLines()
     {
-        var fixtures = {}
-        var sel = fixtureRemapManager.selectedSourceFixtures
-        for (var i = 0; i < sel.length; i++)
-            fixtures[sel[i]] = true
-
-        // a universe is selected when all its fixtures are selected
-        var universes = {}
-        var model = fixtureRemapManager.sourceFixtures
-        for (var j = 0; j < model.length; j++)
-        {
-            var e = model[j]
-            if (e.isHeader !== true)
-                continue
-            if (universes[e.uniId] === undefined)
-                universes[e.uniId] = true
-            if (fixtures[e.fxId] !== true)
-                universes[e.uniId] = false
-        }
-
-        srcSelectedFixtures = fixtures
-        srcSelectedUniverses = universes
-    }
-
-    function rebuildScrollMetrics()
-    {
-        srcVisibleRows = visibleRowCount(fixtureRemapManager.sourceFixtures, srcExpanded)
-        tgtVisibleRows = visibleRowCount(fixtureRemapManager.targetFixtures, tgtExpanded)
-    }
-
-    function rebuildLayoutState()
-    {
-        rebuildScrollMetrics()
-        rebuildCanvasCaches()
-    }
-
-    function refreshConnectionsState()
-    {
-        rebuildConnectedFixtures()
+        connectionLines = fixtureRemapManager.connectionLines()
         bezierCanvas.requestPaint()
-    }
-
-    function computedContentHeight(visibleRows)
-    {
-        return visibleRows * rowH
-    }
-
-    function scrollbarSize(listView, visibleRows)
-    {
-        var contentH = computedContentHeight(visibleRows)
-        if (contentH <= 0 || contentH <= listView.height)
-            return 1.0
-        return Math.max(0.0, Math.min(1.0, listView.height / contentH))
-    }
-
-    function scrollbarPosition(listView, visibleRows)
-    {
-        var contentH = computedContentHeight(visibleRows)
-        var maxY = Math.max(0, contentH - listView.height)
-        if (maxY <= 0)
-            return 0.0
-
-        var size = scrollbarSize(listView, visibleRows)
-        var maxPos = Math.max(0.0, 1.0 - size)
-        if (maxPos <= 0)
-            return 0.0
-
-        return Math.max(0.0, Math.min(maxPos, (listView.contentY / maxY) * maxPos))
-    }
-
-    function applyScrollbarPosition(listView, visibleRows, position)
-    {
-        var contentH = computedContentHeight(visibleRows)
-        var maxY = Math.max(0, contentH - listView.height)
-        if (maxY <= 0)
-        {
-            listView.contentY = 0
-            return
-        }
-
-        var size = scrollbarSize(listView, visibleRows)
-        var maxPos = Math.max(0.0, 1.0 - size)
-        if (maxPos <= 0)
-        {
-            listView.contentY = 0
-            return
-        }
-
-        listView.contentY = Math.max(0, Math.min(maxY, (position / maxPos) * maxY))
     }
 
     // -------------------------------------------------------------------------
@@ -289,6 +117,20 @@ Rectangle
             }
 
             Item { Layout.fillWidth: true }
+
+            // replacement of the Ctrl key on touch screens
+            IconButton
+            {
+                height: toolbar.height - 4
+                width: height
+                visible: mainView.isAndroid || srcTree.touchMode || checked
+                bgColor: UISettings.bgMedium
+                faColor: checked ? "white" : "gray"
+                faSource: FontAwesome.fa_list_check
+                checkable: true
+                tooltip: qsTr("Select multiple items")
+                onToggled: srcTree.multiSelection = checked
+            }
 
             // Clone the selected source fixture into the target list and auto-connect
             IconButton
@@ -369,91 +211,20 @@ Rectangle
                 }
             }
 
-            ListView
+            CustomTreeView
             {
-                id: srcList
+                id: srcTree
                 anchors.top: srcHeader.bottom
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
-                anchors.leftMargin: srcScrollBar.visible ? UISettings.scrollBarWidth : 0
                 anchors.right: parent.right
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
+                leftScrollBar: true
+                iconBackground: true
 
-                model: fixtureRemapManager.sourceFixtures
-                contentHeight: computedContentHeight(srcVisibleRows)
-                cacheBuffer: 0
-                pixelAligned: true
+                model: fixtureRemapManager.sourceTreeModel
+                trailingDelegate: FixtureTreeExtras { }
 
-                onContentYChanged: rebuildCanvasCaches()
-
-                delegate: RemapRowDelegate
-                {
-                    width: srcList.width
-                    height: (modelData.isUniverse || modelData.isHeader || srcExpanded[modelData.fxId] === true)
-                            ? rowH : 0
-                    rowData: modelData
-                    isExpanded: srcExpanded[modelData.fxId] === true
-                    isSelectedFixture: modelData.isHeader &&
-                                       srcSelectedFixtures[modelData.fxId] === true
-                    isSelectedUniverse: modelData.isUniverse &&
-                                        srcSelectedUniverses[modelData.uniId] === true
-                    isPending: !modelData.isHeader && !modelData.isUniverse &&
-                               fixtureRemapManager.pendingSourceFxId === modelData.fxId &&
-                               fixtureRemapManager.pendingSourceCh  === modelData.chIdx
-
-                    // Click on fixture header: select as remap source
-                    // (Shift = range, Ctrl = toggle)
-                    onHeaderClicked: (fxId, modifiers) =>
-                    {
-                        fixtureRemapManager.selectSourceFixture(fxId, modifiers)
-                    }
-
-                    // Click on universe row: select all its fixtures
-                    // (Shift/Ctrl = add to/remove from selection)
-                    onUniverseClicked: (uniId, modifiers) =>
-                    {
-                        fixtureRemapManager.selectSourceUniverse(uniId, modifiers)
-                    }
-
-                    // Chevron click: expand / collapse channels
-                    onHeaderExpandToggled: (fxId) =>
-                    {
-                        srcExpanded = toggleExpanded(srcExpanded, fxId)
-                        rebuildLayoutState()
-                    }
-
-                    onChannelClicked: (fxId, chIdx) =>
-                    {
-                        if (fixtureRemapManager.pendingSourceFxId === fxId &&
-                            fixtureRemapManager.pendingSourceCh   === chIdx)
-                            fixtureRemapManager.setPendingSource(-1, -1)  // deselect
-                        else
-                            fixtureRemapManager.setPendingSource(fxId, chIdx)
-                    }
-                }
-            }
-
-            CustomScrollBar
-            {
-                id: srcScrollBar
-                parent: srcPanel
-                x: 0
-                y: srcList.y
-                height: srcList.height
-                size: scrollbarSize(srcList, srcVisibleRows)
-
-                Binding on position
-                {
-                    when: !srcScrollBar.pressed
-                    value: scrollbarPosition(srcList, srcVisibleRows)
-                }
-
-                onPositionChanged:
-                {
-                    if (pressed)
-                        applyScrollbarPosition(srcList, srcVisibleRows, position)
-                }
+                onScrollPosChanged: bezierCanvas.requestPaint()
             }
         }
 
@@ -461,48 +232,48 @@ Rectangle
         Canvas
         {
             id: bezierCanvas
-            Layout.preferredWidth: canvasW
+            Layout.preferredWidth: UISettings.bigItemHeight
             Layout.fillHeight: true
             //renderStrategy: Canvas.Threaded
 
             Connections
             {
                 target: fixtureRemapManager
-                function onConnectionsChanged()     { refreshConnectionsState() }
-                function onSourceFixturesChanged()  { rebuildConnectedFixtures(); rebuildSelectionState(); rebuildLayoutState() }
-                function onPendingSourceChanged()   { rebuildSelectionState() }
-                function onTargetFixturesChanged()  { rebuildConnectedFixtures(); rebuildLayoutState() }
+                function onConnectionsChanged()     { Qt.callLater(updateLines) }
                 function onRemapApplied()           { fixtureAndFunctions.currentViewQML = previousView }
             }
+
+            component RowsConnections: Connections
+            {
+                function onModelReset()     { Qt.callLater(updateLines) }
+                function onRowsInserted()   { Qt.callLater(updateLines) }
+                function onRowsRemoved()    { Qt.callLater(updateLines) }
+            }
+
+            RowsConnections { target: srcTree.model }
+            RowsConnections { target: tgtTree.model }
 
             onPaint:
             {
                 var ctx = getContext("2d")
                 ctx.clearRect(0, 0, width, height)
+                ctx.lineWidth = 1.5
 
-                var conns = fixtureRemapManager.connections
-                var srcRows = srcCanvasCache.rows || {}
-                var tgtRows = tgtCanvasCache.rows || {}
-                var srcColors = srcCanvasCache.colors || {}
-
-                for (var i = 0; i < conns.length; i++)
+                for (var i = 0; i < connectionLines.length; i++)
                 {
-                    var c = conns[i]
-                    var sy = srcRows[channelKey(c.srcFxId, c.srcCh)]
-                    var ty = tgtRows[channelKey(c.tgtFxId, c.tgtCh)]
+                    var line = connectionLines[i]
+                    var sy = srcTree.y + (line.source + 0.5) * srcTree.rowHeight - srcTree.scrollPos
+                    var ty = tgtTree.y + (line.target + 0.5) * tgtTree.rowHeight - tgtTree.scrollPos
 
-                    if (sy === undefined || ty === undefined)
-                        continue
                     if ((sy < 0 || sy > height) && (ty < 0 || ty > height))
                         continue
 
                     ctx.beginPath()
-                    ctx.strokeStyle = srcColors[channelKey(c.srcFxId, c.srcCh)] || "#aaaaaa"
-                    ctx.lineWidth = 1.5
+                    ctx.strokeStyle = colorFromIcon(line.icon)
                     ctx.moveTo(0, sy)
-                    ctx.bezierCurveTo(canvasW * 0.4, sy,
-                                      canvasW * 0.6, ty,
-                                      canvasW, ty)
+                    ctx.bezierCurveTo(width * 0.4, sy,
+                                      width * 0.6, ty,
+                                      width, ty)
                     ctx.stroke()
                 }
             }
@@ -532,28 +303,82 @@ Rectangle
                 }
             }
 
-            ListView
+            CustomTreeView
             {
-                id: tgtList
+                id: tgtTree
                 anchors.top: tgtHeader.bottom
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.rightMargin: tgtScrollBar.visible ? UISettings.scrollBarWidth : 0
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
+                iconBackground: true
 
-                model: fixtureRemapManager.targetFixtures
-                contentHeight: computedContentHeight(tgtVisibleRows)
-                cacheBuffer: 0
-                pixelAligned: true
+                model: fixtureRemapManager.targetTreeModel
+                onScrollPosChanged: bezierCanvas.requestPaint()
 
-                onContentYChanged: rebuildCanvasCaches()
+                // Connect the items selected in the source tree. Fixtures get connected
+                // to the clicked one and to those following it, channels likewise
+                onItemClicked: (node) =>
+                {
+                    var fixtureID = fixtureManager.fixtureIDfromItemID(node.nodeID)
+
+                    if (node.type === App.FixtureDragItem)
+                        fixtureRemapManager.connectFixtureToFixture(fixtureID)
+                    else if (node.type === App.ChannelDragItem)
+                        fixtureRemapManager.connectToTarget(fixtureID, node.nodeData.chIdx)
+                }
+
+                trailingDelegate:
+                    Row
+                    {
+                        id: targetExtras
+                        height: UISettings.listItemHeight
+
+                        readonly property int fixtureID: parent ? fixtureManager.fixtureIDfromItemID(parent.nodeID) : -1
+                        readonly property var nodeData: parent && parent.nodeData ? parent.nodeData : ({})
+                        readonly property bool isFixture: parent ? parent.nodeType === App.FixtureDragItem : false
+
+                        RobotoText
+                        {
+                            visible: label !== ""
+                            height: parent.height
+                            rightMargin: 4
+                            label: targetExtras.nodeData.address || ""
+                        }
+
+                        IconButton
+                        {
+                            visible: targetExtras.nodeData.connected === true
+                            width: height
+                            height: parent.height - 2
+                            faSource: FontAwesome.fa_link_slash
+                            faColor: "yellow"
+                            tooltip: targetExtras.isFixture ? qsTr("Remove all connections for this fixture")
+                                                            : qsTr("Remove connection for this channel")
+                            onClicked:
+                            {
+                                if (targetExtras.isFixture)
+                                    fixtureRemapManager.removeConnectionsForFixture(targetExtras.fixtureID)
+                                else
+                                    disconnectChannel(targetExtras.fixtureID, targetExtras.nodeData.chIdx)
+                            }
+                        }
+
+                        IconButton
+                        {
+                            visible: targetExtras.isFixture
+                            width: height
+                            height: parent.height - 2
+                            faSource: FontAwesome.fa_trash_can
+                            faColor: "darkred"
+                            tooltip: qsTr("Remove this target fixture")
+                            onClicked: fixtureRemapManager.removeTargetFixture(targetExtras.fixtureID)
+                        }
+                    }
 
                 // Drop hint when list is empty
                 Rectangle
                 {
-                    visible: fixtureRemapManager.targetFixtures.length === 0
+                    visible: tgtTree.count === 0
                     anchors.fill: parent
                     color: "transparent"
                     border.color: tgtDropArea.containsDrag
@@ -586,65 +411,6 @@ Rectangle
                         }
                     }
                 }
-
-                delegate: RemapRowDelegate
-                {
-                    width: tgtList.width
-                    height: (modelData.isUniverse || modelData.isHeader || tgtExpanded[modelData.fxId] === true)
-                            ? rowH : 0
-                    rowData: modelData
-                    isTarget: true
-                    isExpanded: tgtExpanded[modelData.fxId] === true
-                    isPending: false
-                    hasConnections: modelData.isHeader &&
-                                    tgtConnectedFixtures[modelData.fxId] === true
-                    isChannelConnected: !modelData.isHeader && !modelData.isUniverse &&
-                                        tgtConnectedChannels[channelKey(modelData.fxId, modelData.chIdx)] === true
-
-                    // Single click on target fixture header:
-                    // if source fixtures are selected → fixture-to-fixture auto-connect,
-                    // starting from this fixture and following the list order
-                    onHeaderClicked: (fxId) =>
-                    {
-                        if (fixtureRemapManager.hasPendingSource)
-                            fixtureRemapManager.connectFixtureToFixture(fxId)
-                    }
-
-                    onHeaderExpandToggled: (fxId) =>
-                    {
-                        tgtExpanded = toggleExpanded(tgtExpanded, fxId)
-                        rebuildLayoutState()
-                    }
-
-                    onChannelClicked: (fxId, chIdx) =>
-                    {
-                        fixtureRemapManager.connectToTarget(fxId, chIdx)
-                    }
-
-                    onDisconnectClicked: (fxId) =>
-                    {
-                        fixtureRemapManager.removeConnectionsForFixture(fxId)
-                    }
-
-                    onDisconnectChannelClicked: (fxId, chIdx) =>
-                    {
-                        // Find and remove the connection that targets this channel
-                        var conns = fixtureRemapManager.connections
-                        for (var i = 0; i < conns.length; i++)
-                        {
-                            if (conns[i].tgtFxId === fxId && conns[i].tgtCh === chIdx)
-                            {
-                                fixtureRemapManager.removeConnection(i)
-                                break
-                            }
-                        }
-                    }
-
-                    onRemoveClicked: (fxId) =>
-                    {
-                        fixtureRemapManager.removeTargetFixture(fxId)
-                    }
-                }
             }
 
             DropArea
@@ -674,35 +440,8 @@ Rectangle
                     }
                 }
             }
-
-            CustomScrollBar
-            {
-                id: tgtScrollBar
-                parent: tgtPanel
-                x: tgtPanel.width - width
-                y: tgtList.y
-                height: tgtList.height
-                size: scrollbarSize(tgtList, tgtVisibleRows)
-
-                Binding on position
-                {
-                    when: !tgtScrollBar.pressed
-                    value: scrollbarPosition(tgtList, tgtVisibleRows)
-                }
-
-                onPositionChanged:
-                {
-                    if (pressed)
-                        applyScrollbarPosition(tgtList, tgtVisibleRows, position)
-                }
-            }
         }
     }
 
-    Component.onCompleted:
-    {
-        rebuildLayoutState()
-        rebuildConnectedFixtures()
-        rebuildSelectionState()
-    }
+    Component.onCompleted: updateLines()
 }

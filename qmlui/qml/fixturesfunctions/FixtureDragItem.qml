@@ -80,5 +80,6 @@ Item
         color: UISettings.bgMedium
     }
 
-    Drag.active: fxMouseArea.drag.active
+    // the item to drag around is created, and added to the main view, when a drag starts
+    Drag.active: parent !== null
 }

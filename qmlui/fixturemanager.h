@@ -28,12 +28,12 @@
 #include <QDir>
 
 #include "scenevalue.h"
-#include "treemodelitem.h"
 #include "colorfilters.h"
 
 class Doc;
 class Fixture;
-class TreeModel;
+class TreeListModel;
+class TreeListNode;
 class FixtureGroup;
 class QXmlStreamReader;
 class MonitorProperties;
@@ -172,7 +172,7 @@ public:
     /** Delete some existing Fixtures with IDs provided by $IDList */
     Q_INVOKABLE bool deleteFixtures(QVariantList IDList);
 
-    Q_INVOKABLE bool deleteFixtureInGroup(quint32 groupID, quint32 itemID, QString path);
+    Q_INVOKABLE bool deleteFixtureInGroup(quint32 groupID, quint32 itemID);
 
     /** Rename the Fixture with the provided $itemID to $newName */
     Q_INVOKABLE bool renameFixture(quint32 itemID, QString newName);
@@ -192,20 +192,28 @@ public:
 
     Q_INVOKABLE void setItemRoleData(int itemID, int index, QString role, QVariant value);
 
-    void setItemRoleData(int itemID, QVariant value, int role);
+    /** Reflect in the fixture tree a selection made elsewhere.
+     *  If $headIndex is not -1, only that head has been selected */
+    void setItemSelected(quint32 itemID, int headIndex, bool selected);
 
-    static void addFixtureNode(Doc *doc, TreeModel *treeModel, Fixture *fixture, QString basePath, quint32 nodeSubID,
-                               int &matchMask, QString searchFilter = QString(), int showFlags = ShowGroups | ShowLinked | ShowHeads,
-                               QList<SceneValue> checkedChannels = QList<SceneValue>());
+    /** Get the Universe/FixtureGroup/Fixture of a tree item, or an invalid value if it no longer exists */
+    Q_INVOKABLE QVariant itemReference(int type, quint32 itemID) const;
 
-    static void addFixtureGroupTreeNode(Doc *doc, TreeModel *treeModel, FixtureGroup *group,
-                                        QString searchFilter = QString(), int showFlags = ShowGroups | ShowLinked | ShowHeads,
-                                        QList<SceneValue> checkedChannels = QList<SceneValue>());
-
-    /** Update the tree of groups/fixtures/channels */
-    static void updateGroupsTree(Doc *doc, TreeModel *treeModel, QString searchFilter = QString(),
+    /** Update the tree of groups/fixtures/channels.
+     *  Expanded and selected items are preserved */
+    static void updateGroupsTree(Doc *doc, TreeListModel *treeModel, QString searchFilter = QString(),
                                  int showFlags = ShowGroups | ShowLinked | ShowHeads,
-                                 QList<SceneValue> checkedChannels = QList<SceneValue>());
+                                 const QList<SceneValue> &checkedChannels = QList<SceneValue>());
+
+    /** Same as above, for the tree of this class */
+    Q_INVOKABLE void updateFixtureTree();
+
+    /** Get all the channels below $node. If $sameType is true, include
+     *  also the same channels of the other fixtures of the same type and mode */
+    static QList<SceneValue> treeNodeChannels(const Doc *doc, TreeListNode *node, bool sameType);
+
+    /** Check only the given $channels of a tree */
+    static void updateCheckedChannels(TreeListModel *treeModel, QList<SceneValue> channels);
 
     /** Return the type as string of the Fixture with ID $fixtureID */
     Q_INVOKABLE QString fixtureIcon(quint32 fixtureID);
@@ -223,9 +231,6 @@ public:
 
     /** Return the linked index of the provided $itemID */
     Q_INVOKABLE int fixtureLinkedIndex(quint32 itemID);
-
-    /** Add/Remove a linked fixture node */
-    void updateLinkedFixtureNode(quint32 itemID, bool add);
 
     /** Generic helper to retrieve a channel icon resource as string, from
      *  the provided Fixture ID $fxID and channel index $chIdx */
@@ -265,6 +270,19 @@ private:
     /** Comparison method to sort a Fixture list by DMX address */
     static bool compareFixtures(const Fixture *left, const Fixture *right);
 
+    /** Helpers of updateGroupsTree */
+    static void addFixtureNode(Doc *doc, TreeListModel *treeModel, TreeListNode *parent, Fixture *fixture,
+                               int &matchMask, QString searchFilter, int showFlags,
+                               const QList<SceneValue> &checkedChannels = QList<SceneValue>());
+    static void addHeadNode(TreeListModel *treeModel, TreeListNode *parent, const Fixture *fixture,
+                            int headIndex, int linkedIndex);
+    static void addFixtureGroupTreeNode(Doc *doc, TreeListModel *treeModel, FixtureGroup *group,
+                                        QString searchFilter, int showFlags,
+                                        const QList<SceneValue> &checkedChannels);
+
+    /** Get the tree item of a universe. It gets created if missing */
+    static TreeListNode *universeTreeNode(Doc *doc, TreeListModel *treeModel, quint32 universe);
+
     /** Remove the given fixtures from Scenes, Sequences, EFXs and Fixture
      *  Groups, recording each removal so that it can be undone */
     void removeFixtureReferences(const QList<quint32> &fxIDs);
@@ -273,7 +291,7 @@ private:
     /** List of the current Fixture references in Doc */
     QList<Fixture *> m_fixtureList;
     /** Data model used by the QML UI to represent groups/fixtures/channels */
-    TreeModel *m_fixtureTree;
+    TreeListModel *m_fixtureTree;
     /** Current flags being used for filling the tree data */
     int m_treeShowFlags;
     /** Flag to apply property edits to fixtures of the same type and mode */
@@ -287,8 +305,6 @@ private:
 public:
     /** Add a list of fixture item IDs to a new fixture group */
     void addItemsToNewGroup(QList<quint32> itemIds);
-
-    Q_INVOKABLE void updateFixtureGroup(quint32 groupID, quint32 itemID, int headIdx);
 
     Q_INVOKABLE bool renameFixtureGroup(quint32 groupID, QString newName);
 

@@ -26,7 +26,7 @@
 #include <QObject>
 
 #include "scenevalue.h"
-#include "treemodel.h"
+#include "treelistmodel.h"
 
 class Doc;
 class Function;
@@ -117,7 +117,7 @@ public:
     Q_INVOKABLE Function *getFunction(quint32 id);
 
     /** Return the associated qrc icon resource for the specified Function $type */
-    Q_INVOKABLE QString functionIcon(int type);
+    Q_INVOKABLE static QString functionIcon(int type);
 
     Q_INVOKABLE QString functionPath(quint32 id);
 
@@ -157,7 +157,7 @@ public:
     /** Delete the list of Function IDs in $IDList. This happens AFTER a popup confirmation */
     Q_INVOKABLE void deleteFunctions(QVariantList IDList);
 
-    /** Move the currently selected Function to the specified $newPath */
+    /** Move the currently selected Functions and folders to the specified $newPath */
     Q_INVOKABLE void moveFunctions(QString newPath);
 
     /** Clone the currently selected Functions */
@@ -185,6 +185,9 @@ public:
      *  a progress number following $newName */
     Q_INVOKABLE bool renameSelectedItems(QString newName, bool numbering, int startNumber, int digits);
 
+    /** Rename the Function with ID $fID. Returns false if the name is already taken */
+    Q_INVOKABLE bool renameFunction(quint32 fID, QString newName);
+
     /** Returns the number of the currently selected Functions */
     int selectedFunctionCount() const;
 
@@ -210,7 +213,11 @@ protected:
      *  so that it can be undone */
     void removeFunctionReferences(quint32 fid);
     void clearTree();
-    void moveFunction(quint32 fID, QString newPath);
+    /** Change the path of $function, so that it can be undone */
+    void setFunctionPath(Function *function, const QString &path);
+    /** Select the given tree items and make them visible */
+    void selectNodes(const QList<TreeListNode *> &nodes);
+    void collectExpandedPaths(const TreeListNode *parent);
     void storeExpandedPaths();
     void restoreExpandedPaths();
 
@@ -236,9 +243,11 @@ public slots:
     void slotDocLoaded();
     void slotFunctionAdded(quint32 fid);
 
-    /** Register the tree item of the Function with ID $fid under its new
-     *  name, when the Function has been renamed outside this manager */
+    /** Update the name of the tree item of the Function with ID $fid */
     void slotFunctionNameChanged(quint32 fid);
+
+protected slots:
+    void slotTreeSelectionChanged();
 
 private:
     /** Reference of the QML view */
@@ -246,7 +255,7 @@ private:
     /** Reference of the project workspace */
     Doc *m_doc;
     /** Reference to the Functions tree model */
-    TreeModel *m_functionTree;
+    TreeListModel *m_functionTree;
     /** Flag that hold if Functions preview is enabled or not */
     bool m_previewEnabled;
 
@@ -254,7 +263,7 @@ private:
      *  channel values is enabled or not */
     bool m_scenePreviewEnabled;
 
-    /** List of the Function IDs currently selected
+    /** List of the Function IDs currently selected in the tree
      *  and previewed, if preview is enabled */
     QVariantList m_selectedIDList;
 
@@ -272,14 +281,12 @@ private:
      * Folders
      *********************************************************************/
 public:
-    /** Select a folder with the given $path */
-    Q_INVOKABLE void selectFolder(QString path, bool multiSelection);
-
     /** Return the number of currently selected folders */
     int selectedFolderCount() const;
 
-    /** Change the path of an existing folder and all its children */
-    Q_INVOKABLE void setFolderPath(QString oldAbsPath, QString newPath, bool isRelative);
+    /** Rename the folder with the given $path.
+     *  Returns false if the name is already taken by another folder */
+    Q_INVOKABLE bool renameFolder(QString path, QString newName);
 
     /** Create an empty folder with path starting from the currently
      *  selected item */
@@ -293,10 +300,25 @@ signals:
     void selectedFolderCountChanged(int count);
 
 private:
-    /** List of the folder paths that don't include any Function yet */
+    QList<TreeListNode *> selectedFolders() const;
+
+    /** Get the tree item of the folder with the given $path, where folders
+     *  are separated by '/'. Returns nullptr for an empty path */
+    TreeListNode *folderNode(const QString &path, bool create);
+
+    /** Update the path of all the Functions and folders in $oldPath */
+    void updateFolderPath(const QString &oldPath, const QString &newPath);
+
+    /** Move $folder into $target, or to the first level if nullptr */
+    void moveFolder(TreeListNode *folder, TreeListNode *target);
+
+    /** Move all the tree items in $folder to $target and remove $folder */
+    void mergeFolder(TreeListNode *folder, TreeListNode *target);
+
+private:
+    /** List of the folders created by the user. Folders are not saved in a
+     *  project, so this is the only reference to those without any Function */
     QStringList m_emptyFolderList;
-    /** List of the folders currently selected */
-    QStringList m_selectedFolderList;
     /** List of the expanded folder paths to restore after tree rebuild */
     QStringList m_expandedPaths;
     /** Path of the currently edited Function, used to keep its folders expanded */

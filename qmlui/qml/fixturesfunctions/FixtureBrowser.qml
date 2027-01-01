@@ -22,6 +22,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 
 import org.qlcplus.classes 1.0
+import "FixtureDrag.js" as FxDragJS
 import "."
 
 Rectangle
@@ -58,6 +59,16 @@ Rectangle
             })
         }
         importFileDialog.open()
+    }
+
+    /** Select a $model of the current manufacturer, and show its properties.
+      * With an empty $model, nothing is selected */
+    function selectModel(model)
+    {
+        fixtureBrowser.selectedModel = model
+        panelPropsRect.visible = model === "Generic RGB Panel"
+        fxPropsRect.visible = model !== "" && !panelPropsRect.visible
+        editButton.enabled = model !== ""
     }
 
     function showImportResult(message)
@@ -346,18 +357,7 @@ Rectangle
                         if (type === App.Clicked)
                         {
                             modelsList.currentIndex = index
-                            fixtureBrowser.selectedModel = modelData
-                            if (modelData == "Generic RGB Panel")
-                            {
-                                fxPropsRect.visible = false
-                                panelPropsRect.visible = true
-                            }
-                            else
-                            {
-                                panelPropsRect.visible = false
-                                fxPropsRect.visible = true
-                            }
-                            editButton.enabled = true
+                            browserRoot.selectModel(modelData)
                         }
                     }
                     onOverlappingEvent: errorPopup.open()
@@ -366,74 +366,86 @@ Rectangle
         }
     }
 
-    Flickable
+    CustomTreeView
     {
-        id: searchRect
-        clip: true
-        visible: fixtureBrowser.searchFilter.length >= 3 ? true : false
-        boundsBehavior: Flickable.StopAtBounds
-
-        contentHeight: searchColumn.height
+        id: searchTree
+        visible: fixtureBrowser.searchFilter.length >= 3
 
         width: parent.width
-        height: parent.height - toolBar.height - (fxPropsRect.visible ? fxPropsRect.height : 0) - 12
+        height: parent.height - toolBar.height - (fxPropsRect.visible ? fxPropsRect.height : 0) -
+                (panelPropsRect.visible ? panelPropsRect.height : 0) - 12
         anchors.top: toolBar.bottom
         anchors.margins: 6
+        singleSelection: true
 
-        Column
-        {
-            id: searchColumn
-            width: parent.width
+        model: fixtureBrowser.searchTreeModel
 
-            Repeater
+        // user fixture symbol
+        trailingDelegate:
+            Text
             {
-                id: searchListView
-                anchors.fill: parent
-                z: 4
-                model: fixtureBrowser.searchTreeModel
-                delegate:
-                    Component
-                    {
-                        Loader
-                        {
-                            width: searchListView.width
-                            source: hasChildren ? "qrc:/TreeNodeDelegate.qml" : "qrc:/FixtureBrowserDelegate.qml"
-                            onLoaded:
-                            {
-                                if (hasChildren)
-                                {
-                                    item.textLabel = label
-                                    item.nodePath = path
-                                    item.itemIcon = ""
-                                    item.isExpanded = true
-                                    item.childrenDelegate = "qrc:/FixtureBrowserDelegate.qml"
-                                    item.nodeChildren = childrenModel
-                                }
-                            }
-                            Connections
-                            {
-                                target: item
-                                function onMouseEvent(type, iID, iType, qItem, mouseMods)
-                                {
-                                    if (type === App.Clicked)
-                                    {
-                                        console.log("Item clicked with path: " + item.nodePath + "/" + qItem.textLabel)
-                                        model.isSelected = 2
-                                        qItem.manufacturer = item.nodePath
-                                        fixtureBrowser.selectedManufacturer = qItem.manufacturer
-                                        fixtureBrowser.selectedModel = qItem.textLabel
-                                        fxPropsRect.visible = true
-                                        editButton.enabled = true
-                                    }
-                                }
-                            }
-                        }
-                    }
-            } // end of Repeater
-        } // end of Column
+                visible: parent !== null && parent.nodeType === App.FixtureDragItem &&
+                         fixtureBrowser.isUserDefinition(parent.nodeData.manufacturer, parent.nodeLabel)
+                height: UISettings.listItemHeight
+                rightPadding: 5
+                verticalAlignment: Text.AlignVCenter
+                color: UISettings.fgMain
+                font.family: UISettings.fontAwesomeFontName
+                font.pixelSize: height - 5
+                text: FontAwesome.fa_user
+            }
 
-        ScrollBar.vertical: CustomScrollBar { }
-    } // end of Flickable
+        function selectNode(node)
+        {
+            if (!node.isContainer)
+                fixtureBrowser.selectedManufacturer = node.nodeData.manufacturer
+            browserRoot.selectModel(node.isContainer ? "" : node.label)
+        }
+
+        onUserSelection: (node) => selectNode(node)
+
+        // as for the models list, FixtureDrag.js takes care of the item to drag.
+        // This one only follows the cursor
+        dragItem:
+            Item
+            {
+                id: fxDraggableItem
+
+                property bool active: false
+                property int modifiers: 0
+
+                function updateDrag()
+                {
+                    // at the end of a drag, the item goes back to the tree
+                    if (active && parent === mainView)
+                        FxDragJS.handleDrag({ x: searchTree.rowHeight / 2, y: searchTree.rowHeight / 2 })
+                }
+
+                onXChanged: updateDrag()
+                onYChanged: updateDrag()
+            }
+
+        onDragStarted: (node) =>
+        {
+            if (node.isContainer)
+                return
+
+            selectNode(node)
+            FxDragJS.initProperties()
+            fxDraggableItem.active = true
+            fxDraggableItem.updateDrag()
+        }
+
+        onDragActiveChanged:
+        {
+            if (dragActive || !fxDraggableItem.active)
+                return
+
+            fxDraggableItem.active = false
+            if (FxDragJS.endDrag(null) === false)
+                errorPopup.open()
+        }
+    }
 
     FixtureProperties
     {

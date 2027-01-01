@@ -21,7 +21,7 @@
 #define VCAUDIOTRIGGER_H
 
 #include "vcwidget.h"
-#include "treemodel.h"
+#include "treelistmodel.h"
 #include "dmxsource.h"
 
 #define KXMLQLCVCAudioTriggers QStringLiteral("AudioTriggers")
@@ -202,21 +202,19 @@ public:
 private:
     void updateFixtureTree();
 
-    /** Recursive method to check/uncheck channels for fixtures of the same type */
-    void checkFixtureTree(TreeModel *tree, Fixture *sourceFixture, quint32 channelIndex, bool checked);
-
 protected slots:
-    void slotTreeDataChanged(TreeModelItem *item, int role, const QVariant &value);
+    /** The user has checked/unchecked an item of the fixture tree */
+    void slotTreeNodeToggled(TreeListNode *node, bool checked);
 
 private:
     /** Data model used by the QML UI to represent groups/fixtures/channels */
-    TreeModel *m_fixtureTree;
+    TreeListModel *m_fixtureTree;
     /** A string to filter the displayed tree items */
     QString m_searchFilter;
 
     /** Flag to apply a channel selection to all
      *  the fixtures of the same type */
-    bool m_applyToSameType, m_isUpdating;
+    bool m_applyToSameType;
 
     /*********************************************************************
      * External input

@@ -20,6 +20,5 @@ MenuBarEntry 0.1 ../MenuBarEntry.qml
 QLCPlusFader 0.1 ../QLCPlusFader.qml
 RobotoText 0.1 ../RobotoText.qml
 SidePanel 0.1 ../SidePanel.qml
-TreeNodeDelegate 0.1 ../TreeNodeDelegate.qml
 WindowLoader 0.1 ../WindowLoader.qml
 

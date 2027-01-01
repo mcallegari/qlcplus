@@ -121,14 +121,28 @@ void ContextManager::unregisterContext(QString name)
  * FixtureManager: the fixture tree models are left empty
  *****************************************************************************/
 
-void FixtureManager::updateGroupsTree(Doc *doc, TreeModel *treeModel, QString searchFilter,
-                                      int showFlags, QList<SceneValue> checkedChannels)
+void FixtureManager::updateGroupsTree(Doc *doc, TreeListModel *treeModel, QString searchFilter,
+                                      int showFlags, const QList<SceneValue> &checkedChannels)
 {
     Q_UNUSED(doc)
     Q_UNUSED(treeModel)
     Q_UNUSED(searchFilter)
     Q_UNUSED(showFlags)
     Q_UNUSED(checkedChannels)
+}
+
+QList<SceneValue> FixtureManager::treeNodeChannels(const Doc *doc, TreeListNode *node, bool sameType)
+{
+    Q_UNUSED(doc)
+    Q_UNUSED(node)
+    Q_UNUSED(sameType)
+    return QList<SceneValue>();
+}
+
+void FixtureManager::updateCheckedChannels(TreeListModel *treeModel, QList<SceneValue> channels)
+{
+    Q_UNUSED(treeModel)
+    Q_UNUSED(channels)
 }
 
 /*****************************************************************************

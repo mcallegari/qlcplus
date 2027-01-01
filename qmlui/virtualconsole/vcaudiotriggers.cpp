@@ -25,7 +25,6 @@
 #include "vcaudiotriggers.h"
 #include "fixturemanager.h"
 #include "virtualconsole.h"
-#include "treemodelitem.h"
 #include "fixtureutils.h"
 #include "audiocapture.h"
 #include "genericfader.h"
@@ -66,7 +65,6 @@ VCAudioTriggers::VCAudioTriggers(Doc *doc, VirtualConsole *vc, QObject *parent)
     , m_fixtureTree(nullptr)
     , m_searchFilter(QString())
     , m_applyToSameType(false)
-    , m_isUpdating(false)
 {
     setType(VCWidget::AudioTriggersWidget);
 
@@ -686,7 +684,6 @@ void VCAudioTriggers::updateFixtureTree()
     if (m_fixtureTree == nullptr || m_selectedBar < 0 || m_selectedBar >= m_spectrumBars.count())
         return;
 
-    m_fixtureTree->clear();
     FixtureManager::updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter,
                                      FixtureManager::ShowCheckBoxes | FixtureManager::ShowGroups | FixtureManager::ShowChannels,
                                      m_spectrumBars[m_selectedBar].m_dmxChannels);
@@ -699,16 +696,11 @@ QVariant VCAudioTriggers::groupsTreeModel()
 
     if (m_fixtureTree == nullptr)
     {
-        m_fixtureTree = new TreeModel(this);
+        m_fixtureTree = new TreeListModel(this);
         QQmlEngine::setObjectOwnership(m_fixtureTree, QQmlEngine::CppOwnership);
-        QStringList treeColumns;
-        treeColumns << "classRef" << "type" << "id" << "subid" << "chIdx" << "inGroup";
-        m_fixtureTree->setColumnNames(treeColumns);
-        m_fixtureTree->enableSorting(false);
         updateFixtureTree();
 
-        connect(m_fixtureTree, SIGNAL(roleChanged(TreeModelItem*,int,const QVariant&)),
-                this, SLOT(slotTreeDataChanged(TreeModelItem*,int,const QVariant&)));
+        connect(m_fixtureTree, &TreeListModel::nodeToggled, this, &VCAudioTriggers::slotTreeNodeToggled);
     }
 
     return QVariant::fromValue(m_fixtureTree);
@@ -746,103 +738,23 @@ void VCAudioTriggers::applyToSameType(bool enable)
     m_applyToSameType = enable;
 }
 
-void VCAudioTriggers::checkFixtureTree(TreeModel *tree, Fixture *sourceFixture,
-                                      quint32 channelIndex, bool checked)
+void VCAudioTriggers::slotTreeNodeToggled(TreeListNode *node, bool checked)
 {
-    if (tree == nullptr || m_selectedBar < 0 || m_selectedBar >= m_spectrumBars.count())
+    if (m_selectedBar < 0 || m_selectedBar >= m_spectrumBars.count())
         return;
 
     AudioBar &bar = m_spectrumBars[m_selectedBar];
 
-    for (TreeModelItem *item : tree->items())
+    for (const SceneValue &scv : FixtureManager::treeNodeChannels(m_doc, node, m_applyToSameType))
     {
-        QVariantList itemData = item->data();
-
-        // itemData must be "classRef" << "type" << "id" << "subid" << "chIdx" << "inGroup";
-        if (itemData.count() == 6 && itemData.at(1).toInt() == App::ChannelDragItem)
-        {
-            quint32 itemID = itemData.at(2).toUInt();
-            quint32 chIndex = itemData.at(4).toUInt();
-            quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
-            quint16 linkedIndex = FixtureUtils::itemLinkedIndex(itemID);
-            Fixture *destFixture = m_doc->fixture(fixtureID);
-
-            if (destFixture == nullptr)
-                continue;
-
-            if (sourceFixture->fixtureDef() == destFixture->fixtureDef() &&
-                sourceFixture->fixtureMode() == destFixture->fixtureMode() &&
-                chIndex == channelIndex && linkedIndex == 0)
-            {
-                tree->setItemRoleData(item, checked, TreeModel::IsCheckedRole);
-
-                SceneValue scv(fixtureID, chIndex);
-
-                if (checked)
-                {
-                    if (bar.m_dmxChannels.contains(scv) == false)
-                        bar.m_dmxChannels.append(scv);
-                }
-                else
-                {
-                    bar.m_dmxChannels.removeAll(scv);
-                }
-            }
-        }
-
-        if (item->hasChildren())
-            checkFixtureTree(item->children(), sourceFixture, channelIndex, checked);
-    }
-}
-
-void VCAudioTriggers::slotTreeDataChanged(TreeModelItem *item, int role, const QVariant &value)
-{
-    if (m_isUpdating || m_selectedBar < 0 || m_selectedBar >= m_spectrumBars.count())
-        return;
-
-    qDebug() << "VCAudioTriggers tree data changed" << value.toInt();
-    qDebug() << "Item data:" << item->data();
-
-    if (role != TreeModel::IsCheckedRole)
-        return;
-
-    QVariantList itemData = item->data();
-    // itemData must be "classRef" << "type" << "id" << "subid" << "chIdx" << "inGroup";
-    if (itemData.count() != 6)
-        return;
-
-    //QString type = itemData.at(1).toString();
-    quint32 itemID = itemData.at(2).toUInt();
-    quint32 chIndex = itemData.at(4).toUInt();
-    quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
-
-    Fixture *fixture = m_doc->fixture(fixtureID);
-    if (fixture == nullptr)
-        return;
-
-    bool checked = value.toInt() == 0 ? false : true;
-    AudioBar &bar = m_spectrumBars[m_selectedBar];
-
-    if (m_applyToSameType)
-    {
-        m_isUpdating = true;
-        checkFixtureTree(m_fixtureTree, fixture, chIndex, checked);
-        m_isUpdating = false;
-    }
-    else
-    {
-        SceneValue scv(fixtureID, chIndex);
-
-        if (checked)
-        {
-            if (bar.m_dmxChannels.contains(scv) == false)
-                bar.m_dmxChannels.append(scv);
-        }
-        else
-        {
+        if (checked == false)
             bar.m_dmxChannels.removeAll(scv);
-        }
+        else if (bar.m_dmxChannels.contains(scv) == false)
+            bar.m_dmxChannels.append(scv);
     }
+
+    // the same channels can be also in other groups
+    FixtureManager::updateCheckedChannels(m_fixtureTree, bar.m_dmxChannels);
 
     rebuildBarAbsDmxChannels(bar);
     emit barsInfoChanged();

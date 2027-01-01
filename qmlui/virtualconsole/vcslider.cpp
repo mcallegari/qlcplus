@@ -22,7 +22,6 @@
 #include <QQmlEngine>
 #include <qmath.h>
 
-#include "treemodelitem.h"
 #include "fixturemanager.h"
 #include "qlcfixturemode.h"
 #include "qlccapability.h"
@@ -93,7 +92,6 @@ VCSlider::VCSlider(Doc *doc, QObject *parent)
     , m_fixtureTree(nullptr)
     , m_searchFilter(QString())
     , m_applyToSameType(false)
-    , m_isUpdating(false)
     , m_clickAndGoType(CnGNone)
     , m_cngPrimaryColor(QColor())
     , m_cngSecondaryColor(QColor())
@@ -635,19 +633,13 @@ QVariant VCSlider::groupsTreeModel()
     qDebug() << "Requesting tree model from slider" << m_levelChannels.count();
     if (m_fixtureTree == nullptr)
     {
-        m_fixtureTree = new TreeModel(this);
+        m_fixtureTree = new TreeListModel(this);
         QQmlEngine::setObjectOwnership(m_fixtureTree, QQmlEngine::CppOwnership);
-        QStringList treeColumns;
-        treeColumns << "classRef" << "type" << "id" << "subid" << "chIdx" << "inGroup";
-        m_fixtureTree->setColumnNames(treeColumns);
-        m_fixtureTree->enableSorting(false);
-
         FixtureManager::updateGroupsTree(m_doc, m_fixtureTree, m_searchFilter,
                                          FixtureManager::ShowCheckBoxes | FixtureManager::ShowGroups | FixtureManager::ShowChannels,
                                          m_levelChannels);
 
-        connect(m_fixtureTree, SIGNAL(roleChanged(TreeModelItem*,int,const QVariant&)),
-                this, SLOT(slotTreeDataChanged(TreeModelItem*,int,const QVariant&)));
+        connect(m_fixtureTree, &TreeListModel::nodeToggled, this, &VCSlider::slotTreeNodeToggled);
     }
 
     return QVariant::fromValue(m_fixtureTree);
@@ -699,85 +691,18 @@ void VCSlider::removeActiveFaders()
     m_fadersMap.clear();
 }
 
-void VCSlider::checkFixtureTree(TreeModel *tree, Fixture *sourceFixture, quint32 channelIndex, bool checked)
+void VCSlider::slotTreeNodeToggled(TreeListNode *node, bool checked)
 {
-    if (tree == nullptr)
-        return;
-
-    for (TreeModelItem *item : tree->items())
-    {
-        QVariantList itemData = item->data();
-
-        // itemData must be "classRef" << "type" << "id" << "subid" << "chIdx" << "inGroup";
-        if (itemData.count() == 6 && itemData.at(1).toInt() == App::ChannelDragItem)
-        {
-            quint32 itemID = itemData.at(2).toUInt();
-            quint32 chIndex = itemData.at(4).toUInt();
-            quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
-            quint16 linkedIndex = FixtureUtils::itemLinkedIndex(itemID);
-            Fixture *destFixture = m_doc->fixture(fixtureID);
-
-            if (destFixture == nullptr)
-                continue;
-
-            if (sourceFixture->fixtureDef() == destFixture->fixtureDef() &&
-                sourceFixture->fixtureMode() == destFixture->fixtureMode() &&
-                chIndex == channelIndex && linkedIndex == 0)
-            {
-                tree->setItemRoleData(item, checked, TreeModel::IsCheckedRole);
-
-                if (checked)
-                    addLevelChannel(fixtureID, chIndex);
-                else
-                    removeLevelChannel(fixtureID, chIndex);
-            }
-        }
-
-        if (item->hasChildren())
-            checkFixtureTree(item->children(), sourceFixture, channelIndex, checked);
-    }
-}
-
-void VCSlider::slotTreeDataChanged(TreeModelItem *item, int role, const QVariant &value)
-{
-    if (m_isUpdating)
-        return;
-
-    qDebug() << "Slider tree data changed" << value.toInt();
-    qDebug() << "Item data:" << item->data();
-
-    if (role != TreeModel::IsCheckedRole)
-        return;
-
-    QVariantList itemData = item->data();
-    // itemData must be "classRef" << "type" << "id" << "subid" << "chIdx" << "inGroup";
-    if (itemData.count() != 6)
-        return;
-
-    //QString type = itemData.at(1).toString();
-    quint32 itemID = itemData.at(2).toUInt();
-    quint32 chIndex = itemData.at(4).toUInt();
-    quint32 fixtureID = FixtureUtils::itemFixtureID(itemID);
-
-    Fixture *fixture = m_doc->fixture(fixtureID);
-    if (fixture == nullptr)
-        return;
-
-    bool checked = value.toInt() == 0 ? false : true;
-
-    if (m_applyToSameType)
-    {
-        m_isUpdating = true;
-        checkFixtureTree(m_fixtureTree, fixture, chIndex, checked);
-        m_isUpdating = false;
-    }
-    else
+    for (const SceneValue &scv : FixtureManager::treeNodeChannels(m_doc, node, m_applyToSameType))
     {
         if (checked)
-            addLevelChannel(fixtureID, chIndex);
+            addLevelChannel(scv.fxi, scv.channel);
         else
-            removeLevelChannel(fixtureID, chIndex);
+            removeLevelChannel(scv.fxi, scv.channel);
     }
+
+    // the same channels can be also in other groups
+    FixtureManager::updateCheckedChannels(m_fixtureTree, m_levelChannels);
 
     std::sort(m_levelChannels.begin(), m_levelChannels.end());
     emit channelsCountChanged();

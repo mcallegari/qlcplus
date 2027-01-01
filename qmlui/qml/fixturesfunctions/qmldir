@@ -14,6 +14,7 @@ CustomSpinBox 0.1 ../CustomSpinBox.qml
 CustomDoubleSpinBox 0.1 ../CustomDoubleSpinBox.qml
 CustomTextEdit 0.1 ../CustomTextEdit.qml
 CustomTextInput 0.1 ../CustomTextInput.qml
+CustomTreeView 0.1 ../CustomTreeView.qml
 DMXPercentageButton 0.1 ../DMXPercentageButton.qml
 DMXAddressWidget 0.1 ../DMXAddressWidget.qml
 FixtureConsole 0.1 ../FixtureConsole.qml
@@ -31,7 +32,6 @@ RobotoText 0.1 ../RobotoText.qml
 SectionBox 0.1 ../SectionBox.qml
 SidePanel 0.1 ../SidePanel.qml
 TimeEditTool 0.1 ../TimeEditTool.qml
-TreeNodeDelegate 0.1 ../TreeNodeDelegate.qml
 WindowLoader 0.1 ../WindowLoader.qml
 ZoomItem 0.1 ../ZoomItem.qml
 

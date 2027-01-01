@@ -74,14 +74,12 @@ function loadComponent()
 
 function handleDrag(mouse)
 {
+    posnInWindow = fxDraggableItem.mapToItem(mainView, mouse.x - 5, mouse.y - 5);
     if (draggedItem == null)
-    {
-        posnInWindow = fxDraggableItem.mapToItem(mainView, 0, 0);
         loadComponent();
-    }
 
-    draggedItem.x = mouse.x + posnInWindow.x - 5;
-    draggedItem.y = mouse.y + posnInWindow.y - 5;
+    draggedItem.x = posnInWindow.x;
+    draggedItem.y = posnInWindow.y;
 }
 
 function endDrag(mouse)

@@ -24,7 +24,7 @@
 
 class QLCFixtureMode;
 class QLCFixtureDef;
-class TreeModel;
+class TreeListModel;
 class Doc;
 
 class FixtureBrowser final : public QObject
@@ -150,7 +150,7 @@ private:
     /** Reference of the currently selected fixture mode */
     QLCFixtureMode *m_mode;
     /** Reference to the tree model used for searches */
-    TreeModel *m_searchTree;
+    TreeListModel *m_searchTree;
     /** A string holding the search keyword */
     QString m_searchFilter;
 };

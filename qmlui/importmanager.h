@@ -22,7 +22,7 @@
 
 #include <QQuickView>
 
-#include "treemodel.h"
+#include "treelistmodel.h"
 
 class QXmlStreamReader;
 class Doc;
@@ -66,15 +66,8 @@ private:
      *  satisfying the Function dependecies first */
     void importFunctionID(quint32 funcID);
 
-    /** Method called recursively to check/uncheck all the sub-items of a tree */
-    void setChildrenChecked(TreeModel *tree, bool checked) const;
-
-    /** Update fixture/group ID lists for a single tree item */
-    void updateFixtureItemID(const QVariantList &itemData, bool checked);
-
-    /** Method called recursively to update fixture ID lists
-     *  when a parent node is checked/unchecked */
-    void updateChildrenFixtureIDs(TreeModel *tree, bool checked);
+    /** Update the checked status of the items of both trees */
+    void updateCheckedItems();
 
 private:
     /** Reference to the QML view root */
@@ -99,17 +92,17 @@ public:
     QString fixtureSearchFilter() const;
     void setFixtureSearchFilter(QString searchFilter);
 
-    /** Method called recursively to update Fixture items checked state */
-    void checkFixtureTree(TreeModel *tree) const;
+private:
+    /** Update a tree suitable to be displayed by the UI */
+    void updateFixtureTree();
 
 protected slots:
-    void slotFixtureTreeDataChanged(TreeModelItem *item, int role, const QVariant &value);
+    /** The user has checked/unchecked an item of the fixture tree */
+    void slotFixtureToggled(TreeListNode *node, bool checked);
 
 private:
     /** Data model used by the QML UI to represent groups/fixtures/channels */
-    TreeModel *m_fixtureTree;
-    /** Flag to filter signals when updating checked states */
-    bool m_fixtureTreeUpdating;
+    TreeListModel *m_fixtureTree;
     /** A string to filter the displayed fixture tree items */
     QString m_fixtureSearchFilter;
     /** The list of selected Fixture IDs */
@@ -138,15 +131,13 @@ private:
     /** Update a tree suitable to be displayed by the UI */
     void updateFunctionsTree();
 
-    /** Method called recursively to create a map of ID / TreeModelItems */
-    void checkFunctionTree(TreeModel *tree) const;
-
     /** Method called recursively to check all the Functions needed
      *  by the Function with the provided $id */
     void checkFunctionDependency(quint32 fid);
 
 protected slots:
-    void slotFunctionTreeDataChanged(TreeModelItem *item, int role, const QVariant &value);
+    /** The user has checked/unchecked an item of the function tree */
+    void slotFunctionToggled(TreeListNode *node, bool checked);
 
 signals:
     /** Notify the listeners that the fixture tree model has changed */
@@ -161,9 +152,7 @@ signals:
 
 private:
     /** Data model used by the QML UI to represent groups/fixtures/channels */
-    TreeModel *m_functionTree;
-    /** Flag to filter signals when updating checked states */
-    bool m_functionTreeUpdating;
+    TreeListModel *m_functionTree;
     /** A string to filter the displayed fixture tree items */
     QString m_functionSearchFilter;
     /** The list of selected Function IDs */

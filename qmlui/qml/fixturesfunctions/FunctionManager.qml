@@ -36,20 +36,30 @@ Rectangle
     signal requestView(int ID, string qmlSrc, bool back)
     signal doubleClicked(int ID, int type)
 
+    readonly property bool canEdit: allowEditing && (qlcplus.accessMask & App.AC_FunctionEditing)
+
     /** Restore the list scroll position and keep track of it from now on.
       * Called only by the side panels hosting the main Function list */
     function restoreScroll()
     {
-        var pos = UIState.get("functionScroll", null)
-        if (pos)
+        functionsTree.restoreScroll(UIState.get("functionScroll", 0))
+        functionsTree.scrollRestored = true
+    }
+
+    /** Create a folder with a unique name and let the user change it */
+    function addFolder()
+    {
+        var name = qsTr("New folder")
+        for (var i = 1; i < 100; i++)
         {
-            functionsListView.forceLayout()
-            functionsListView.positionViewAtIndex(pos.index, ListView.Beginning)
-            var item = functionsListView.itemAtIndex(pos.index)
-            if (item)
-                functionsListView.contentY = item.y + pos.offset
+            if (functionManager.createFolder(name))
+            {
+                functionsTree.forceActiveFocus()
+                functionsTree.startEditing()
+                return
+            }
+            name = qsTr("New folder") + " " + i
         }
-        functionsListView.scrollRestored = true
     }
 
     function loadFunctionEditor(funcID, funcType)
@@ -246,6 +256,21 @@ Rectangle
                         sTextInput.forceActiveFocus()
                 }
             }
+
+            // replacement of the Ctrl key on touch screens
+            IconButton
+            {
+                z: 2
+                width: height
+                height: topBar.height - 2
+                visible: mainView.isAndroid || functionsTree.touchMode || checked
+                bgColor: UISettings.bgMedium
+                faColor: checked ? "white" : "gray"
+                faSource: FontAwesome.fa_list_check
+                checkable: true
+                tooltip: qsTr("Select multiple items")
+                onToggled: functionsTree.multiSelection = checked
+            }
         }
       }
 
@@ -300,193 +325,210 @@ Rectangle
           }
       }
 
-      ListView
+      CustomTreeView
       {
-          id: functionsListView
+          id: functionsTree
           Layout.fillWidth: true
-          height: fmContainer.height - topBar.height - (searchBox.visible ? searchBox.height : 0)
-          z: 4
-          boundsBehavior: Flickable.StopAtBounds
-          cacheBuffer: Math.max(height, 0)
           Layout.fillHeight: true
+          z: 4
 
-          property bool dragActive: false
           property bool scrollRestored: false
 
-          // remember the first visible item and how far it is scrolled, since
-          // contentY alone is not reliable with items of variable height
-          onContentYChanged:
+          onScrollPosChanged:
           {
-              if (!scrollRestored)
-                  return
-
-              var idx = indexAt(0, contentY)
-              var item = itemAtIndex(idx)
-              if (item)
-                  UIState.set("functionScroll", { index: idx, offset: contentY - item.y })
+              if (scrollRestored)
+                  UIState.set("functionScroll", scrollPos)
           }
 
           model: functionManager.functionsList
-          delegate:
-              Component
+          allowRename: canEdit
+          dragItem: fDragItem
+          dropKeys: [ "function", "dumpValues" ]
+
+          acceptsDrop: function(node, drag)
+          {
+              if (drag.source.fromFunctionManager === true)
+                  return true
+
+              // DMX values can be dumped only on a Scene
+              return node !== null && node.type === App.FunctionDragItem && drag.keys.indexOf("dumpValues") >= 0 &&
+                     functionManager.getFunction(node.nodeID).type === QLCFunction.SceneType
+          }
+
+          trailingDelegate:
+              Image
               {
-                  Loader
-                  {
-                      width: functionsListView.width
-                      source: (type === App.FunctionDragItem && !hasChildren) ?
-                                  "qrc:/FunctionDelegate.qml" : "qrc:/TreeNodeDelegate.qml"
-
-                      onLoaded:
-                      {
-                          item.z = 2
-                          item.textLabel = Qt.binding(function() { return label })
-                          item.isSelected = Qt.binding(function() { return isSelected })
-                          item.dragItem = fDragItem
-
-                          if (type === App.FunctionDragItem)
-                          {
-                              item.cRef = classRef
-                          }
-                          else
-                          {
-                              item.nodePath = Qt.binding(function() { return path })
-                              item.isExpanded = Qt.binding(function() { return isExpanded })
-                              item.nodeChildren = Qt.binding(function() { return childrenModel })
-                              item.dropKeys = "function"
-                          }
-                      }
-                      Connections
-                      {
-                          target: item
-                          function onMouseEvent(type, iID, iType, qItem, mouseMods)
-                          {
-                              //console.log("Got a mouse event in Function Manager: " + type)
-                              switch (type)
-                              {
-                                case App.Pressed:
-                                    var posnInWindow = qItem.mapToItem(mainView, qItem.x, qItem.y)
-                                    fDragItem.parent = mainView
-                                    fDragItem.x = posnInWindow.x - (fDragItem.width / 4)
-                                    fDragItem.y = posnInWindow.y - (fDragItem.height / 4)
-                                    fDragItem.modifiers = mouseMods
-                                break;
-                                case App.Clicked:
-                                    if (qItem === item)
-                                    {
-                                        model.isSelected = (mouseMods & Qt.ControlModifier) ? 2 : 1
-                                        if (model.hasChildren)
-                                            model.isExpanded = item.isExpanded
-                                    }
-                                    if (qItem.itemType === App.FunctionDragItem)
-                                        functionManager.selectFunctionID(iID, mouseMods & Qt.ControlModifier)
-                                    else
-                                        functionManager.selectFolder(qItem.nodePath, mouseMods & Qt.ControlModifier)
-                                break;
-                                case App.DoubleClicked:
-                                    if (qItem === item && model.hasChildren)
-                                        model.isExpanded = !model.isExpanded
-                                    else if (allowEditing)
-                                        loadFunctionEditor(iID, iType)
-                                    else
-                                        fmContainer.doubleClicked(iID, iType)
-                                break;
-                                case App.DragStarted:
-                                    if (qItem === item && !model.isSelected)
-                                    {
-                                        model.isSelected = 1
-                                        // invalidate the modifiers to force a single selection
-                                        mouseMods = -1
-                                    }
-
-                                    if (mouseMods === -1)
-                                        functionManager.selectFunctionID(iID, false)
-
-                                    fDragItem.itemsList = functionManager.selectedFunctionsID()
-                                    fDragItem.itemLabel = qItem.textLabel
-                                    if (qItem.hasOwnProperty("itemIcon"))
-                                        fDragItem.itemIcon = qItem.itemIcon
-                                    else
-                                        fDragItem.itemIcon = ""
-                                    functionsListView.dragActive = true
-                                    UISettings.internalDragActive = true
-                                break;
-                                case App.DragFinished:
-                                    fDragItem.Drag.drop()
-                                    fDragItem.parent = functionsListView
-                                    fDragItem.x = 0
-                                    fDragItem.y = 0
-                                    functionsListView.dragActive = false
-                                    UISettings.internalDragActive = false
-                                break;
-                              }
-                          }
-                      }
-                      Connections
-                      {
-                          ignoreUnknownSignals: true
-                          target: item
-                          function onPathChanged(oldPath, newPath)
-                          {
-                              functionManager.setFolderPath(oldPath, newPath, true)
-                          }
-                      }
-                      Connections
-                      {
-                          ignoreUnknownSignals: true
-                          target: item
-                          function onItemsDropped(path)
-                          {
-                              functionManager.moveFunctions(path)
-                          }
-                      }
-                  } // Loader
-              } // Component
-              ScrollBar.vertical: CustomScrollBar { id: fMgrScrollBar }
-
-              // "deselection" mouse area
-              MouseArea
-              {
-                  y: functionsListView.contentHeight
-                  height: Math.max(parent.height - functionsListView.contentHeight, 0)
-                  width: parent.width
-
-                  onClicked:
-                  {
-                      functionManager.selectFunctionID(-1, 0)
-                      functionManager.selectFolder("", 0)
-                  }
+                  visible: parent && parent.nodeType === App.FunctionDragItem &&
+                           parent.nodeID === functionManager.startupFunctionID
+                  source: "qrc:/autostart.svg"
+                  height: UISettings.listItemHeight
+                  width: visible ? height : 0
+                  sourceSize: Qt.size(height, height)
               }
 
-              GenericMultiDragItem
+          onUserSelection: (node) => functionManager.itemClicked(node.type)
+
+          onItemActivated: (node) =>
+          {
+              var funcType = functionManager.getFunction(node.nodeID).type
+              if (allowEditing)
+                  loadFunctionEditor(node.nodeID, funcType)
+              else
+                  fmContainer.doubleClicked(node.nodeID, funcType)
+          }
+
+          onItemRenamed: (node, name) =>
+          {
+              var success = node.type === App.FunctionDragItem ? functionManager.renameFunction(node.nodeID, name)
+                                                               : functionManager.renameFolder(node.path, name)
+              if (!success)
+                  renameErrorPopup.open()
+          }
+
+          onMenuRequested: (node) =>
+          {
+              if (!canEdit)
+                  return
+              if (node === null)
+                  functionManager.selectFunctionID(-1, false)
+              contextMenu.popup()
+          }
+
+          onDragStarted: (node) =>
+          {
+              fDragItem.itemsList = functionManager.selectedFunctionsID()
+              fDragItem.itemLabel = node.label
+              fDragItem.itemIcon = node.icon
+          }
+
+          onItemDropped: (node, drag) =>
+          {
+              if (node === null)
+                  functionManager.moveFunctions("")
+              else if (node.type === App.FunctionDragItem)
+                  drag.source.itemDropped(node.nodeID, node.label)
+              else
+                  functionManager.moveFunctions(node.path)
+          }
+
+          GenericMultiDragItem
+          {
+              id: fDragItem
+
+              property bool fromFunctionManager: true
+
+              visible: functionsTree.dragActive
+
+              Drag.active: functionsTree.dragActive
+              Drag.source: fDragItem
+              Drag.keys: [ "function" ]
+
+              function itemDropped(id, name)
               {
-                  id: fDragItem
-
-                  property bool fromFunctionManager: true
-
-                  visible: functionsListView.dragActive
-
-                  Drag.active: functionsListView.dragActive
-                  Drag.source: fDragItem
-                  Drag.keys: [ "function" ]
-
-                  function itemDropped(id, name)
-                  {
-                      var path = functionManager.functionPath(id)
-                      functionManager.moveFunctions(path)
-                  }
-
-                  onItemsListChanged:
-                  {
-                      console.log("Items in list: " + itemsList.length)
-                      if (itemsList.length)
-                      {
-                          var funcRef = functionManager.getFunction(itemsList[0])
-                          itemLabel = funcRef.name
-                          itemIcon = functionManager.functionIcon(funcRef.type)
-                      }
-                  }
+                  functionManager.moveFunctions(functionManager.functionPath(id))
               }
-      } // ListView
+          }
+      } // CustomTreeView
 
     } // ColumnLayout
+
+    CustomPopupDialog
+    {
+        id: renameErrorPopup
+        standardButtons: Dialog.Ok
+        title: qsTr("Error")
+        message: qsTr("An item with the same name already exists.\nPlease provide a different name.")
+    }
+
+    Popup
+    {
+        id: contextMenu
+        padding: 0
+
+        property int functionsCount: functionManager.selectedFunctionCount
+        property int itemsCount: functionsCount + functionManager.selectedFolderCount
+
+        /** Open the menu at the cursor position, within the window */
+        function popup()
+        {
+            var pos = functionsTree.cursorPosition(mainView)
+            x = Math.max(0, Math.min(pos.x, mainView.width - implicitWidth))
+            y = Math.max(0, Math.min(pos.y, mainView.height - implicitHeight))
+            open()
+        }
+
+        parent: mainView
+        background: Rectangle { color: UISettings.bgMedium }
+
+        Column
+        {
+            ContextMenuEntry
+            {
+                visible: contextMenu.itemsCount === 1
+                imgSource: "qrc:/rename.svg"
+                entryText: qsTr("Rename")
+                onClicked:
+                {
+                    contextMenu.close()
+                    functionsTree.startEditing()
+                }
+            }
+            ContextMenuEntry
+            {
+                visible: contextMenu.functionsCount > 0
+                faSource: FontAwesome.fa_clone
+                entryText: qsTr("Clone")
+                onClicked:
+                {
+                    contextMenu.close()
+                    functionManager.cloneFunctions()
+                }
+            }
+            ContextMenuEntry
+            {
+                visible: contextMenu.functionsCount === 1
+                imgSource: "qrc:/autostart.svg"
+                entryText: qsTr("Set/Unset autostart")
+                onClicked:
+                {
+                    contextMenu.close()
+                    functionManager.startupFunctionID = functionManager.selectedFunctionsID()[0]
+                }
+            }
+            ContextMenuEntry
+            {
+                // the confirmation popup belongs to the Functions right panel
+                visible: contextMenu.itemsCount > 0 && mainView.currentContext !== "VC"
+                faSource: FontAwesome.fa_minus
+                faColor: "crimson"
+                entryText: qsTr("Delete")
+                onClicked:
+                {
+                    contextMenu.close()
+                    contextManager.requestFunctionsDeletion()
+                }
+            }
+            ContextMenuEntry
+            {
+                faSource: FontAwesome.fa_check_double
+                entryText: qsTr("Select all")
+                onClicked:
+                {
+                    contextMenu.close()
+                    functionsTree.model.selectAll()
+                    functionManager.itemClicked(App.FunctionDragItem)
+                }
+            }
+            ContextMenuEntry
+            {
+                imgSource: "qrc:/folder.svg"
+                entryText: qsTr("New folder")
+                onClicked:
+                {
+                    contextMenu.close()
+                    addFolder()
+                }
+            }
+        }
+    }
 }

@@ -39,7 +39,36 @@ Rectangle
     property string previousView: ""
     property int currentItemType: -1
 
+    readonly property bool editingProperties: !modelProvider && fixtureManager.propertyEditEnabled
+
     signal doubleClicked(int ID, int type)
+
+    /** Update the items to drag and to edit from the ones selected in the tree */
+    function updateItems()
+    {
+        var items = []
+        var nodes = groupsTree.model ? groupsTree.model.selectedItems() : []
+
+        for (var i = 0; i < nodes.length; i++)
+        {
+            var node = nodes[i]
+            var ref = node.type === App.ChannelDragItem ? null : fixtureManager.itemReference(node.type, node.nodeID)
+            if (!ref)
+                continue
+
+            items.push({
+                itemType: node.type,
+                itemID: node.nodeID,
+                cRef: ref,
+                fixtureID: ref.id,
+                headIndex: node.nodeData.headIndex,
+                subID: node.nodeData.groupID,
+                inGroup: node.nodeData.groupID !== undefined,
+                textLabel: node.label
+            })
+        }
+        gfhcDragItem.itemsList = items
+    }
 
     function updateButtons(itemType, itemID)
     {
@@ -109,6 +138,9 @@ Rectangle
         if (infoButton.checked)
             return
 
+        if (checked && gfhcDragItem.itemsList.length === 0)
+            return
+
         if (checked)
             currentItemType = gfhcDragItem.itemsList[0].itemType
 
@@ -154,6 +186,18 @@ Rectangle
 
         if (!checked)
             currentItemType = -1
+    }
+
+    function showNameError()
+    {
+        fmGenericPopup.message = qsTr("An item with the same name already exists.\nPlease provide a different name.")
+        fmGenericPopup.open()
+    }
+
+    function showModeError(name, mode)
+    {
+        fmGenericPopup.message = name + " <" + mode + "> " + qsTr("mode overlaps with another fixture!")
+        fmGenericPopup.open()
     }
 
     function showChannelModifierEditor(itemID, channelIndex, modifierName)
@@ -231,15 +275,16 @@ Rectangle
                     tooltip: qsTr("Remove the selected items")
                     onClicked:
                     {
-                        if (gfhcDragItem.itemsList.length === 0)
-                            return
+                        updateItems()
 
+                        // a copy, since it gets updated along with the tree
+                        var items = gfhcDragItem.itemsList
                         var fxDeleteList = []
                         var fxGroupDeleteList = []
 
-                        for (var i = 0; i < gfhcDragItem.itemsList.length; i++)
+                        for (var i = 0; i < items.length; i++)
                         {
-                            var item = gfhcDragItem.itemsList[i]
+                            var item = items[i]
 
                             switch (item.itemType)
                             {
@@ -250,7 +295,7 @@ Rectangle
                                 break
                                 case App.FixtureDragItem:
                                     if (item.inGroup)
-                                        fixtureManager.deleteFixtureInGroup(item.subID, item.itemID, item.nodePath)
+                                        fixtureManager.deleteFixtureInGroup(item.subID, item.itemID)
                                     else
                                         fxDeleteList.push(item.itemID)
                                 break
@@ -270,7 +315,7 @@ Rectangle
 
                 IconButton
                 {
-                    visible: !allowEditing || fixtureManager.propertyEditEnabled
+                    visible: !allowEditing || editingProperties
                     z: 2
                     width: height
                     height: topBar.height - 2
@@ -307,6 +352,21 @@ Rectangle
                     }
                 }
 
+                // replacement of the Ctrl key on touch screens
+                IconButton
+                {
+                    z: 2
+                    width: height
+                    height: topBar.height - 2
+                    visible: mainView.isAndroid || groupsTree.touchMode || checked
+                    bgColor: UISettings.bgMedium
+                    faColor: checked ? "white" : "gray"
+                    faSource: FontAwesome.fa_list_check
+                    checkable: true
+                    tooltip: qsTr("Select multiple items")
+                    onToggled: groupsTree.multiSelection = checked
+                }
+
                 IconButton
                 {
                     id: renameButton
@@ -320,6 +380,9 @@ Rectangle
 
                     onClicked:
                     {
+                        updateItems()
+                        if (gfhcDragItem.itemsList.length === 0)
+                            return
                         renamePopup.showNumbering = gfhcDragItem.itemsList.length > 1 ? true : false
                         renamePopup.editText = gfhcDragItem.itemsList[0].textLabel
                         renamePopup.open()
@@ -331,6 +394,8 @@ Rectangle
                         title: qsTr("Rename items")
                         onAccepted:
                         {
+                            // a copy, since it gets updated along with the tree
+                            var items = gfhcDragItem.itemsList
                             var item
                             var ret
 
@@ -342,9 +407,9 @@ Rectangle
                                 for (i = 0; i < digits; i++)
                                     zeroes += '0'
 
-                                for (i = 0; i < gfhcDragItem.itemsList.length; i++)
+                                for (i = 0; i < items.length; i++)
                                 {
-                                    item = gfhcDragItem.itemsList[i]
+                                    item = items[i]
                                     var zerofilled = (zeroes + currNum).slice(-digits);
                                     var finalName = editText + " " + zerofilled
                                     currNum++
@@ -360,7 +425,7 @@ Rectangle
                             }
                             else
                             {
-                                item = gfhcDragItem.itemsList[0];
+                                item = items[0]
 
                                 if (item.itemType === App.FixtureDragItem)
                                     ret = fixtureManager.renameFixture(item.itemID, editText)
@@ -369,10 +434,7 @@ Rectangle
                             }
 
                             if (ret === false)
-                            {
-                                fmGenericPopup.message = qsTr("An item with the same name already exists.\nPlease provide a different name.")
-                                fmGenericPopup.open()
-                            }
+                                showNameError()
                         }
                     }
                 }
@@ -409,7 +471,7 @@ Rectangle
                 IconButton
                 {
                     id: linkedButton
-                    visible: fixtureManager.propertyEditEnabled
+                    visible: editingProperties
                     enabled: false
                     width: height
                     height: topBar.height - 2
@@ -424,17 +486,20 @@ Rectangle
         Rectangle
         {
             id: propertiesHeader
-            visible: fixtureManager.propertyEditEnabled
+            visible: editingProperties
             implicitHeight: UISettings.iconSizeMedium
-            implicitWidth: fgmContainer.width - (gEditScrollBar.visible ? gEditScrollBar.width : 0)
+            implicitWidth: groupsTree.rowsWidth
             z: 5
             color: UISettings.bgMedium
 
-            RowLayout
-            {
-                anchors.fill: parent
+            RobotoText { label: qsTr("Name"); height: parent.height }
 
-                RobotoText { label: qsTr("Name"); Layout.fillWidth: true; height: parent.height }
+            // same positions as the columns of FixtureTreeExtras
+            Row
+            {
+                anchors.right: parent.right
+                height: parent.height
+
                 Rectangle { width: 1; height: parent.height }
                 RobotoText { label: qsTr("Mode"); width: UISettings.chPropsModesWidth; height: parent.height }
                 Rectangle { width: 1; height: parent.height }
@@ -499,191 +564,88 @@ Rectangle
             }
         }
 
-        ListView
+        CustomTreeView
         {
-            id: groupListView
-            //implicitWidth: fgmContainer.width
+            id: groupsTree
             Layout.fillWidth: true
             Layout.fillHeight: true
-            //height: fgmContainer.height - topBar.height -
-            //        (searchBox.visible ? searchBox.height : 0) -
-            //        (propertiesHeader.visible ? propertiesHeader.height : 0)
             z: 4
-            boundsBehavior: Flickable.StopAtBounds
-
-            property bool dragActive: false
 
             model: modelProvider ? modelProvider.groupsTreeModel : fixtureManager.groupsTreeModel
-            delegate:
-              Component
-              {
-                Loader
+            iconBackground: true
+            allowRename: allowEditing && !modelProvider && gfhcDragItem.itemsList.length === 1 &&
+                         (gfhcDragItem.itemsList[0].itemType === App.FixtureDragItem ||
+                          gfhcDragItem.itemsList[0].itemType === App.FixtureGroupDragItem)
+            // there is nothing to drag when picking channels
+            dragItem: model && model.checkable ? null : gfhcDragItem
+
+            trailingDelegate:
+                FixtureTreeExtras
                 {
-                    //width: groupListView.width - (gEditScrollBar.visible ? gEditScrollBar.width : 0)
-                    source: hasChildren ? "qrc:/TreeNodeDelegate.qml" : ""
-                    onLoaded:
-                    {
-                        //console.log("[groupEditor] Item " + label + " has children: " + hasChildren)
-                        item.width = Qt.binding(function() { return fgmContainer.width - (gEditScrollBar.visible ? gEditScrollBar.width : 0) })
-                        item.cRef = classRef
-                        item.textLabel = Qt.binding(function() { return label })
-                        item.isSelected = Qt.binding(function() { return isSelected })
-                        item.dragItem = gfhcDragItem
+                    editing: editingProperties
+                    onModeRejected: (name, mode) => showModeError(name, mode)
+                }
 
-                        if (hasChildren)
-                        {
-                            item.itemIcon = "qrc:/group.svg"
-                            if (type)
-                            {
-                                item.itemType = type
-                                if (type === App.UniverseDragItem)
-                                    isExpanded = true
-                            }
-                            item.isExpanded = isExpanded
-                            item.nodePath = path
-                            item.subTreeDelegate = "qrc:/FixtureNodeDelegate.qml"
-                            item.childrenDelegate = "qrc:/FixtureNodeDelegate.qml"
-                            item.nodeChildren = childrenModel
-                        }
-                    }
-                    Connections
-                    {
-                        target: item
 
-                        function onMouseEvent(type, iID, iType, qItem, mouseMods)
-                        {
-                            switch (type)
-                            {
-                                case App.Pressed:
-                                    var posnInWindow = qItem.mapToItem(mainView, qItem.x, qItem.y)
-                                    gfhcDragItem.parent = mainView
-                                    gfhcDragItem.x = posnInWindow.x - (gfhcDragItem.width / 4)
-                                    gfhcDragItem.y = posnInWindow.y - (gfhcDragItem.height / 4)
-                                    if (!qItem.isSelected || gfhcDragItem.itemsList.indexOf(qItem) === -1)
-                                    {
-                                        if ((mouseMods & Qt.ControlModifier) == 0)
-                                            gfhcDragItem.itemsList = []
+            onUserSelection: (node, modifiers) =>
+            {
+                contextManager.selectTreeItems(model)
+                updateItems()
 
-                                        gfhcDragItem.itemsList.push(qItem)
-                                        //console.log("[TOP LEVEL] Got item press event: " + gfhcDragItem.itemsList.length)
+                // when editing a group, clicking a fixture/head that belongs to it
+                // selects its heads on the grid instead of switching to the fixture editor
+                if (editButton.checked && currentItemType === App.FixtureGroupDragItem &&
+                    (node.type === App.FixtureDragItem || node.type === App.HeadDragItem) &&
+                    fixtureGroupEditor.selectFixtureHeads(node.nodeID, node.type === App.HeadDragItem ? node.nodeData.headIndex : -1,
+                                                          modifiers))
+                    return
 
-                                        if (gfhcDragItem.itemsList.length === 1)
-                                        {
-                                            gfhcDragItem.itemLabel = qItem.textLabel
-                                            if (qItem.hasOwnProperty("itemIcon"))
-                                                gfhcDragItem.itemIcon = qItem.itemIcon
-                                            else
-                                                gfhcDragItem.itemIcon = ""
-                                        }
-                                    }
-                                break;
-                                case App.Clicked:
-                                    if (qItem === item)
-                                    {
-                                        model.isSelected = (mouseMods & Qt.ControlModifier) ? 2 : 1
-                                        if (model.hasChildren)
-                                            model.isExpanded = item.isExpanded
-                                    }
-
-                                    if (!(mouseMods & Qt.ControlModifier))
-                                        contextManager.resetFixtureSelection()
-
-                                    console.log("Item clicked. Type: " + qItem.itemType + ", id: " + iID)
-
-                                    var itemID = iID
-
-                                    switch (qItem.itemType)
-                                    {
-                                        case App.FixtureDragItem:
-                                            contextManager.setFixtureSelection(iID, -1, true)
-                                        break
-                                        case App.HeadDragItem:
-                                            itemID = qItem.itemID
-                                            contextManager.setFixtureSelection(qItem.itemID, iID, true)
-                                        break
-                                        case App.UniverseDragItem:
-                                            contextManager.setFixtureGroupSelection(iID, true, true)
-                                        break
-                                        case App.FixtureGroupDragItem:
-                                            contextManager.setFixtureGroupSelection(iID, true, false)
-                                        break
-                                    }
-
-                                    // when editing a group, clicking a fixture/head that belongs to it
-                                    // selects its heads on the grid instead of switching to the fixture editor
-                                    if (editButton.checked && currentItemType === App.FixtureGroupDragItem &&
-                                        (qItem.itemType === App.FixtureDragItem || qItem.itemType === App.HeadDragItem) &&
-                                        fixtureGroupEditor.selectFixtureHeads(itemID, qItem.itemType === App.HeadDragItem ? iID : -1, mouseMods))
-                                        break
-
-                                    updateButtons(qItem.itemType, itemID)
-                                break;
-                                case App.DoubleClicked:
-                                    if (qItem === item && model.hasChildren)
-                                    {
-                                        item.isExpanded = !item.isExpanded
-                                        model.isExpanded = item.isExpanded
-                                    }
-                                    else if (allowEditing == false && qItem.itemType === App.FixtureDragItem)
-                                    {
-                                        fgmContainer.doubleClicked(iID, qItem.itemType)
-                                    }
-                                break;
-                                case App.DragStarted:
-                                    if (qItem === item && !model.isSelected)
-                                    {
-                                        model.isSelected = 1
-                                        // invalidate the modifiers to force a single selection
-                                        mouseMods = -1
-                                    }
-
-                                    groupListView.dragActive = true
-                                    UISettings.internalDragActive = true
-                                break;
-                                case App.DragFinished:
-                                    gfhcDragItem.Drag.drop()
-                                    gfhcDragItem.parent = groupListView
-                                    gfhcDragItem.x = 0
-                                    gfhcDragItem.y = 0
-                                    groupListView.dragActive = false
-                                    UISettings.internalDragActive = false
-                                    //gfhcDragItem.itemsList = []
-                                break;
-                            }
-                        }
-
-                        function onPathChanged(oldPath, newPath)
-                        {
-                            for (var i = 0; i < gfhcDragItem.itemsList.length; i++)
-                            {
-                                var item = gfhcDragItem.itemsList[i]
-
-                                if (item.itemType === App.FixtureGroupDragItem)
-                                {
-                                    fixtureManager.renameFixtureGroup(item.itemID, newPath)
-                                    return
-                                }
-                            }
-                        }
-                    }
-                } // Loader
-              } // Component
-
-            ScrollBar.vertical: CustomScrollBar {
-                id: gEditScrollBar
+                updateButtons(node.type, node.nodeID)
             }
 
-            // Group / Fixture / Head / Channel draggable item
+            onItemActivated: (node) =>
+            {
+                if (allowEditing === false && node.type === App.FixtureDragItem)
+                    fgmContainer.doubleClicked(node.nodeID, node.type)
+            }
+
+            onItemRenamed: (node, name) =>
+            {
+                var success = node.type === App.FixtureDragItem ? fixtureManager.renameFixture(node.nodeID, name)
+                                                                : fixtureManager.renameFixtureGroup(node.nodeID, name)
+                if (!success)
+                    showNameError()
+            }
+
+            onDragStarted: (node) =>
+            {
+                updateItems()
+                gfhcDragItem.itemLabel = node.label
+                gfhcDragItem.itemIcon = node.icon.length > 1 ? node.icon : ""
+            }
+
+            // items can be selected already. Also, modelProvider is set after loading this component
+            onModelChanged: Qt.callLater(updateItems)
+
+            Connections
+            {
+                target: groupsTree.model
+                ignoreUnknownSignals: true
+                // selecting many fixtures at once changes the selection several times
+                function onSelectionChanged() { Qt.callLater(updateItems) }
+            }
+
+            // Group / Fixture / Head draggable item
             GenericMultiDragItem
             {
                 id: gfhcDragItem
 
-                visible: groupListView.dragActive
+                visible: groupsTree.dragActive && itemsList.length > 0
 
-                Drag.active: groupListView.dragActive
+                Drag.active: groupsTree.dragActive
                 Drag.source: gfhcDragItem
                 Drag.keys: [ "fixture" ]
             }
-        } // ListView
+        } // CustomTreeView
     } // ColumnLayout
 }
