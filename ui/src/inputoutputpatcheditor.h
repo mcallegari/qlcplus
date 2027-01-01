@@ -85,6 +85,7 @@ private:
     void fillMappingTree();
     QTreeWidgetItem* pluginItem(const QString& pluginName);
     void showPluginMappingError();
+    void showMappingMessage(const QString& message);
 
 private slots:
     void slotMapCurrentItemChanged(QTreeWidgetItem* item);
