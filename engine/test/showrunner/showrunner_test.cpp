@@ -207,4 +207,25 @@ void ShowRunner_Test::beatItemsWhenStartingMidway()
     m_doc->inputOutputMap()->setBeatGeneratorType(InputOutputMap::Disabled);
 }
 
+/* A Show displayed in a BPM time division but with only time-based Functions
+ * has no beat to sync to: its elapsed time must still be reported on every
+ * tick, or the Show Manager cursor never moves */
+void ShowRunner_Test::timeChangedWithBpmDivision()
+{
+    m_show->setTimeDivision(Show::BPM_4_4, 120);
+    ShowRunner runner(m_doc, m_show->id());
+    QCOMPARE(runner.m_beatFunctions.count(), 0);
+    QSignalSpy spy(&runner, SIGNAL(timeChanged(quint32)));
+
+    MasterTimer *timer = m_doc->masterTimer();
+    runner.start();
+    for (int i = 0; i < 10; i++)
+        runner.write(timer);
+    runner.stop();
+    m_show->setTimeDivision(Show::Time, 120);
+
+    QCOMPARE(spy.count(), 10);
+    QVERIFY(spy.last().at(0).toUInt() > 0);
+}
+
 QTEST_GUILESS_MAIN(ShowRunner_Test)

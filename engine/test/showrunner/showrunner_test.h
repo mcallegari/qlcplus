@@ -42,6 +42,7 @@ private slots:
     void sameFunctionOverlappingItems();
     void differentFunctionsConsecutiveItems();
     void beatItemsWhenStartingMidway();
+    void timeChangedWithBpmDivision();
 
 private:
     Scene *createScene();

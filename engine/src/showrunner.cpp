@@ -364,7 +364,10 @@ void ShowRunner::write(MasterTimer *timer)
     // every tick (unlike reporting m_elapsedBeats directly, which only
     // moves in whole-beat jumps), while staying exactly beat-aligned at
     // the sync instant itself.
-    if (m_show->timeDivisionType() == Show::Time)
+    // Without beat-based Functions there is no beat to sync to (beatSynced
+    // never becomes true), so a BPM timeline must follow plain time too,
+    // or the cursor would never move.
+    if (m_show->timeDivisionType() == Show::Time || m_beatFunctions.isEmpty())
     {
         emit timeChanged(m_elapsedTime);
     }
