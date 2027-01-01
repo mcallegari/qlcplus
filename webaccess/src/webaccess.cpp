@@ -693,7 +693,8 @@ QString WebAccess::getFrameHTML(const VCFrame *frame)
     // header width
     int hw = w - pw - ew - cw;
 
-    QString str = "<div class=\"vcframe\" id=\"fr" + QString::number(frame->id()) + "\" "
+    QString str = "<div class=\"vcframe" + QString(frame->isCollapsed() ? " vcframe-collapsed" : "") +
+                  "\" id=\"fr" + QString::number(frame->id()) + "\" "
                   "style=\"left: " + QString::number(frame->x()) +
                   "px; top: " + QString::number(frame->y()) + "px; width: " + QString::number(w) +
                   "px; height: " + QString::number(h) + "px; "
@@ -731,7 +732,7 @@ QString WebAccess::getFrameHTML(const VCFrame *frame)
             caption += currentPageName;
         }
 
-        str += "<div style=\"position: absolute; display: flex; align-items: center; justify-content: center; flex-direction: row; width: 100%;\">";
+        str += "<div class=\"vcframeTopBar\">";
         str += "<a class=\"vcframeButton\" href=\"javascript:frameToggleCollapse(" +
                QString::number(frame->id()) + ");\"><img src=\"expand.png\" title=\"" + tr("Expand/Collapse") + "\" width=\"27\"></a>\n";
 
@@ -803,7 +804,8 @@ QString WebAccess::getSoloFrameHTML(const VCSoloFrame *frame)
     // header width
     int hw = w - pw - ew - cw;
 
-    QString str = "<div class=\"vcframe\" id=\"fr" + QString::number(frame->id()) + "\" "
+    QString str = "<div class=\"vcframe" + QString(frame->isCollapsed() ? " vcframe-collapsed" : "") +
+                  "\" id=\"fr" + QString::number(frame->id()) + "\" "
                   "style=\"left: " + QString::number(frame->x()) +
                   "px; top: " + QString::number(frame->y()) + "px; width: " + QString::number(w) +
                   "px; height: " + QString::number(h) + "px; "
@@ -841,7 +843,7 @@ QString WebAccess::getSoloFrameHTML(const VCSoloFrame *frame)
             caption += currentPageName;
         }
 
-        str += "<div style=\"position: absolute; display: flex; align-items: center; justify-content: center; flex-direction: row; width: 100%;\">";
+        str += "<div class=\"vcframeTopBar\">";
         str += "<a class=\"vcframeButton\" href=\"javascript:frameToggleCollapse(" +
                QString::number(frame->id()) + ");\"><img src=\"expand.png\" title=\"" + tr("Expand/Collapse") + "\" width=\"27\"></a>\n";
 
@@ -990,6 +992,7 @@ QString WebAccess::getSliderHTML(const VCSlider *slider)
             "top: " + QString::number(slider->y()) + "px; "
             "width: " + QString::number(slider->width()) + "px; "
             "height: " + QString::number(slider->height()) + "px; "
+            "color: " + slider->foregroundColor().name() + "; "
             "background-color: " + slider->backgroundColor().name() + ";" +
             getWidgetBackgroundImage(slider) + "\">\n";
 
