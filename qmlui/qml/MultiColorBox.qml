@@ -46,11 +46,14 @@ Rectangle
         var g = primary.g
         var b = primary.b
 
-        // Add White (brightens all channels equally)
+        // Add White (pure RGB white: R=1.0, G=1.0, B=1.0)
+        // Uses weighted blend to preserve hue while brightening
+        // At 100% white, the base color still influences the result (like Amber/UV)
         if (secondary.r > 0) {
-            r = Math.min(1.0, r + secondary.r)
-            g = Math.min(1.0, g + secondary.r)
-            b = Math.min(1.0, b + secondary.r)
+            var whiteRatio = secondary.r * 0.8  // Scale to prevent full override
+            r = Math.min(1.0, r + whiteRatio * (1.0 - r))
+            g = Math.min(1.0, g + whiteRatio * (1.0 - g))
+            b = Math.min(1.0, b + whiteRatio * (1.0 - b))
         }
 
         // Add Amber (R=1.0, G=0.49, B=0.0)
