@@ -245,7 +245,9 @@ void OS2LPlugin::slotProcessTCPPackets()
             qDebug() << "Got CMD message" << jId.toInt() << "with param" << jParam.toDouble();
             quint32 channel = quint32(jId.toInt());
             QString cmd = QString("cmd%1").arg(channel);
-            emit valueChanged(m_inputUniverse, 0, quint32(jId.toInt()), uchar(jParam.toDouble()), cmd);
+            // OS2L specs: param is a percentage (0.0 - 100.0)
+            uchar value = uchar(qRound(qBound(0.0, jParam.toDouble(), 100.0) * 255.0 / 100.0));
+            emit valueChanged(m_inputUniverse, 0, channel, value, cmd);
         }
         else if (event == "beat")
         {
