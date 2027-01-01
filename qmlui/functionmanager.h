@@ -161,7 +161,8 @@ public:
     Q_INVOKABLE void moveFunctions(QString newPath);
 
     /** Clone the currently selected Functions */
-    Q_INVOKABLE void cloneFunctions();
+    /** Clone the selected Functions and return the IDs of the copies */
+    Q_INVOKABLE QVariantList cloneFunctions();
 
     /** Generic method to delete a list of item IDs specified in $list.
      *  This is used from within a Function editor and items can be of any type
@@ -184,6 +185,9 @@ public:
      *  If $numbering is true, then $startNumber and $digits will compose
      *  a progress number following $newName */
     Q_INVOKABLE bool renameSelectedItems(QString newName, bool numbering, int startNumber, int digits);
+
+    /** Rename a single Function. Returns false if the name is already used */
+    Q_INVOKABLE bool renameFunction(quint32 fID, QString newName);
 
     /** Returns the number of the currently selected Functions */
     int selectedFunctionCount() const;
@@ -211,6 +215,8 @@ protected:
     void removeFunctionReferences(quint32 fid);
     void clearTree();
     void moveFunction(quint32 fID, QString newPath);
+    /** Rename $f to $fName and update the tree. Returns false if the name is already used */
+    bool renameFunctionItem(Function *f, QString fName);
     void storeExpandedPaths();
     void restoreExpandedPaths();
 
