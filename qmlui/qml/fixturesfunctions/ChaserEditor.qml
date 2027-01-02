@@ -328,7 +328,7 @@ Rectangle
                     IconPopupButton
                     {
                         model: [
-                            { mLabel: qsTr("Default"), mTextIcon: "D", mValue: Chaser.Default },
+                            { mLabel: qsTr("From Function"), mTextIcon: "F", mValue: Chaser.Default },
                             { mLabel: qsTr("Common"), mTextIcon: "C", mValue: Chaser.Common },
                             { mLabel: qsTr("Per Step"), mTextIcon: "S", mValue: Chaser.PerStep }
                         ]
@@ -345,7 +345,7 @@ Rectangle
                     IconPopupButton
                     {
                         model: [
-                            { mLabel: qsTr("Default"), mTextIcon: "D", mValue: Chaser.Default },
+                            { mLabel: qsTr("From Function"), mTextIcon: "F", mValue: Chaser.Default },
                             { mLabel: qsTr("Common"), mTextIcon: "C", mValue: Chaser.Common },
                             { mLabel: qsTr("Per Step"), mTextIcon: "S", mValue: Chaser.PerStep }
                         ]
