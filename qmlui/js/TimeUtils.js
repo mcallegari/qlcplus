@@ -103,6 +103,9 @@ function msToStringWithPrecision(ms, precision)
   * Returns a time value from the given string
   * in the QLC+ format.
   * Time example: 2h34m12s870ms
+  * A trailing number without unit takes the unit following the
+  * last one specified: 1h30 = 1h30m, 1m30 = 1m30s, 1s500 = 1s500ms
+  * A number alone is in milliseconds, or in seconds if decimal (e.g. 2.5)
   * Beats example: 5 1/4
   * Returns -2 on infinite time string
   */
@@ -119,40 +122,51 @@ function qlcStringToTime(str, type)
 
     if (type === 0 /*Function.Time */)
     {
+        // milliseconds multiplier of a number without unit
+        var nextUnit = 1;
+
         for (var i = 0; i < str.length; i++)
         {
-            if (str[i] >= "0" && str[i] <= "9")
+            if ((str[i] >= "0" && str[i] <= "9") || str[i] === "." || str[i] === ",")
             {
-                currStr += str[i];
+                currStr += str[i] === "," ? "." : str[i];
             }
             else if (str[i] === "h")
             {
                 console.log("Hours: " + currStr);
-                finalTime += parseInt(currStr) * 1000 * 60 * 60;
+                finalTime += parseFloat(currStr) * 1000 * 60 * 60;
                 currStr = "";
+                nextUnit = 1000 * 60;
             }
             else if (str[i] === "m" && str[i + 1] === "s")
             {
                 console.log("Millisecs: " + currStr);
-                finalTime += parseInt(currStr);
+                finalTime += parseFloat(currStr);
+                currStr = "";
                 break;
             }
             else if (str[i] === "m")
             {
                 console.log("minutes: " + currStr);
-                finalTime += parseInt(currStr) * 1000 * 60;
+                finalTime += parseFloat(currStr) * 1000 * 60;
                 currStr = "";
+                nextUnit = 1000;
             }
             else if (str[i] === "s")
             {
                 console.log("seconds: " + currStr);
-                finalTime += parseInt(currStr) * 1000;
+                finalTime += parseFloat(currStr) * 1000;
                 currStr = "";
+                nextUnit = 1;
             }
         }
-        if (finalTime === 0) {
-            finalTime += parseInt(currStr);
+        if (currStr !== "")
+        {
+            if (nextUnit === 1 && currStr.indexOf(".") !== -1)
+                nextUnit = 1000;
+            finalTime += parseFloat(currStr) * nextUnit;
         }
+        finalTime = isNaN(finalTime) ? 0 : Math.round(finalTime);
     }
     else if (type === 1 /* Function.Beats */)
     {

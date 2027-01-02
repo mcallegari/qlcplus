@@ -69,6 +69,8 @@ GridLayout
         tapTimer.stop()
         title = tTitle
         speedType = tType
+        // force a text refresh, to discard a previous uncommitted input
+        timeValueString = ""
         timeValueString = tStrValue
         timeValue = TimeUtils.qlcStringToTime(timeValueString, tempoType)
         updateFraction()
@@ -236,7 +238,7 @@ GridLayout
         fontSize: btnFontSize
         label: "+M"
         repetition: true
-        onClicked: updateTime(timeValue + (60 * 1000), "")
+        onClicked: updateTime(baseValue() + (60 * 1000), "")
     }
 
     GenericButton
@@ -249,7 +251,7 @@ GridLayout
         fontSize: btnFontSize
         label: "+S"
         repetition: true
-        onClicked: updateTime(timeValue + 1000, "")
+        onClicked: updateTime(baseValue() + 1000, "")
     }
 
     GenericButton
@@ -262,7 +264,7 @@ GridLayout
         fontSize: btnFontSize
         label: "+ms"
         repetition: true
-        onClicked: updateTime(timeValue + 1, "")
+        onClicked: updateTime(baseValue() + 1, "")
     }
 
     GenericButton
@@ -410,7 +412,7 @@ GridLayout
         repetition: true
         onClicked:
         {
-            if (timeValue == 0)
+            if (timeValue <= 0)
                 return
             updateTime(timeValue - 1, "")
         }

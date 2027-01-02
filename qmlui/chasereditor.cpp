@@ -541,7 +541,8 @@ QVariantMap ChaserEditor::stepDataMap(Doc *doc, Chaser *chaser, ChaserStep *step
     {
         case Chaser::Common:
             step->duration = chaser->duration();
-            step->hold = Function::speedSubtract(step->duration, step->fadeIn);
+            step->hold = Function::speedSubtract(step->duration, chaser->fadeInMode() == Chaser::Common ?
+                                                                 chaser->fadeInSpeed() : step->fadeIn);
             stepMap.insert("hold", int(step->hold));
             stepMap.insert("duration", int(step->duration));
         break;
@@ -611,6 +612,7 @@ void ChaserEditor::setSelectedValue(Function::PropType type, QString param, uint
 
             ChaserStep step = m_chaser->steps().at(int(i));
             uint duration = m_chaser->durationMode() == Chaser::Common ? m_chaser->duration() : step.duration;
+            uint fadeIn = m_chaser->fadeInMode() == Chaser::Common ? m_chaser->fadeInSpeed() : step.fadeIn;
 
             /* Now update also the Chaser step */
             switch(type)
@@ -658,7 +660,7 @@ void ChaserEditor::setSelectedValue(Function::PropType type, QString param, uint
                     else
                     {
                         UIntPair oldDuration(i, step.duration);
-                        step.duration = Function::speedAdd(step.fadeIn, step.hold);
+                        step.duration = Function::speedAdd(fadeIn, step.hold);
                         Tardis::instance()->enqueueAction(Tardis::ChaserSetStepDuration, m_chaser->id(), QVariant::fromValue(oldDuration),
                                                           QVariant::fromValue(UIntPair(i, step.duration)));
                         m_stepsList->setDataWithRole(idx, "duration", int(step.duration));
@@ -679,7 +681,7 @@ void ChaserEditor::setSelectedValue(Function::PropType type, QString param, uint
                     UIntPair oldDuration(i, step.duration);
                     UIntPair oldHold(i, step.hold);
                     step.duration = duration = value;
-                    step.hold = Function::speedSubtract(duration, step.fadeIn);
+                    step.hold = Function::speedSubtract(duration, fadeIn);
 
                     Tardis::instance()->enqueueAction(Tardis::ChaserSetStepDuration, m_chaser->id(), QVariant::fromValue(oldDuration),
                                                       QVariant::fromValue(UIntPair(i, step.duration)));
@@ -882,9 +884,15 @@ void ChaserEditor::setStepSpeed(int index, int value, int type)
         {
             if (m_chaser->fadeInMode() == Chaser::Common)
             {
+                uint hold = Function::speedSubtract(m_chaser->duration(), m_chaser->fadeInSpeed());
+
                 Tardis::instance()->enqueueAction(Tardis::FunctionSetFadeIn, m_chaser->id(), m_chaser->fadeInSpeed(), value);
                 m_chaser->setFadeInSpeed(value);
                 setSelectedValue(Function::FadeIn, "fadeIn", uint(value), false);
+
+                // the common duration includes the fade in, so update it to preserve the hold time
+                if (m_chaser->durationMode() == Chaser::Common)
+                    setStepSpeed(index, int(hold), Function::Hold);
             }
             else if (m_chaser->fadeInMode() == Chaser::PerStep)
             {
@@ -895,10 +903,12 @@ void ChaserEditor::setStepSpeed(int index, int value, int type)
         case Function::Hold:
             if (m_chaser->durationMode() == Chaser::Common)
             {
-                Tardis::instance()->enqueueAction(Tardis::FunctionSetDuration, m_chaser->id(), m_chaser->duration(), value);
-                m_chaser->setDuration(value);
-                setSelectedValue(Function::Duration, "hold", uint(value), false);
-                setSelectedValue(Function::Duration, "duration", uint(value), false);
+                uint fadeIn = m_chaser->fadeInMode() == Chaser::Common ? m_chaser->fadeInSpeed() : m_chaser->stepAt(index)->fadeIn;
+                uint duration = Function::speedAdd(fadeIn, uint(value));
+
+                Tardis::instance()->enqueueAction(Tardis::FunctionSetDuration, m_chaser->id(), m_chaser->duration(), duration);
+                m_chaser->setDuration(duration);
+                setSelectedValue(Function::Duration, "duration", duration, false);
             }
             else
             {

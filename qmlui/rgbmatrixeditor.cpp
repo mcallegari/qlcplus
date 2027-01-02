@@ -876,27 +876,19 @@ void RGBMatrixEditor::slotPreviewTimeout()
         //qDebug() << "Step changing. Index:" << m_previewStepHandler->currentStepIndex() << ", map size:" << map.size();
 
         m_previewElapsed = 0;
-/*
-        for (int y = 0; y < map.size(); y++)
-        {
-            for (int x = 0; x < map[y].size(); x++)
-            {
-                QLCPoint pt(x, y);
-                if (m_group->head(pt).isValid())
-                {
-                    if (shape->color() != QColor(map[y][x]).rgb())
-                        shape->setColor(map[y][x]);
 
-                    if (shape->color() == QColor(Qt::black).rgb())
-                        shape->draw(m_matrix->fadeOutSpeed());
-                    else
-                        shape->draw(m_matrix->fadeInSpeed());
-                }
-            }
-        }
-*/
         if (m_previewData.isEmpty() || m_previewStepHandler->m_map.isEmpty())
             return;
+
+        uint fadeIn = m_matrix->fadeInSpeed();
+        uint fadeOut = m_matrix->fadeOutSpeed();
+
+        if (m_matrix->tempoType() == Function::Beats)
+        {
+            int beatDuration = m_doc->masterTimer()->beatTimeDuration();
+            fadeIn = Function::beatsToTime(fadeIn, beatDuration);
+            fadeOut = Function::beatsToTime(fadeOut, beatDuration);
+        }
 
         QMapIterator<QLCPoint, GroupHead> it(m_group->headsMap());
         while (it.hasNext())
@@ -906,13 +898,55 @@ void RGBMatrixEditor::slotPreviewTimeout()
             QLCPoint pt(it.key());
             //GroupHead head(it.value());
             int ptIdx = pt.x() + (pt.y() * m_group->size().width());
-            if (ptIdx < m_previewData.size())
-                m_previewData[ptIdx] = QVariant(QColor(m_previewStepHandler->m_map[pt.y()][pt.x()]));
-        }
+            if (ptIdx >= m_previewData.size())
+                continue;
 
-        //qDebug() << "Preview data changed!";
-        emit previewDataChanged(m_previewData);
+            uint col = m_previewStepHandler->m_map[pt.y()][pt.x()];
+            const quint32 rgb[3] = { quint32(qRed(col)), quint32(qGreen(col)), quint32(qBlue(col)) };
+
+            for (int i = 0; i < 3; i++)
+            {
+                FadeChannel &fc = m_previewFaders[(ptIdx * 3) + i];
+
+                // like RGBMatrix, don't restart a fade towards the same value
+                if (fc.target() == rgb[i])
+                    continue;
+
+                fc.setStart(fc.current());
+                fc.setTarget(rgb[i]);
+                fc.setElapsed(0);
+                fc.setReady(false);
+                fc.setFadeTime(rgb[i] == 0 ? fadeOut : fadeIn);
+            }
+        }
     }
+
+    // advance the fades and notify QML only if something has changed
+    bool dataChanged = false;
+
+    QMapIterator<QLCPoint, GroupHead> it(m_group->headsMap());
+    while (it.hasNext())
+    {
+        it.next();
+
+        int ptIdx = it.key().x() + (it.key().y() * m_group->size().width());
+        if (ptIdx >= m_previewData.size())
+            continue;
+
+        int red = m_previewFaders[ptIdx * 3].nextStep(MasterTimer::tick());
+        int green = m_previewFaders[(ptIdx * 3) + 1].nextStep(MasterTimer::tick());
+        int blue = m_previewFaders[(ptIdx * 3) + 2].nextStep(MasterTimer::tick());
+        QColor color(red, green, blue);
+
+        if (m_previewData.at(ptIdx).value<QColor>() != color)
+        {
+            m_previewData[ptIdx] = QVariant(color);
+            dataChanged = true;
+        }
+    }
+
+    if (dataChanged)
+        emit previewDataChanged(m_previewData);
 }
 
 void RGBMatrixEditor::slotBeatReceived()
@@ -930,8 +964,13 @@ void RGBMatrixEditor::initPreviewData()
     for (int i = 0; i < pSize.width() * pSize.height(); i++)
         m_previewData.append(QVariant(QColor(0, 0, 0, 0)));
 
+    m_previewFaders.fill(FadeChannel(), m_previewData.count() * 3);
+
     if (m_matrix == nullptr)
         return;
+
+    // show the first step right away, instead of waiting for a whole step duration
+    m_previewElapsed = m_matrix->duration();
 
     m_previewStepHandler->initializeDirection(m_matrix->direction(), m_matrix->getColor(0),
                                               m_matrix->getColor(1), m_matrix->stepsCount(), m_matrix->algorithm());

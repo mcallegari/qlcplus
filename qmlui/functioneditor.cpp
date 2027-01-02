@@ -189,9 +189,16 @@ void FunctionEditor::setFadeInSpeed(int fadeInSpeed)
     if (m_function->fadeInSpeed() == (uint)fadeInSpeed)
         return;
 
+    int hold = holdSpeed();
+
     Tardis::instance()->enqueueAction(Tardis::FunctionSetFadeIn, m_function->id(), m_function->fadeInSpeed(), fadeInSpeed);
     m_function->setFadeInSpeed(fadeInSpeed);
     emit fadeInSpeedChanged(fadeInSpeed);
+
+    // the duration includes the fade in, so update it to preserve the hold time.
+    // Other Function types don't expose a hold time
+    if (m_function->type() == Function::RGBMatrixType || m_function->type() == Function::EFXType)
+        setHoldSpeed(hold);
 }
 
 int FunctionEditor::holdSpeed() const
@@ -199,7 +206,7 @@ int FunctionEditor::holdSpeed() const
     if (m_function == nullptr)
         return Function::defaultSpeed();
 
-    return m_function->duration() - m_function->fadeInSpeed();
+    return Function::speedSubtract(m_function->duration(), m_function->fadeInSpeed());
 }
 
 void FunctionEditor::setHoldSpeed(int holdSpeed)
@@ -207,10 +214,10 @@ void FunctionEditor::setHoldSpeed(int holdSpeed)
     if (m_function == nullptr)
         return;
 
-    if (m_function->duration() - m_function->fadeInSpeed() == (uint)holdSpeed)
+    uint duration = Function::speedAdd(m_function->fadeInSpeed(), holdSpeed);
+    if (m_function->duration() == duration)
         return;
 
-    uint duration = Function::speedAdd(m_function->fadeInSpeed(), holdSpeed);
     Tardis::instance()->enqueueAction(Tardis::FunctionSetDuration, m_function->id(), m_function->duration(), duration);
     m_function->setDuration(duration);
 

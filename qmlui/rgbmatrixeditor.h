@@ -21,6 +21,7 @@
 #define RGBMATRIXEDITOR_H
 
 #include "functioneditor.h"
+#include "fadechannel.h"
 
 class Doc;
 class RGBMatrix;
@@ -190,6 +191,9 @@ private:
 
     /** exchange variable with the QML world */
     QVariantList m_previewData;
+
+    /** Red, green and blue faders of each m_previewData item */
+    QVector<FadeChannel> m_previewFaders;
 };
 
 #endif // RGBMATRIXEDITOR_H
