@@ -1031,6 +1031,11 @@ void VCSlider::slotControlledFunctionRunning(quint32 fid)
     // When the controlled function starts (externally or otherwise), immediately
     // apply the override attribute at the current slider value so the function
     // honours the slider position from the very first tick.
+    // An intensity slider at zero has nothing to apply, and would stop
+    // a function started elsewhere (e.g. by a preview).
+    if (m_controlledAttributeIndex == Function::Intensity && m_value == 0)
+        return;
+
     m_adjustChangeCounter++;
 }
 
